@@ -8,6 +8,8 @@
 //          the guest's game: in her cockpit, at her helm while he backs her down, then in her cockpit again; and her owner at her
 //          helm on the guest's game, her hands to her wheel's rim)  picks ((v2.7.1) her bait and his leader on her electric reel,
 //          as picked, in the chip once it's down)  over ((v2.7.1) she's gone over with him aboard: righted and brought in on both games)
+//          ((v2.8.0) traps: her bait loaded into one of hers by his B at her hauler, set baited first, and the hauled one baited again
+//          at her rail before he stacks it)
 import { OTHER as other, start } from './lib.mjs';
 import { boxBars, iceSaid } from '../../src/game/Seaworthy.js';
 import { LB } from '../../src/game/Units.js';
@@ -312,7 +314,17 @@ if ( PART === 'traps' ) {
 
 	};
 
+	// ((v2.8.0) her bait: two traps' worth, his to load into hers by B: her owner's game says it's there, the pose's tk)
+	await owner.game.evaluate( () => { const s = window.__app.game.state; s.traps.bait = 2; s.traps.baited = 0; } );
+	await until( guest.game, `${ other }.cur.tk === 2`, 20000 ).catch( () => {} );
+	const s0 = await stand();
+	say( /none baited.*B  bait one/.test( s0 || '' ), `her bait offered at her hauler: "${ s0 }"` );
+	await press( guest, 'KeyB', 2 );
+	await until( owner.game, 'window.__app.game.state.traps.baited === 1', 20000 ).catch( () => {} );
+	await until( guest.game, `${ other }.cur.tv === 1`, 20000 ).catch( () => {} );
+	const loaded = await owner.game.evaluate( () => { const t = window.__app.game.state.traps; return { bait: t.bait, baited: t.baited }; } );
 	const s1 = await stand();
+	say( loaded.bait === 1 && loaded.baited === 1 && / 1 baited/.test( s1 || '' ), `B baited one of hers: her save ${ JSON.stringify( loaded ) }, his prompt "${ s1 }"` );
 	const way = { hers: await owner.game.evaluate( () => +window.__app.boatCtl.speed.toFixed( 2 ) ), seen: await guest.game.evaluate( () => { const b = window.__app.player.boat; return { speed: +b.speed.toFixed( 2 ), flat: +b.flat.toFixed( 2 ) }; } ) };
 	say( /Set one of Robin's traps/.test( s1 || '' ), `at her hauler: "${ s1 }" (her way: ${ JSON.stringify( way ) })` );
 	await press( guest, 'KeyE', 2 );
@@ -321,6 +333,8 @@ if ( PART === 'traps' ) {
 	const set = await owner.game.evaluate( () => { const w = window.__app.game.traps, j = w.job; return { set: w.traps.set.length, by: j && j.by, mark: w.traps.set[ 0 ] && w.traps.set[ 0 ].mark }; } );
 	const mirror = await guest.game.evaluate( () => { const w = window.__app.game.traps, e = w._theirs[ 0 ]; return e && e.job ? { kind: e.job.kind, t: +e.job.t.toFixed( 2 ) } : null; } );
 	say( set.set === 1 && set.by === 'sam-1' && mirror && mirror.kind === 'set', `E set one of hers: on her save and her chart (${ JSON.stringify( set ) }), and he sees it go over: ${ JSON.stringify( mirror ) }` );
+	const went = await owner.game.evaluate( () => { const t = window.__app.game.state.traps; return { baitedOne: t.set[ 0 ] && t.set[ 0 ].bait !== false, baited: t.baited, bait: t.bait }; } );
+	say( went.baitedOne && went.baited === 0 && went.bait === 1, `the baited one went over: ${ JSON.stringify( went ) }` );
 	await shot( guest, 'crew-traps-set' );
 	note( 'her toasts:', JSON.stringify( await told( owner ) ), ' his:', JSON.stringify( await told( guest ) ) );
 	await until( owner.game, '! window.__app.game.traps.job', 60000 ).catch( () => {} );
@@ -355,22 +369,41 @@ if ( PART === 'traps' ) {
 	say( help, `up on her rail, his to take out: ${ JSON.stringify( help ) }` );
 	await frames( guest.game, 6 );
 	await shot( guest, 'crew-traps-rail' );
-	let n = 0;
+	let n = 0, rebait = null;
+	const caught = [];
 	for ( ; n < 30; n ++ ) {
 
-		const s = await guest.game.evaluate( () => { const w = window.__app.game.traps, H = w.helping; return H ? { q: H.q.length, card: !! H.card, prompt: window.__app.player.prompt && window.__app.player.prompt.text } : null; } );
+		const s = await guest.game.evaluate( () => { const w = window.__app.game.traps, H = w.helping; return H ? { q: H.q.length, card: !! H.card, baited: !! H.baited, prompt: window.__app.player.prompt && window.__app.player.prompt.text } : null; } );
 		if ( ! s ) break;
+		// ((v2.8.0) emptied: her bait into it before it's stacked, by B)
+		if ( ! s.card && ! s.q && ! rebait ) {
+
+			rebait = { prompt: s.prompt };
+			await press( guest, 'KeyB', 2 );
+			await until( guest.game, '!! ( window.__app.game.traps.helping && window.__app.game.traps.helping.baited )', 20000 ).catch( () => {} );
+			rebait.his = await guest.game.evaluate( () => ( { baited: !! ( window.__app.game.traps.helping && window.__app.game.traps.helping.baited ), prompt: window.__app.player.prompt && window.__app.player.prompt.text } ) );
+			rebait.hers = await owner.game.evaluate( () => { const w = window.__app.game.traps, t = w.traps; return { job: !! ( w.job && w.job.baited ), bait: t.bait, baited: t.baited }; } );
+			continue;
+
+		}
+
 		if ( s.card ) await press( guest, 'KeyE', 2 );
 		else await press( guest, 'KeyE', 2 );
 		await frames( guest.game, 4 );
+		// ((v2.8.0) what became of each: kept, or let go and why: a short or berried one's over the side, in no one's hold)
+		const c = await guest.game.evaluate( () => { const l = window.__app.game.state.lastCatch; return l ? { species: l.species, kg: l.kg, kept: l.kept, why: l.why || null } : null; } );
+		if ( c && ( ! caught.length || JSON.stringify( caught.at( - 1 ) ) !== JSON.stringify( c ) ) ) caught.push( c );
 
 	}
+
+	say( rebait && /B  bait it first/.test( rebait.prompt || '' ) && rebait.his.baited && rebait.hers.job && rebait.hers.bait === 0 && rebait.hers.baited === 1, `baited again on her rail before he stacked it: ${ JSON.stringify( rebait ) }` );
 
 	await until( owner.game, '! window.__app.game.traps.job', 30000 ).catch( () => {} );
 	const after = await guest.game.evaluate( () => window.__app.game.state.holdKg );
 	const herEnd = await owner.game.evaluate( async () => { const { aboardTraps } = await import( '/src/game/Traps.js' ); const w = window.__app.game.traps, s = window.__app.game.state; return { set: w.traps.set.length, aboard: aboardTraps( w.traps, s.upgrades ), job: !! w.job, hold: s.holdKg }; } );
 	say( ! herEnd.job && herEnd.set === 0 && herEnd.aboard === owned, `taken out by E and stacked: her trap's back on her deck (${ JSON.stringify( herEnd ) }), his hold ${ before.toFixed( 2 ) } -> ${ after.toFixed( 2 ) } kg after ${ n } presses` );
-	say( help && ( ! help.lobsters || after > before ), 'what came up is his: in his save, not hers (in her box while he\'s aboard: v2.3.0)' );
+	note( 'what came up:', JSON.stringify( caught ) );
+	say( help && ( ! help.lobsters || after > before || ( caught.length && caught.every( ( c ) => ! c.kept && c.why ) ) ), 'what came up is his: in his save, not hers (in her box while he\'s aboard: v2.3.0), (v2.8.0) or let go as the law says' );
 	note( 'her toasts:', JSON.stringify( await told( owner ) ), ' his:', JSON.stringify( await told( guest ) ) );
 	await G.end( 'crew traps' );
 

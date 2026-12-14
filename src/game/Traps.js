@@ -11,6 +11,7 @@ import { lastHurricane, categoryOf, weatherAt, towardOf } from './Weather.js';
 //   (M17) BAIT, baitSaid( trap, soak ), buyBait( traps, money ) -> what it cost: trap bait, ((M19) Joe's,) used up in a soak
 //   settle( traps, T, env ) -> [ what the hurricanes did ]    trapsTold( events ) -> Marta's paragraphs
 //   newTraps()  cleanTraps( raw )  ownedTraps( upgrades )  aboardTraps( traps, upgrades )
+//   (v2.8.0) baitedAboard( traps, upgrades ), baitOne( traps, upgrades ) -> whether one was: bait loaded into a trap on her deck
 //   (M19) haulS( m, haulerMs ) -> s a trap takes to come up
 //   buoyRecord( ... )  cleanBuoys( raw, now )  buoyOffset( x, z, depth )  buoyColours( id )
 
@@ -342,8 +343,8 @@ export function trapsTold( events ) {
 
 // ---- the save, per player: { set: [ { x, z, T: the island's time set, at: ms set, seed, buoy, mark: chart mark's id,
 // seen: reckoned to, q, size: its bottom's, (M17) bait: false if it was set with none } ], lost: how many a storm's had that you've
-// not replaced, (M17) bait: how many traps' worth of bait you have }
-export const newTraps = () => ( { set: [], lost: 0, bait: 0 } );
+// not replaced, (M17) bait: how many traps' worth of bait you have, (v2.8.0) baited: how many of those on her deck have theirs in }
+export const newTraps = () => ( { set: [], lost: 0, bait: 0, baited: 0 } );
 
 const round = ( v ) => Math.round( v * 10 ) / 10;
 
@@ -353,6 +354,7 @@ export function cleanTraps( raw ) {
 	if ( ! raw || typeof raw !== 'object' ) return out;
 	out.lost = Number.isInteger( raw.lost ) && raw.lost > 0 ? raw.lost : 0;
 	out.bait = Number.isInteger( raw.bait ) && raw.bait > 0 ? Math.min( raw.bait, 999 ) : 0;
+	out.baited = Number.isInteger( raw.baited ) && raw.baited > 0 ? Math.min( raw.baited, UPGRADES.traps.levels.at( - 1 ).traps ) : 0;
 	for ( const t of Array.isArray( raw.set ) ? raw.set : [] ) {
 
 		if ( ! t || ! Number.isFinite( t.x ) || ! Number.isFinite( t.z ) || ! Number.isFinite( t.T ) ) continue;
@@ -370,10 +372,26 @@ export function cleanTraps( raw ) {
 export const ownedTraps = ( upgrades ) => UPGRADES.traps.levels[ Math.max( 0, Math.min( UPGRADES.traps.levels.length - 1, upgrades.traps | 0 ) ) ].traps;
 export const aboardTraps = ( traps, upgrades ) => Math.max( 0, ownedTraps( upgrades ) - traps.set.length - traps.lost );
 
+// (v2.8.0) Bait's loaded into a trap on her deck, one at a time, as a trapper baits his before he sets them or as he re-baits one
+// hauled at the rail (TrapWork, B at her hauler): a trap's set baited only if it was, the baited ones first. How many of those
+// aboard are baited (never more than are aboard), and one more of them baited from what's aboard -> whether there was one to bait
+export const baitedAboard = ( traps, upgrades ) => Math.max( 0, Math.min( traps.baited | 0, aboardTraps( traps, upgrades ) ) );
+export function baitOne( traps, upgrades ) {
+
+	if ( ( traps.bait | 0 ) < 1 || baitedAboard( traps, upgrades ) >= aboardTraps( traps, upgrades ) ) return false;
+	traps.bait = ( traps.bait | 0 ) - 1;
+	traps.baited = baitedAboard( traps, upgrades ) + 1;
+	return true;
+
+}
+
 // ---- the buoys everyone sees: portal.save.shared 'buoys', { [ owner's id ]: { v: 1, n: their name, b: [ [ x, z ] ], at:
-// ms } }. Only written by their owner. As in Florida, each owner's buoys are their own colours; no one else's to haul
+// ms } }. Only written by their owner. As in Florida, each owner's buoys are their own colours; no one else's to haul.
+// (v2.8.0) Each a big round float now, bright orange or yellow to be seen far off and among whitecaps (TrapModel.buoyGeometry), and
+// the owner's own colour a band round it: [ the float, its band ]. Not the Keys' painted bullets: chosen to be seen, not as they are
 export const BUOYS_KEPT_MS = 60 * 24 * 3600e3;
-const COLOURS = [ [ 0xff6a13, 0x1d4f9c ], [ 0xe0c21c, 0x1a1b1d ], [ 0xd6303a, 0xf4f1ea ], [ 0x2f7a3c, 0xe8a018 ], [ 0x1d8fa6, 0xd6303a ], [ 0xc34fa0, 0xf4f1ea ], [ 0xf4f1ea, 0x1d4f9c ], [ 0x7a4fc3, 0xe0c21c ] ];
+export const FLOAT = { orange: 0xff5f0a, yellow: 0xffcc12 };
+const COLOURS = [ [ FLOAT.orange, 0x1d4f9c ], [ FLOAT.yellow, 0x1a1b1d ], [ FLOAT.orange, 0xf4f1ea ], [ FLOAT.yellow, 0xd6303a ], [ FLOAT.orange, 0x2f7a3c ], [ FLOAT.yellow, 0x1d4f9c ], [ FLOAT.orange, 0x1a1b1d ], [ FLOAT.yellow, 0x7a4fc3 ] ];
 export const buoyColours = ( id ) => COLOURS[ id ? ( stringHash( String( id ) ) >>> 0 ) % COLOURS.length : 0 ];
 
 export const buoyRecord = ( { name, traps, at } ) => ( { v: 1, n: String( name || '' ).slice( 0, 40 ), b: traps.set.filter( ( t ) => t.buoy ).map( ( t ) => [ round( t.x ), round( t.z ) ] ), at } );

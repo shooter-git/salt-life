@@ -2644,6 +2644,9 @@ export class Together {
 		cur.torch = near.T === 1;
 		// ((guest work) her traps on her deck, the work at her rail, and whose it is)
 		cur.ts = Number.isInteger( near.ts ) ? MathUtils.clamp( near.ts, 0, 8 ) : 0;
+		// ((v2.8.0) how many of those are baited, and how many traps' worth of bait she has: a game from before it, none)
+		cur.tv = Number.isInteger( near.tv ) ? MathUtils.clamp( near.tv, 0, cur.ts ) : 0;
+		cur.tk = Number.isInteger( near.tk ) ? MathUtils.clamp( near.tk, 0, 99 ) : 0;
 		cur.bv = Number.isFinite( near.bv ) ? Math.max( 0, near.bv ) : near.Y ? 0 : null; // (a game from before it: null)
 		cur.tj = Array.isArray( near.tj ) ? near.tj : null;
 		cur.tb = typeof near.tb === 'string' ? near.tb : null;

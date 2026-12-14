@@ -9,18 +9,18 @@ const STAINLESS = { color: PALETTE.stainless, rough: 0.22, metal: 1 };
 const GALV = { color: 0xa3a7ab, rough: 0.35, metal: 1 };
 const BLACK = { color: 0x1a1b1d, rough: 0.55, metal: 0 };
 
-// Maine lobster buoy (foam bullet in the owner's colours) with its spindle stick.
-// Returns [geometry, options] pairs for the fittings bucket; origin at the buoy's base.
-export function buoyGeometry( colors = [ 0xff6a13, 0xf4f1ea, 0x1d4f9c ], stick = 0.35 ) {
+// (v2.8.0) Her trap buoy, as her traps' are on the sea (TrapModel.buoyGeometry): a 17 in (43 cm) round float, bright orange with a
+// band of her navy round its shoulder (Traps.buoyColours' first). It was a Maine foam bullet on its spindle stick.
+// Returns [geometry, options] pairs for the fittings bucket; origin at the float's foot.
+export const FLOAT_R = 0.215;
+export function buoyGeometry( colors = [ 0xff5f0a, 0x1d4f9c ] ) {
 
-	const bands = [
-		[ [ 0, 0 ], [ 0.03, 0.004 ], [ 0.055, 0.025 ], [ 0.07, 0.07 ], [ 0.075, 0.12 ], [ 0.075, 0.17 ] ],
-		[ [ 0.075, 0.17 ], [ 0.075, 0.22 ], [ 0.075, 0.27 ] ],
-		[ [ 0.075, 0.27 ], [ 0.074, 0.33 ], [ 0.068, 0.39 ], [ 0.052, 0.435 ], [ 0.03, 0.455 ], [ 0, 0.46 ] ],
+	const R = FLOAT_R, at = ( lats ) => lats.map( ( d ) => [ R * Math.cos( d * Math.PI / 180 ), R + R * Math.sin( d * Math.PI / 180 ) ] );
+	return [
+		[ lathe( at( [ - 90, - 66, - 42, - 18, 4, 22 ] ), 14 ), { color: colors[ 0 ], rough: 0.3 } ],
+		[ lathe( at( [ 22, 32, 42 ] ), 14 ), { color: colors[ 1 ], rough: 0.3 } ],
+		[ lathe( at( [ 42, 60, 76, 90 ] ), 14 ), { color: colors[ 0 ], rough: 0.3 } ],
 	];
-	const out = bands.map( ( b, i ) => [ lathe( b, 12 ), { color: colors[ i ], rough: 0.55 } ] );
-	out.push( [ cylinder( 0.011, 0.013, 0.46 + stick + 0.06, 6 ).translate( 0, ( 0.46 + stick - 0.06 ) / 2, 0 ), { color: 0x9c7a4c, rough: 0.75 } ] );
-	return out;
 
 }
 
@@ -192,24 +192,17 @@ function buildCoils( kit, L ) {
 
 }
 
-// ------------------------------------------------------------------ buoys lying on deck
+// ------------------------------------------------------------------ a spare buoy on deck
 
+// (v2.8.0) one of her round floats, a spare, against her transom beside the life ring between the trap stacks (two foam bullets lay
+// on her deck: a ball's too big for two there)
 function buildBuoys( kit, L ) {
 
-	const place = [
-		[ - 0.2, L.deckY + 0.075, - 2.75, Math.PI / 2, 0.4 ],
-		[ 0.12, L.deckY + 0.075, - 3.0, Math.PI / 2, - 0.9 ],
-	];
-	for ( const [ x, y, z, rx, ry ] of place ) {
+	const m = mat4( - 0.16, L.deckY, L.zAft + L.shell + 0.13 + FLOAT_R, 0.35, 0.6, 0.2, 1, 1, 1, 'YXZ' ); // (clear of the ring's rim)
+	for ( const [ g, opts ] of buoyGeometry() ) {
 
-		const m = mat4( x, y, z, rx, ry, 0, 1, 1, 1, 'YXZ' );
-		for ( const [ g, opts ] of buoyGeometry( undefined, 0.3 ) ) {
-
-			g.translate( 0, - 0.23, 0 );
-			g.applyMatrix4( m );
-			kit.add( 'fittings', g, opts );
-
-		}
+		g.translate( 0, - FLOAT_R, 0 ).applyMatrix4( m ).translate( 0, FLOAT_R, 0 );
+		kit.add( 'fittings', g, opts );
 
 	}
 

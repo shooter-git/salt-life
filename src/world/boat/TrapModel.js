@@ -1,5 +1,5 @@
 import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, Vector3 } from '../../engine/index.js';
-import { cylinder, lathe, mat4, mergePrepared, prepare, triangleCount } from './GeoKit.js';
+import { cylinder, mat4, mergePrepared, prepare, triangleCount } from './GeoKit.js';
 import { UNDERWATER_GLSL, underwaterUniforms } from '../../materials/Underwater.js';
 import { lobsterGeometry } from '../fish/CreatureGeometry.js';
 
@@ -8,7 +8,7 @@ import { lobsterGeometry } from '../fish/CreatureGeometry.js';
 // the sea and hanging off the davit too, so they're their own instanced meshes in the world's frame, not part of her merged
 // fittings: three draw calls at most, one of each, and nothing's built until there's a trap to draw (TrapWork).
 //   const m = new TrapMeshes( { ground, scene, shadows } )
-//   m.begin(); m.trap( matrix, wear ); m.buoy( matrix, colours, end, hide ); m.lobster( matrix ); m.commit()
+//   m.begin(); m.trap( matrix, wear, baited ); m.buoy( matrix, colours, end, hide ); m.lobster( matrix ); m.commit()
 
 export const TRAP = { L: 0.95, W: 0.55, H: 0.37 };
 // its wire, from the least rusted to the most
@@ -58,7 +58,7 @@ export function trapColliders( L, n ) {
 
 // ------------------------------------------------------------------ the trap (its frame: the bottom's middle at the origin)
 
-// aux.w: 1 takes the instance's first colour, 2 its second, 3 is a warp (see the material)
+// aux.w: 1 takes the instance's first colour, 2 its second, 3 is a warp, (v2.8.0) 4 a trap's bait, drawn only in one baited (see the material)
 function tinted( g, w ) {
 
 	const aux = g.attributes.aux;
@@ -131,7 +131,8 @@ function pole( pts, r, tone, age, tied ) {
 }
 
 // 158 triangles: 21 stretches of pole, the wire's sides, top and floor, the funnel in its side and a stone to hold it down. The frame's hand
-// made and out of true here; TrapMeshes' material racks each one further its own way (iEnd)
+// made and out of true here; TrapMeshes' material racks each one further its own way (iEnd). (v2.8.0) And its bait, 18 more: a mesh bag
+// of fish heads and cowhide tied under the bar across its top, drawn only in a trap that's baited
 export function trapGeometry() {
 
 	const { L: TL, W, H } = TRAP, hw = W / 2 - 0.03, hl = TL / 2 - 0.045, r = 0.0115, parts = [];
@@ -201,32 +202,104 @@ export function trapGeometry() {
 	stone.setAttribute( 'position', new Float32BufferAttribute( [ a, b, d, b, c, d, c, a, d, a, c, b ].flatMap( ( v ) => [ v.x, v.y, v.z ] ), 3 ) );
 	stone.computeVertexNormals();
 	parts.push( prepare( stone, { color: 0x5f584c, rough: 0.95, pattern: 2 } ) );
+	parts.push( baitBag( C[ 0 ][ 1 ][ 0 ].clone().lerp( C[ 0 ][ 1 ][ 1 ], t ).y - 0.018 ) );
 	return mergePrepared( parts );
+
+}
+
+// (v2.8.0) the bait: a lumpy bag hung from the bar across the top (barY: the bar's height) on a short tie, clear of the funnel and the stone
+function baitBag( barY ) {
+
+	const x = - 0.06, z = 0.02, top = barY - 0.05, bottom = top - 0.17, mid = top - 0.075, n = 6, pos = [], index = [];
+	const lump = [ 0.072, 0.058, 0.078, 0.064, 0.07, 0.055 ];
+	pos.push( x, top, z );
+	for ( let k = 0; k < n; k ++ ) {
+
+		const a = k / n * Math.PI * 2 + 0.3;
+		pos.push( x + Math.cos( a ) * lump[ k ], mid + ( k % 2 ? 0.012 : - 0.01 ), z + Math.sin( a ) * lump[ k ] * 0.85 );
+
+	}
+
+	pos.push( x + 0.008, bottom, z - 0.006 );
+	for ( let k = 0; k < n; k ++ ) {
+
+		const k1 = 1 + ( k + 1 ) % n;
+		index.push( 0, k1, 1 + k, 1 + k, k1, n + 1 );
+
+	}
+
+	const bag = new BufferGeometry();
+	bag.setAttribute( 'position', new Float32BufferAttribute( pos, 3 ) );
+	bag.setIndex( index );
+	bag.computeVertexNormals();
+	const tie = cylinder( 0.004, 0.004, barY - top + 0.01, 3, 1, true );
+	tie.translate( x, ( barY + top ) / 2, z );
+	return tinted( mergePrepared( [ prepare( bag, { color: 0x8f5a40, rough: 0.8, pattern: 2 } ), prepare( tie, { color: 0xd8cfb4, rough: 0.9, pattern: 2 } ) ] ), 4 );
 
 }
 
 // ------------------------------------------------------------------ the buoy (its frame: at the waterline it floats to)
 
-// A foam bullet in the owner's colours as on her deck (DeckGear.buoyGeometry), lighter, and its spindle stick; floating a third out of
-// the water, spindle up. And its warp: a thin line from the origin to the instance's `end`, stretched in the vertex shader
+// (v2.8.0) A big round float, a 17 in (43 cm) ball as the A-series pot and net floats are, in bright orange or yellow (the instance's first
+// colour) with its owner's own colour a band round its shoulder (its second): seen far off and among whitecaps, as the Keys' foam
+// bullets weren't (Traps.buoyColours). Riding high, as an empty ball does: its top 36 cm out of the water, its bottom 8 cm under it.
+// And its warp: a thin line from the origin to the instance's `end`, stretched in the vertex shader. 126 triangles: the ball's 12
+// sides by 6 rings, its poles fans, and the line's 6
+export const FLOAT_R = 0.215;
+const FLOAT_Y = FLOAT_R - 0.075;
 export function buoyGeometry() {
 
-	const parts = [], seg = 8, y0 = - 0.2;
-	const band = ( profile, w, color ) => {
+	const parts = [], seg = 12;
+	// a ring of the ball from one latitude to the next ( degrees, through each of `lats`), its normals the sphere's
+	const ring = ( lats, w, color ) => {
 
-		const g = lathe( profile.map( ( [ r, y ] ) => [ r, y + y0 ] ), seg );
-		parts.push( tinted( prepare( g, { color, rough: 0.55, pattern: 2 } ), w ) );
+		const pos = [], normal = [], index = [], rows = [];
+		for ( const lat of lats ) {
+
+			const a = lat * Math.PI / 180, y = Math.sin( a ), r = Math.cos( a ), row = [];
+			const pole = Math.abs( lat ) >= 90;
+			for ( let k = 0; k < ( pole ? 1 : seg ); k ++ ) {
+
+				const f = k / seg * Math.PI * 2, nx = pole ? 0 : Math.cos( f ) * r, nz = pole ? 0 : Math.sin( f ) * r;
+				row.push( pos.length / 3 );
+				pos.push( nx * FLOAT_R, FLOAT_Y + y * FLOAT_R, nz * FLOAT_R );
+				normal.push( nx, pole ? Math.sign( y ) : y, nz );
+
+			}
+
+			rows.push( row );
+
+		}
+
+		for ( let i = 1; i < rows.length; i ++ ) {
+
+			const a = rows[ i - 1 ], b = rows[ i ];
+			for ( let k = 0; k < seg; k ++ ) {
+
+				const k1 = ( k + 1 ) % seg;
+				// (wound to face out: the material's two-sided, and would light one wound in as its inside)
+				if ( a.length === 1 ) index.push( a[ 0 ], b[ k ], b[ k1 ] );
+				else if ( b.length === 1 ) index.push( a[ k1 ], a[ k ], b[ 0 ] );
+				else index.push( a[ k ], b[ k ], b[ k1 ], a[ k ], b[ k1 ], a[ k1 ] );
+
+			}
+
+		}
+
+		const g = new BufferGeometry();
+		g.setAttribute( 'position', new Float32BufferAttribute( pos, 3 ) );
+		g.setAttribute( 'normal', new Float32BufferAttribute( normal, 3 ) );
+		g.setIndex( index );
+		parts.push( tinted( prepare( g, { color, rough: 0.3, pattern: 2 } ), w ) );
 
 	};
 
-	band( [ [ 0, 0 ], [ 0.055, 0.025 ], [ 0.075, 0.1 ], [ 0.075, 0.17 ] ], 1, 0xffffff );
-	band( [ [ 0.075, 0.17 ], [ 0.075, 0.27 ] ], 0, 0xf4f1ea );
-	band( [ [ 0.075, 0.27 ], [ 0.068, 0.39 ], [ 0.03, 0.455 ], [ 0, 0.46 ] ], 2, 0xffffff );
-	const stick = cylinder( 0.011, 0.013, 0.81, 5 );
-	stick.translate( 0, 0.35 + y0, 0 );
-	parts.push( prepare( stick, { color: 0x9c7a4c, rough: 0.75, pattern: 2 } ) );
+	// (its waterline's at - 41 degrees: the rings above it close enough to keep its outline round)
+	ring( [ - 90, - 41, - 8, 22 ], 1, 0xffffff );
+	ring( [ 22, 42 ], 2, 0xffffff );
+	ring( [ 42, 66, 90 ], 1, 0xffffff );
 	// (its warp: y 0 at the origin .. 1 at its end; three strands' worth of 5 mm line, bright as pot warp is)
-	const warp = cylinder( 0.005, 0.005, 1, 3, 1 );
+	const warp = cylinder( 0.005, 0.005, 1, 3, 1, true );
 	warp.translate( 0, 0.5, 0 );
 	parts.push( tinted( prepare( warp, { color: 0xe4c235, rough: 0.85, pattern: 2 } ), 3 ) );
 	return mergePrepared( parts );
@@ -257,7 +330,10 @@ export function lobsterInTrap() {
 // Chicken wire cut from the UVs (metres) where pattern's 0, thinning to a screen door far off where its strands are under a pixel; solid
 // where it's 2, a pole where it's 3; the instance's colours; a warp stretched to its end, a trap racked by its wear (iEnd); and under the
 // sea as the reef and the fish are (Underwater.js)
-const HEX_CELL = 0.021, TRAP_FILL = 4;
+// ((v2.8.0) FLOAT_FILL: a buoy's float in the sky's light and the sea's as her own floats on her deck and roof are (the boats' shade
+// fill, BoatMaterials.SHADE, which this material hasn't): with the world's low fill alone the same orange was a sixth of the sea's
+// brightness in a grey sky, a dark red dot. It falls with the sky at night, as the wire's does)
+const HEX_CELL = 0.021, TRAP_FILL = 4, FLOAT_FILL = 4;
 const glsl = ( hex ) => {
 
 	const c = new Color( hex );
@@ -290,9 +366,9 @@ varying vec3 vTrapWear;` )
 	vTrapUv = uv;
 	vTrapWear = iEnd.xyz;` )
 			.replace( '#include <begin_vertex>', `vec3 transformed = position;
-	// (a warp: its strand from the origin to iEnd; the rest hidden when iEnd.w says)
-	if ( aux.w > 2.5 ) transformed = vec3( position.x, 0.0, position.z ) + iEnd.xyz * position.y;
-	else if ( iEnd.w > 0.5 ) transformed = vec3( 0.0 );
+	// (a warp: its strand from the origin to iEnd; the rest hidden when iEnd.w says, (v2.8.0) and a trap's bait unless iTwo.x says it's baited)
+	if ( aux.w > 2.5 && aux.w < 3.5 ) transformed = vec3( position.x, 0.0, position.z ) + iEnd.xyz * position.y;
+	else if ( iEnd.w > 0.5 || ( aux.w > 3.5 && iTwo.x < 0.5 ) ) transformed = vec3( 0.0 );
 	else if ( iEnd.w < - 0.5 ) {
 		// (a trap, racked its own way: joints stay met, it's all one smooth bend of the whole; its feet stay down)
 		vec3 k = iEnd.xyz * 2.0 - 1.0, o = position;
@@ -351,14 +427,17 @@ ${ uw ? UNDERWATER_GLSL : '' }` )
 		float tie = min( vTrapUv.y, vAux.y - vTrapUv.y );
 		if ( tie > 0.012 && tie < 0.034 ) diffuseColor.rgb = mix( diffuseColor.rgb, ${ glsl( 0x6e3a18 ) }, step( 0.5, fract( vTrapUv.y * 170.0 ) ) );
 	}
-	${ uw ? 'diffuseColor.rgb = uwShade( diffuseColor.rgb, vTrapWorld, normalize( vTrapN ) );' : '' }` )
+	// ((v2.8.0) not a buoy's float: it rides the waves, so a trough's below the still sea's level the water's reckoned from, and
+	// the whole ball was dimmed as if under water)
+	${ uw ? 'if ( ! ( vAux.z > 1.5 && vAux.z < 2.5 && vAux.w > 0.5 && vAux.w < 2.5 ) ) diffuseColor.rgb = uwShade( diffuseColor.rgb, vTrapWorld, normalize( vTrapN ) );' : '' }` )
 			.replace( '#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 	roughnessFactor = vAux.z < 0.5 ? 0.85 : max( vAux.x, 0.04 );` )
 			.replace( '#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
 	metalnessFactor = vAux.z > 1.5 && vAux.z < 2.5 ? vAux.y : 0.0;` )
 			// (wire and poles in shade: the sky's fill raised, as the wreck's, or they'd go black on her shaded side; it falls with the sky at night)
 			.replace( '#include <lights_fragment_end>', `#include <lights_fragment_end>
-	if ( vAux.z < 0.5 || vAux.z > 2.5 ) reflectedLight.indirectDiffuse *= ${ TRAP_FILL.toFixed( 1 ) };` );
+	if ( vAux.z < 0.5 || vAux.z > 2.5 ) reflectedLight.indirectDiffuse *= ${ TRAP_FILL.toFixed( 1 ) };
+	else if ( vAux.z > 1.5 && vAux.z < 2.5 && vAux.w > 0.5 && vAux.w < 2.5 ) reflectedLight.indirectDiffuse *= ${ FLOAT_FILL.toFixed( 1 ) };` );
 
 	};
 
@@ -413,14 +492,15 @@ export class TrapMeshes {
 
 	}
 
-	// wear, 0 to 1: how this one's rusted and racked, the same wherever it's drawn
-	trap( m, wear ) {
+	// wear, 0 to 1: how this one's rusted and racked, the same wherever it's drawn; (v2.8.0) baited: its bait bag in it
+	trap( m, wear, baited = false ) {
 
 		const i = this._put( this.traps, m );
 		if ( i < 0 ) return;
 		const G = this.traps.geometry.attributes;
 		_c.copy( RUST[ 0 ] ).lerp( RUST[ 1 ], wear );
 		G.iOne.setXYZ( i, _c.r, _c.g, _c.b );
+		G.iTwo.setXYZ( i, baited ? 1 : 0, 0, 0 );
 		G.iEnd.setXYZW( i, ( wear * 7.13 ) % 1, ( wear * 13.71 + 0.3 ) % 1, ( wear * 29.37 + 0.6 ) % 1, - 1 );
 
 	}

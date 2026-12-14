@@ -29,7 +29,7 @@ const { PLOTTER_NM, nextRange, rangeSaid } = await import( '../src/world/boat/In
 const { offers } = await import( '../src/ui/Actions.js' );
 const { ACTION_ICON, ICONS, promptIcon } = await import( '../src/ui/ActionIcons.js' );
 const { BreakingSeas, seaAboardSaid } = await import( '../src/game/BreakingSeas.js' );
-const { BAIT, SOAK, baitSaid, buyBait, cleanTraps, haulOf, meanCatch, newTraps, soakOf } = await import( '../src/game/Traps.js' );
+const { BAIT, SOAK, baitOne, baitSaid, buyBait, cleanTraps, haulOf, meanCatch, newTraps, soakOf } = await import( '../src/game/Traps.js' );
 const { TrapWork } = await import( '../src/game/TrapWork.js' );
 const { stackedOn } = await import( '../src/game/TrapWork.js' );
 
@@ -491,17 +491,18 @@ const v3 = ( v ) => `(${ v.x.toFixed( 2 ) }, ${ v.y.toFixed( 2 ) }, ${ v.z.toFix
 
 	ok( without < 0.5 * withB && without > 0.2 * withB, `400 traps soaked 4 nights: ${ withB } lobsters baited, ${ without } not` );
 	ok( baitSaid( { bait: false }, { nights: 2 } ) === 'no bait in it' && /long gone/.test( baitSaid( {}, { nights: 6 } ) ) && baitSaid( {}, { nights: 2 } ) === '', 'said as it comes up: none in it, or used up' );
-	// bought, kept in the save, used as one's set
+	// bought, kept in the save, used as one's set ((v2.8.0) once it's loaded into one at her hauler: test/traps.mjs)
 	const traps = newTraps();
 	ok( buyBait( traps, 5 ) === 0 && traps.bait === 0, `$${ BAIT.price } a bag: not with $5` );
 	ok( buyBait( traps, 100 ) === BAIT.price && traps.bait === BAIT.per, `a bag: bait for ${ BAIT.per } traps` );
 	const W = Object.create( TrapWork.prototype ), toasts = [];
 	Object.assign( W, {
 		_T: () => 100, _stowed() {}, app: { terrainData: { heightAt: () => - 6 }, audio: null },
-		game: { tradeDay: 1, toast: ( t ) => toasts.push( t ), state: { traps, chart: { mark: () => ( { id: 3 } ) }, save() {}, emit() {} } },
+		game: { tradeDay: 1, toast: ( t ) => toasts.push( t ), state: { traps, upgrades: { traps: 3 }, chart: { mark: () => ( { id: 3 } ) }, save() {}, emit() {} } },
 	} );
+	for ( let i = 0; i < BAIT.per; i ++ ) baitOne( traps, W.game.state.upgrades );
 	for ( let i = 0; i < BAIT.per + 1; i ++ ) W._startSet( 100 + i, 200, 6, 'hard', 8 - i );
-	ok( traps.bait === 0 && traps.set.slice( 0, BAIT.per ).every( ( t ) => t.bait !== false ) && traps.set[ BAIT.per ].bait === false, `${ BAIT.per } set baited, the next with none` );
+	ok( traps.bait === 0 && traps.set.slice( 0, BAIT.per ).every( ( t ) => t.bait !== false ) && traps.set[ BAIT.per ].bait === false, `${ BAIT.per } baited at her hauler and set, the next with none` );
 	ok( /no bait in it/.test( toasts.at( - 1 ) ) && ! /no bait/.test( toasts[ 0 ] ), `and said: "${ toasts.at( - 1 ) }"` );
 	const back = cleanTraps( JSON.parse( JSON.stringify( { ...traps, bait: 7 } ) ) );
 	ok( back.bait === 7 && back.set[ BAIT.per ].bait === false && back.set[ 0 ].bait === undefined, 'through the save: the bait you have, and which went down without' );

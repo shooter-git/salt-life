@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { UPGRADES, gearStats, defaultUpgrades, UNLOCK, unlockProgress } from '../src/game/Gear.js';
 import { GameState } from '../src/game/GameState.js';
 import { FISH, CARAPACE } from '../src/game/FishTable.js';
-import { BOTTOMS, SOAK, WARP_M, HAULER_MS, grown, aboardTraps, bottomAt, buoyColours, buoyOffset, buoyRecord, cleanBuoys, cleanTraps, haulOf, meanCatch, newTraps, nightsIn, ownedTraps, settle, soakOf, touchedBy, trapsTold, whyNot } from '../src/game/Traps.js';
+import { BOTTOMS, SOAK, WARP_M, HAULER_MS, FLOAT, grown, aboardTraps, baitOne, baitedAboard, bottomAt, buoyColours, buoyOffset, buoyRecord, cleanBuoys, cleanTraps, haulOf, meanCatch, newTraps, nightsIn, ownedTraps, settle, soakOf, touchedBy, trapsTold, whyNot } from '../src/game/Traps.js';
 import { MAX, STOW, TRAP, trapColliders, trapGeometry, buoyGeometry, lobsterInTrap } from '../src/world/boat/TrapModel.js';
 import { triangleCount } from '../src/world/boat/GeoKit.js';
 import { HullLines } from '../src/world/boat/HullLines.js';
@@ -173,6 +173,22 @@ ok( JSON.stringify( buoyOffset( 12.3, - 4, 10 ) ) === JSON.stringify( buoyOffset
 const pal = new Set();
 for ( let i = 0; i < 60; i ++ ) pal.add( buoyColours( `player-${ i }` ).join() );
 ok( pal.size >= 6 && buoyColours( null ).length === 2, 'each owner has their own colours' );
+// ((v2.8.0) a bright float, orange or yellow, whoever's it is: their own colour's its band)
+ok( [ ...pal ].every( ( c ) => [ FLOAT.orange, FLOAT.yellow ].includes( Number( c.split( ',' )[ 0 ] ) ) ) && [ ...pal ].some( ( c ) => c.startsWith( FLOAT.yellow + ',' ) ) && [ ...pal ].some( ( c ) => c.startsWith( FLOAT.orange + ',' ) ), 'every float bright orange or yellow' );
+{
+
+	const g = buoyGeometry(), P = g.attributes.position, A = g.attributes.aux;
+	let top = - 1, wide = 0;
+	for ( let i = 0; i < P.count; i ++ ) if ( A.getW( i ) < 2.5 ) {
+
+		top = Math.max( top, P.getY( i ) );
+		wide = Math.max( wide, Math.hypot( P.getX( i ), P.getZ( i ) ) );
+
+	}
+
+	ok( wide > 0.2 && top > 0.33, `a ball 43 cm across riding high: ${ ( wide * 200 ).toFixed( 0 ) } cm, ${ ( top * 100 ).toFixed( 0 ) } cm out of the water (the bullet was 15 cm across)` );
+
+}
 
 // ---- what's drawn: its budget (6,000 triangles, 3 draw calls), the stow in her hull, walkable colliders
 const L = new HullLines();
@@ -188,8 +204,28 @@ ok( boxes.length === 8 && boxes.every( ( b ) => b.tag === 'trap' && b.walkable &
 const boat = new BoatModel();
 ok( ! boat.colliders.some( ( c ) => c.tag === 'trap' ) && ! Object.keys( boat.meshes ).includes( 'trap' ), 'none on her until they\'re aboard: the deck\'s as M14 left it' );
 
-// ---- a diver at a trap whose buoy's gone ties on another (TrapWork), and only at their own, only there
+// ---- (v2.8.0) bait loaded into the traps on her deck, one at a time, and the baited ones set first
+const bs = new GameState( null );
+bs.upgrades.traps = 3;
+ok( baitedAboard( bs.traps, bs.upgrades ) === 0 && ! baitOne( bs.traps, bs.upgrades ), 'with no bait, none baited and none to bait' );
+bs.traps.bait = 3;
+ok( baitOne( bs.traps, bs.upgrades ) && baitOne( bs.traps, bs.upgrades ) && bs.traps.bait === 1 && baitedAboard( bs.traps, bs.upgrades ) === 2, 'two baited, from the bait aboard' );
 const { TrapWork } = await import( '../src/game/TrapWork.js' );
+const toasts = [];
+const bw = new TrapWork( { app: { settings: { day: 3, timeOfDay: 10 }, terrainData: { heightAt: () => - 8 } }, state: bs, tradeDay: 3, toast: ( t ) => toasts.push( t ), keyName: ( k ) => k } );
+for ( let i = 0; i < 3; i ++ ) bw._startSet( 10 + i * 5, 20, 8, 'hard', aboardTraps( bs.traps, bs.upgrades ) );
+ok( bs.traps.set.map( ( t ) => t.bait !== false ).join() === 'true,true,false' && baitedAboard( bs.traps, bs.upgrades ) === 0 && bs.traps.bait === 1, 'the two baited went over first, the third with none: the bait aboard\'s not put in of itself' );
+ok( /no bait in it.*B baits the next one first/.test( toasts.at( - 1 ) ), 'and you\'re told to bait one first' );
+const rail = { kind: 'haul', phase: 'rail' };
+ok( bw._bait( rail ) && rail.baited && rail.bag && bs.traps.bait === 0 && baitedAboard( bs.traps, bs.upgrades ) === 1, 'one hauled is baited again at the rail, before it\'s stacked' );
+ok( bw._bait( rail ) === null && bw._bait() === null, 'and not twice, nor with the bait gone' );
+bs.traps.bait = 99;
+while ( baitOne( bs.traps, bs.upgrades ) );
+ok( baitedAboard( bs.traps, bs.upgrades ) === aboardTraps( bs.traps, bs.upgrades ) && bs.traps.bait === 99 - 4, 'never more baited than are aboard' );
+const bb = new GameState( null );
+ok( bb.fromJSON( JSON.parse( JSON.stringify( bs.toJSON() ) ) ) && bb.traps.baited === 5 && cleanTraps( { set: [], baited: 40 } ).baited === 8 && cleanTraps( { set: [] } ).baited === 0, 'kept in the save, and cleaned' );
+
+// ---- a diver at a trap whose buoy's gone ties on another (TrapWork), and only at their own, only there
 const lostBuoy = { x: 10, z: 20, buoy: false };
 const diver = new TrapWork( { app: {}, state: { traps: { set: [ lostBuoy, { x: 40, z: 20, buoy: true } ], lost: 0 }, save() {} }, toast() {} } );
 diver.app = { camera: { position: { x: 60, y: - 9, z: 20 } }, terrainData: { heightAt: () => - 10 } };
