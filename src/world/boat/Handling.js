@@ -45,7 +45,7 @@ export function propellerAndRudder( ctl, q ) {
 	const { addForceAt, fwd, side, u, vs, aLoc, comZ } = q, model = ctl.model, R = ctl.handling.rudder;
 	const propW = ctl.toWorld( model.propeller, _p );
 	const propSub = ctl.sampleWaterAt( propW ) - propW.y;
-	const propWet = clamp( propSub / 0.3 + 0.5, 0, 1 );
+	const propWet = clamp( propSub / 0.3 + 0.5, 0, 1 ) * ctl.clearOfGround( propW ); // ((v2.7.1) not down in the sand)
 	const run = ctl.driven && ctl.engineOn;
 	const dir = run ? Math.sign( ctl.throttle ) : 0;
 	const n = ctl.rpm * ( run && Math.abs( ctl.throttle ) > 0.02 ? 1 : 0 );
