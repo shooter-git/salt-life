@@ -113,8 +113,8 @@ export class Hud {
 		if ( show ) {
 
 			const names = device === 'gamepad' ? PAD_NAMES : KEY_NAMES;
-			// (a second key inside the text: 'V  camera', 'R  put the rod away')
-			const text = p.text.replace( /\b([RV])\b(?=\s+(camera|put the rod away))/, ( m, key ) => names[ key ] );
+			// (a second key inside the text: 'V  camera', 'R  put the rod away', (v2.8.0) 'B  bait a trap')
+			const text = p.text.replace( /\b([RVB])\b(?=\s+(camera|put the rod away|bait))/, ( m, key ) => names[ key ] );
 			const html = `<kbd>${ names[ p.key ] ?? p.key }</kbd> ${ escapeHtml( text ) }`;
 			if ( this.prompt.innerHTML !== html ) this.prompt.innerHTML = html;
 

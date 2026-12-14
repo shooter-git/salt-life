@@ -50,6 +50,8 @@ export function offers( player, game = null, o = {} ) {
 	const offerNet = ! swim && ! lobstering && game && game.canFish && ! game.fight && ( ( prompt && prompt.key === 'R' ) || ( fishing && rod.state === 'idle' ) );
 	o.net = netFree ? 'Put away' : ! netting && offerNet ? 'Cast net' : null;
 	o.bait = fishing && rod.state === 'idle' ? 'Bait' : null;
+	// ((v2.8.0) at the lobster boat's hauler: bait into a trap)
+	if ( ! fishing && game && game.traps && game.traps.baitOffer ) o.bait = game.traps.baitOffer;
 	o.rig = fishing && rod.state === 'idle' ? 'Rig' : null;
 	o.leader = fishing && rod.state === 'idle' && game.state?.stats?.leader > 0 ? 'Leader' : null;
 	// ((M16) a rod gone off in its holder)

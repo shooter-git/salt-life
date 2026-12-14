@@ -1406,7 +1406,7 @@ export class GameHUD {
 		const bq = s.quoteBait( g.saleTerms( this.vendor ) );
 		const bucket = bq && bq.n ? item( `${ FISH[ bq.species ].name }<small class="is-wanted">wanted</small>`, `${ bq.n } live from your bait bucket · $${ bq.each } each`, `<span class="gm-item-val">$${ bq.total }</span>`, `<button class="gm-mini" data-sellbait>Sell ${ bq.n }</button>` ) : '';
 		const lots = BAIT_IDS.filter( ( k ) => BAITS[ k ].price && ! BAITS[ k ].lure && ( ! BAITS[ k ].seller || BAITS[ k ].seller === 'joe' ) ).map( ( k ) => lotRow( s, k ) ).join( '' );
-		const trap = ownedTraps( s.upgrades ) ? `<div class="gm-shop-row"><span>Trap bait · fish heads and cowhide<small>For ${ BAIT.per } traps · it draws them about ${ BAIT.nights } nights · you have bait for ${ s.traps.bait | 0 }</small></span><button class="gm-btn" data-trapbait ${ BAIT.price > s.money ? 'disabled' : '' }>$${ BAIT.price }</button></div>` : '';
+		const trap = ownedTraps( s.upgrades ) ? `<div class="gm-shop-row"><span>Trap bait · fish heads and cowhide<small>For ${ BAIT.per } traps · bait each at her hauler before it's set · it draws them about ${ BAIT.nights } nights · you have bait for ${ s.traps.bait | 0 }</small></span><button class="gm-btn" data-trapbait ${ BAIT.price > s.money ? 'disabled' : '' }>$${ BAIT.price }</button></div>` : '';
 		return `<div class="gm-wanted"><span class="gm-wanted-h">Bait and ice</span>${ bucket }${ g.daysOut.iceRow() }${ lots }${ trap }</div>`;
 
 	}
