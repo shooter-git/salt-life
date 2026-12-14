@@ -94,6 +94,9 @@ const RODE_SEGS = 16;
 // is saved whenever it's grown this much since it last was
 const BAIL_FROM = 20;
 const WEAR_SAVE = 0.02;
+// (v2.7.1) s past 90 degrees before she's gone over for good (updateCapsize): longer than a roll that comes back
+const CAPSIZE_S = 2.5;
+const _capUp = new Vector3();
 export { HAUL_FEE };
 const _a = new Vector3(), _b = new Vector3(), _h = new Vector3(), _sock = new Vector3(), _stern = new Vector3(), _sternW = new Vector3();
 const _ride = { last: new Vector3(), v: new Vector3(), has: false }, _rd = new Vector3(); // ((M19) the boat you're riding's velocity)
@@ -877,9 +880,27 @@ export class Game {
 	}
 
 	// fuel burn while the engine runs (it stalls when the tank is dry: Hull) and the fish finder
+	// (v2.7.1) She's gone over: a powerboat past 90 degrees for CAPSIZE_S doesn't come back up (a turtled hull floats as steadily
+	// upside down), and with her helm and deck upside down there was no getting off her but a reload. Marta's rescue, as a flare's
+	// or the beacon's (DaysOut.rescue): righted and brought in to her berth, you on her deck if you were aboard, her tow by how far
+	// out she was. A kayak's going over is its own (kayak/Capsize.js)
+	updateCapsize( dt ) {
+
+		const b = this.app.boatCtl, p = this.app.player;
+		const over = ! b.model.seated && ! b.hauled && ! b.beached && _capUp.set( 0, 1, 0 ).applyQuaternion( b.quaternion ).y < 0;
+		this._overT = over ? ( this._overT || 0 ) + dt : 0;
+		if ( this._overT < CAPSIZE_S ) return;
+		this._overT = - 10; // (once: the world dims a moment before she's back up)
+		const dock = b.berth.position, metres = Math.hypot( b.position.x - dock.x, b.position.z - dock.z );
+		const aboard = p.boat === b && ( p.mode === 'boat' || p.mode === 'deck' );
+		this.daysOut.rescue( metres, aboard ? 'She went over · Marta righted her and brought you both in' : 'Marta found her upside down and towed her in' );
+
+	}
+
 	updateBoat( dt ) {
 
 		const app = this.app, b = app.boatCtl, p = app.player, s = this.state;
+		this.updateCapsize( dt );
 		if ( b.driven && b.engineOn && b.handling.engine ) s.burn( fuelBurn( b.rpm, s.boat, !! s.stats.twin ) * dt ); // ((M17) a twin's two)
 		// ((M20) her trolling motor's batteries: drawn down by its lever, charged by her outboards running, and her thrust going as
 		// they go flat: Trolling.js)

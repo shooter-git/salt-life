@@ -47,7 +47,8 @@ export function outboards( ctl, q ) {
 	const propW = ctl.toWorld( model.propeller, _p );
 	const sub = ctl.sampleWaterAt( propW ) - propW.y;
 	const tiltK = clamp( 1 - ( ctl.outboardTrim - TRIM.run ) / 0.5, 0, 1 );
-	const wet = clamp( sub / 0.22 + 0.45, 0, 1 ) * tiltK;
+	// ((v2.7.1) and none of it with the props down in the sand: BoatController.clearOfGround)
+	const wet = clamp( sub / 0.22 + 0.45, 0, 1 ) * tiltK * ctl.clearOfGround( propW );
 	ctl.propWet = wet;
 	const dir = run ? Math.sign( ctl.throttle ) : 0, n = ctl.rpm * ( run && Math.abs( ctl.throttle ) > 0.02 ? 1 : 0 );
 	const power = E.power * ( ctl.maxThrust / E.maxThrust ); // (W, at full revs: an upgrade's more of it)

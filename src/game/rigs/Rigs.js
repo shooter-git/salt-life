@@ -69,6 +69,10 @@ export const netted = ( s, id, kg ) => !! s.landingNet && kg <= NET.kg && ! FISH
 // (judgement: the guides say it's how most tarpon are lost)
 const FLY_HOLD_KG = 5.7, FLY_BOW = 0.6, LB_KG = 0.45359237;
 const LEADER_CHIP = { mono: 'mono', fluoro: 'fluoro', wire: 'wire', heavy: '200 lb' };
+// (v2.7.1) m of a deep drop's lead's way down in which a press isn't a stop (its first 1.2 s, at its sink of 2.5 m/s): nobody stops a
+// deep drop there, but a second click does. Riding along, her electric reel waits on her owner's game for the bait, so a second press
+// as it seemed nothing happened stopped it a metre down (a player's "Stopped 1 m down")
+const DROP_FREE_M = 3;
 const LEADER_WORD = { mono: 'fine, and teeth go through it', fluoro: 'shy fish can\'t see it, and teeth go through it', wire: 'nothing bites through it, and shy fish keep off', heavy: 'it holds a bill and most teeth, and some shy fish keep off' };
 
 const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _d = new Vector3(), _e = new Vector3(), _up = new Vector3( 0, 1, 0 );
@@ -129,6 +133,15 @@ export class Rigs {
 
 		const f = FLY_RODS[ this.flyWt() ] || FLY_RODS[ 8 ];
 		return { ...f, twoSpeed: false, standUp: false, electricReel: false, leader: this.stats.leader | 0 };
+
+	}
+
+	// (v2.7.1) the leader on the line in your hands: the one you've tied on if the tackle it's on has it, hers riding along on her rod
+	// as your own on yours; else the sensible one for the rig. The bite, the fight and the chip all go by it: on her kite rod and her
+	// electric reel the fight had her sensible one while the bite and the chip had yours, so your pick was undone once a fish was on
+	leaderNow( rig = this.game.rod.rig || this.pick, lure = null ) {
+
+		return leaderOn( this.state.leaderPick, this.tackle.leader | 0, rig, this.app.boatCtl.speed * KNOTS, lure );
 
 	}
 
@@ -434,24 +447,25 @@ export class Rigs {
 	handRig() {
 
 		const rod = this.game.rod, lure = BAITS[ this.game.hookBait ]?.lure ? this.game.hookBait : null;
-		return hookOf( rod.rig, rod.hookM, rod.depth, { lure, leader: leaderOn( this.state.leaderPick, this.stats.leader, rod.rig, 0, lure ) } );
+		return hookOf( rod.rig, rod.hookM, rod.depth, { lure, leader: this.leaderNow( rod.rig, lure ) } );
 
 	}
 
 	// the next leader you own, on any rig, and back to the sensible one
 	cycleLeader() {
 
-		const g = this.game, s = this.state, own = this.stats.leader | 0;
+		// ((v2.7.1) riding along on her rods, it's her leaders you tie on)
+		const g = this.game, s = this.state, hers = this.boatRig() ? this.boatKit.t : null, own = ( hers || this.stats ).leader | 0;
 		if ( ! own ) {
 
-			g.say( 'Light mono is all you have · Marta sells fluorocarbon, wire and 200 lb mono' );
+			g.say( hers ? `${ this.skipper.person.name } has only light mono aboard` : 'Light mono is all you have · Marta sells fluorocarbon, wire and 200 lb mono' );
 			return;
 
 		}
 
 		const picks = [ null, ...LEADER_IDS.slice( 0, own + 1 ) ], next = picks[ ( picks.indexOf( s.leaderPick ) + 1 ) % picks.length ];
 		s.pickLeader( next );
-		const rig = this.pick, now = leaderOn( next, own, rig, this.app.boatCtl.speed * KNOTS, BAITS[ s.baitPick ]?.lure ? s.baitPick : null );
+		const rig = this.pick, bp = hers ? this.boatPick : s.baitPick, now = leaderOn( next, own, rig, this.app.boatCtl.speed * KNOTS, BAITS[ bp ]?.lure ? bp : null );
 		g.toast( next ? `Leader: ${ LEADERS[ next ] } · ${ LEADER_WORD[ next ] }` : `Leader: whichever suits the rig · ${ LEADERS[ now ] } on this one`, 3000 );
 
 	}
@@ -561,7 +575,7 @@ export class Rigs {
 
 			const sp = this.boatKit.sp;
 			if ( this._theirLines() >= sp ) g.toast( `All ${ sp } of ${ name }'s lines are out · bring them in with the right button`, 2400 );
-			else T.askRig( { k: 'line', b } );
+			else T.askRig( { k: 'line', b, l: this.state.leaderPick } ); // ((v2.7.1) and his leader, if she has it: letOut)
 			return true;
 
 		}
@@ -570,6 +584,8 @@ export class Rigs {
 		if ( this.pick === 'kite' && ! this._kiteWind() ) return true;
 		this._asked = { rig: this.pick, b };
 		T.askRig( { k: 'take', b } );
+		// ((v2.7.1) said at once: it waits on her owner's game, and with nothing to show for the press it was pressed again)
+		g.toast( `Baiting her ${ this.pick === 'kite' ? 'kite rod' : 'electric reel' } with ${ name }'s ${ B.lure ? B.name.toLowerCase() : B.short }`, 2400 );
 		return true;
 
 	}
@@ -607,7 +623,7 @@ export class Rigs {
 
 	// a line out on the next free holder, with your bait pick; (guest work) or with one of yours someone riding with you has
 	// picked (who: their name) -> what they're told, { ok, said }
-	_setLine( bait = this.state.baitPick, who = null ) {
+	_setLine( bait = this.state.baitPick, who = null, leader = this.state.leaderPick ) {
 
 		const g = this.game, s = this.state, spots = this.spots();
 		const free = spots.find( ( o ) => ! this.lines.some( ( L ) => L.spot === o ) );
@@ -627,7 +643,7 @@ export class Rigs {
 
 		}
 
-		const L = { spot: free, bait, leader: s.leaderPick, len: 2, p: new Vector3(), tip: new Vector3(), clip: null, butt: new Vector3(), on: null, in: false, torn: 0, bend: 0 };
+		const L = { spot: free, bait, leader, len: 2, p: new Vector3(), tip: new Vector3(), clip: null, butt: new Vector3(), on: null, in: false, torn: 0, bend: 0 };
 		this._place( L );
 		L.p.copy( L.tip );
 		L.p.y = this.app.waves.heightAt( L.p.x, L.p.z );
@@ -650,13 +666,14 @@ export class Rigs {
 
 	// ---- (guest work) what someone riding with you asks of her rods (Together._rigAsked)
 
-	// a line let out with a bait of yours they've picked
-	letOut( bait, who ) {
+	// a line let out with a bait of yours they've picked, ((v2.7.1) and the leader they've tied on, if you have it: leaderOn when it
+	// strikes; from an older game, none said, yours)
+	letOut( bait, who, leader ) {
 
 		const B = BAITS[ bait ];
 		if ( ! B || ! baitFits( 'troll', B ) || this.app.boat.seated ) return { ok: false, said: 'That won\'t troll' };
 		if ( ! onHand( bait, this.state ) ) return { ok: false, said: `Out of ${ B.short }` };
-		return this._setLine( bait, who );
+		return this._setLine( bait, who, leader === null || LEADERS[ leader ] ? leader : this.state.leaderPick );
 
 	}
 
@@ -1101,7 +1118,7 @@ export class Rigs {
 		// ((guest work) t: the tackle it's on, yours or hers; your own hands, gaff and dehooker whichever)
 		const g = this.game, rod = g.rod, s = this.stats, t = this.tackle, electric = rod.rig === 'drop' && t.electricReel;
 		// (what was struck on a rod in its holder has what that line had on it; on her kite rod or reel, the leader she'd have on)
-		const leader = this._fightLeader || leaderOn( this.kit ? null : this.state.leaderPick, t.leader | 0, rod.rig, this.app.boatCtl.speed * KNOTS, BAITS[ g.hookBait ]?.lure ? g.hookBait : null );
+		const leader = this._fightLeader || this.leaderNow( rod.rig, BAITS[ g.hookBait ]?.lure ? g.hookBait : null );
 		this._fightLeader = null;
 		const risk = leaderRisk( leader, b.species ), big = b.kg >= BIG_KG, off = s.dehooker && FISH[ b.species ].protected;
 		const chair = this.inChair && !! this._seat();
@@ -1240,6 +1257,7 @@ export class Rigs {
 		if ( ( rod.rig !== 'drop' && rod.rig !== 'bottom' ) || rod.state !== 'floating' ) return false;
 		if ( this._waiting && ! rod.settled ) {
 
+			if ( rod.rig === 'drop' && rod.hookM < DROP_FREE_M ) return true; // ((v2.7.1) the press that let it go, twice: DROP_FREE_M)
 			rod.stopM = rod.hookM;
 			return true;
 
@@ -1612,10 +1630,25 @@ export class Rigs {
 		// ((guest work) her bait, on her rods)
 		if ( rod.state === 'idle' && this.boatRig() ) {
 
-			const h = BAITS[ this.boatPick ], n = this._theirLines(), name = this.skipper.person.name;
+			const h = BAITS[ this.boatPick ], n = this._theirLines(), name = this.skipper.person.name, lv = this.boatKit.t.leader | 0;
 			let text = h ? `${ name }'s ${ h.lure ? h.name.toLowerCase() : `${ h.short } ×${ this.boatKit.b[ this.boatPick ] | 0 }` }` : `${ name } has none for it`;
+			// ((v2.7.1) and the leader that goes on her line: yours, if she has it)
+			if ( lv > 0 ) text += ` · ${ LEADER_CHIP[ leaderOn( s.leaderPick, lv, this.pick, this.app.boatCtl.speed * KNOTS, h && h.lure ? this.boatPick : null ) ] }`;
 			if ( n ) text += ` · ${ n } out`;
 			return { label: RIGS[ this.pick ].name, text };
+
+		}
+
+		// ((v2.7.1) her rod in your hands with its line out, her kite's or her electric reel's or one off her holder: her bait that's on
+		// its hook and the leader on her line. It said your own pick, so once a guest's lead was away on her owner's reel with her
+		// ballyhoo, it read his own frozen squid and his wire, as if what he'd picked had been put back)
+		if ( rod.state !== 'idle' && this.kit ) {
+
+			const h = BAITS[ g.hookBait ], name = this.skipper ? `${ this.skipper.person.name }'s` : 'Her';
+			let text = h ? `${ name } ${ h.lure ? h.name.toLowerCase() : h.short }` : `${ name } rod`;
+			if ( ( this.kit.leader | 0 ) > 0 ) text += ` · ${ LEADER_CHIP[ g.fight && g.fight.leader || this.leaderNow( rod.rig, h && h.lure ? g.hookBait : null ) ] || 'mono' }`;
+			if ( rod.state === 'floating' && rod.rig !== 'float' && rod.hookM > 1 ) text += ` · ${ Math.round( rod.hookM ) } m down`;
+			return { label: RIGS[ rod.rig ] ? RIGS[ rod.rig ].name : RIGS[ this.pick ].name, text };
 
 		}
 

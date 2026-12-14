@@ -6,7 +6,8 @@
 //   tools/render-slot.sh node tools/two-players/crew.mjs [dir] [port] <part>
 //   parts: rods  lights  traps  hold  box  mate ((M20) her mate backing her down on a guest's fish in her chair; (M21) and drawn on
 //          the guest's game: in her cockpit, at her helm while he backs her down, then in her cockpit again; and her owner at her
-//          helm on the guest's game, her hands to her wheel's rim)
+//          helm on the guest's game, her hands to her wheel's rim)  picks ((v2.7.1) her bait and his leader on her electric reel,
+//          as picked, in the chip once it's down)  over ((v2.7.1) she's gone over with him aboard: righted and brought in on both games)
 import { OTHER as other, start } from './lib.mjs';
 import { boxBars, iceSaid } from '../../src/game/Seaworthy.js';
 import { LB } from '../../src/game/Units.js';
@@ -178,6 +179,87 @@ if ( PART === 'rods' || PART === 'lights' ) {
 
 	}
 
+	await G.end( `crew ${ PART }` );
+
+}
+
+// (v2.7.1) What a guest picks for her rods is what goes down, and what the HUD says once it's down: a guest riding on a
+// sportfisher picked her owner's ballyhoo for her electric reel; once the lead was away the chip said his own frozen squid and his
+// wire leader, as if his pick had been put back. On her reel his leader's his pick too, if she has it, in the bite and the fight
+if ( PART === 'picks' ) {
+
+	const owner = await G.open( 'Robin', 'sportfisher', 30 ), guest = await G.open( 'Sam', 'lobster', 30 );
+	await ready( owner, guest );
+	await G.buy( owner );
+	await owner.game.evaluate( async () => { const { UPGRADES } = await import( '/src/game/Gear.js' ); const g = window.__app.game, s = g.state, u = s.upgrades; for ( const [ k, t ] of Object.entries( UPGRADES ) ) if ( ! t.on ) u[ k ] = t.levels.length - 1; Object.assign( s.bait, { ballyhoo: 11, squid: 6 } ); g.applyGear(); } );
+	// (his own: squid in his bucket and picked, wire tied on)
+	await guest.game.evaluate( () => { const g = window.__app.game, s = g.state; s.upgrades.leader = 2; Object.assign( s.bait, { squid: 16 } ); g.applyGear(); s.pickBait( 'squid' ); s.pickLeader( 'wire' ); } );
+	say( await G.aboard( owner, guest ), 'Sam\'s aboard the sportfisher' );
+	await G.helm( owner );
+	await G.toSea( owner );
+	await until( guest.game, `Math.hypot( window.__app.player.boat.position.x + 2600, window.__app.player.boat.position.z - 3000 ) < 300` );
+	await toasts( guest );
+	await until( guest.game, '!! window.__app.game.rigs.boatKit', 30000 ).catch( () => {} );
+
+	// (the depth each press during the drop came at, as her game had it)
+	await guest.game.evaluate( () => { const r = window.__app.game.rigs, was = r.holdLead.bind( r ); window.__held = []; r.holdLead = () => { window.__held.push( +window.__app.game.rod.hookM.toFixed( 2 ) ); return was(); }; } );
+	const pk = await pressHers( guest, 'drop', 'ballyhoo' );
+	say( pk.boat && /Robin's ballyhoo/i.test( pk.chip ), `before: her ballyhoo picked for her electric reel, the chip "${ pk.chip }"` );
+	await until( guest.game, 'window.__app.game.rod.rig === "drop"', 30000 ).catch( () => {} );
+	// (a second click as the lead goes away, a player's "Stopped 1 m down": it waited on her owner's game, so it's not a stop)
+	await press( guest, 'KeyF', 2 );
+	await frames( guest.game, 20 );
+	const d = await guest.game.evaluate( () => { const g = window.__app.game, r = g.rigs; return { hook: g.hookBait, lent: r._lent, kit: !! r.kit, chip: r.chip().text, stop: g.rod.stopM, down: +g.rod.hookM.toFixed( 1 ), held: window.__held, bite: r.handRig().leader, fight: r.fightTerms( { species: 'wahoo', kg: 12 } ).leader, own: g.state.baitPick }; } );
+	say( d.hook === 'ballyhoo' && d.lent === 'ballyhoo' && d.kit, `down on her reel with her ballyhoo on the hook: ${ JSON.stringify( d ) }` );
+	say( /Robin's ballyhoo/i.test( d.chip ) && ! /squid/i.test( d.chip ), `the chip once it's down still says her ballyhoo: "${ d.chip }"` );
+	say( d.bite === 'wire' && d.fight === 'wire' && / wire/.test( d.chip ), `his wire leader on her line, in the bite, the fight and the chip (she has wire): bite ${ d.bite }, fight ${ d.fight }` );
+	say( d.held.length && d.held[ 0 ] < 3 && d.stop === null, `a second click as it goes away (at ${ d.held.join( ', ' ) } m) doesn't stop it: ${ d.down } m down and going` );
+	await shot( guest, 'crew-picks-chip' );
+	// (and a stop meant, further down, still stops it)
+	await until( guest.game, 'window.__app.game.rod.hookM > 12', 60000 ).catch( () => {} );
+	await press( guest, 'KeyF', 2 );
+	await frames( guest.game, 20 );
+	const s2 = await guest.game.evaluate( () => { const g = window.__app.game; return { stop: g.rod.stopM === null ? null : +g.rod.stopM.toFixed( 1 ), down: +g.rod.hookM.toFixed( 1 ), held: window.__held.slice( -1 )[ 0 ] }; } );
+	say( s2.stop !== null && s2.stop > 3 && Math.abs( s2.down - s2.stop ) < 0.5, `a press further down stops it there: ${ JSON.stringify( s2 ) }` );
+	note( 'his toasts:', JSON.stringify( await told( guest ) ) );
+	await guest.game.evaluate( () => window.__app.game.stowRod() );
+	await G.end( `crew ${ PART }` );
+
+}
+
+if ( PART === 'over' ) {
+
+	// ((v2.7.1) she's gone over with a guest aboard: upside down she floats as steadily as right way up, and with her helm and deck
+	// upside down there was no getting off her but a reload. Her owner's game has Marta right her and bring her in, and the guest
+	// rides in with her)
+	const owner = await G.open( 'Robin', 'console', 30 ), guest = await G.open( 'Sam', 'lobster', 30 );
+	await ready( owner, guest );
+	say( await G.aboard( owner, guest ), 'Sam\'s aboard the center console' );
+	await G.helm( owner );
+	await G.toSea( owner );
+	await until( guest.game, `Math.hypot( window.__app.player.boat.position.x + 2600, window.__app.player.boat.position.z - 3000 ) < 300` );
+	await toasts( owner );
+	await toasts( guest );
+	const was = await owner.game.evaluate( () => ( window.__app.game.state.money = 1000 ) ); // (a new game's $0: Marta takes what you have)
+	// (rolled over about her keel, and left to float as she will)
+	await owner.game.evaluate( () => { const b = window.__app.boatCtl, q = b.quaternion.clone(), f = { x: 0, y: 0, z: 1 }; const r = q.clone().setFromAxisAngle( Object.assign( b.position.clone(), f ).applyQuaternion( q ).normalize(), Math.PI ); b.quaternion.premultiply( r ); b.angular.set( 0, 0, 0 ); } );
+	await frames( owner.game, 10 );
+	const flipped = await owner.game.evaluate( () => { const b = window.__app.boatCtl; return +b.position.clone().set( 0, 1, 0 ).applyQuaternion( b.quaternion ).y.toFixed( 2 ); } );
+	say( flipped < 0, `she floats upside down (her up ${ flipped })` );
+	const home = ( who ) => `( () => { const a = window.__app, b = a.player.boat, d = ${ who === 'owner' ? 'a.boatCtl.berth.position' : 'null' }; return d ? Math.hypot( b.position.x - d.x, b.position.z - d.z ) < 40 : Math.hypot( b.position.x + 2600, b.position.z - 3000 ) > 1000; } )()`;
+	await until( owner.game, home( 'owner' ), 90000 ).catch( () => {} );
+	await frames( owner.game, 20 );
+	const o = await owner.game.evaluate( () => { const a = window.__app, b = a.boatCtl, d = b.berth.position; return { up: +b.position.clone().set( 0, 1, 0 ).applyQuaternion( b.quaternion ).y.toFixed( 2 ), berth: Math.round( Math.hypot( b.position.x - d.x, b.position.z - d.z ) ), mode: a.player.mode, aboard: a.player.boat === b, money: a.game.state.money }; } );
+	const ot = await told( owner );
+	say( o.berth < 40 && o.up > 0.9, `her owner's game: righted and at her berth (${ o.berth } m off it, her up ${ o.up })` );
+	say( o.aboard && o.mode === 'deck', `her owner on her deck, out of the upside-down helm (${ o.mode })` );
+	say( ot.some( ( t ) => /went over · Marta righted her/.test( t ) ) && o.money < was, `what he's told, and her tow paid ($${ was - o.money }): ${ JSON.stringify( ot ) }` );
+	await until( guest.game, home( 'guest' ), 60000 ).catch( () => {} );
+	await frames( guest.game, 30 );
+	const gs = await guest.game.evaluate( () => { const a = window.__app, p = a.player, b = p.boat; return { riding: !! p.riding, mode: p.mode, up: +b.position.clone().set( 0, 1, 0 ).applyQuaternion( b.quaternion ).y.toFixed( 2 ), out: Math.round( Math.hypot( b.position.x + 2600, b.position.z - 3000 ) ), feet: Math.round( Math.hypot( p.position.x - b.position.x, p.position.z - b.position.z ) ) }; } );
+	const gt = await told( guest );
+	say( gs.riding && gs.mode === 'deck' && gs.up > 0.9 && gs.out > 1000 && gs.feet < 12, `the guest's game: on her deck as she's brought in, right way up (${ JSON.stringify( gs ) })` );
+	say( gt.some( ( t ) => /Robin's boat has gone over/.test( t ) ), `what the guest's told: ${ JSON.stringify( gt ) }` );
 	await G.end( `crew ${ PART }` );
 
 }

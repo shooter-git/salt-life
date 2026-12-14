@@ -42,6 +42,12 @@ const _dq = new THREE.Quaternion();
 const _q = {}; // what a boat's propulsion's told (world/boat/Handling.js)
 const _cur = { x: 0, z: 0, q: 0, u: 0 }; // ((M17) the water's current where she is: currentAt's)
 const CONTACT = { k: 400000, c: 30000, slide: 6000, pileK: 260000, pileC: 8000 }; // N/m and N s/m, on a pile and on the ground
+// (v2.7.1) a hull run onto the bottom: the most its rub can be of what presses it there, her V ploughing the sand as well as sliding on
+// it (judgement: a planing hull run onto a bar at 40 knots stops in one to two of her lengths, about 1.5 g; the viscous `slide` alone
+// gave 10 g and tripped her over). Below that it's the viscous `slide`, so a boat at rest on the sand or beached slowly is as she was
+const GROUND_MU = 1.5;
+const _gn = new THREE.Vector3();
+const _gt = new THREE.Vector3();
 
 // Rigid-body model of an 8.2 m, 3.2 t Downeast lobster boat (semi-displacement hull, full keel).
 //
@@ -236,7 +242,7 @@ export class BoatController {
 	// lever is, falling to nothing at TROLL_U through the water, and nothing out of the water or on the bottom
 	_troll( q ) {
 
-		const T = this.trolling, at = this.toWorld( T.at, _tw ), wet = Math.min( 1, Math.max( 0, ( this.sampleWaterAt( at ) - at.y ) / 0.2 + 0.5 ) );
+		const T = this.trolling, at = this.toWorld( T.at, _tw ), wet = Math.min( 1, Math.max( 0, ( this.sampleWaterAt( at ) - at.y ) / 0.2 + 0.5 ) ) * this.clearOfGround( at );
 		const run = this.driven && Math.abs( this.throttle ) > 0.02, ahead = Math.sign( this.throttle ) * q.u;
 		const n = run ? T.n * this.throttle * Math.max( 0, 1 - Math.max( 0, ahead ) / TROLL_U ) * wet : 0;
 		const a = this.steer * ( T.turn ?? TROLL_TURN );
@@ -731,6 +737,14 @@ export class BoatController {
 
 	}
 
+	// (v2.7.1) how clear of the bottom a point is, 0..1: a prop down in the sand has no water to push on. The sea's height runs on
+	// under a beach, so the outboards, her stern down on a bank, pushed at full power from in the sand and drove her up it and over
+	clearOfGround( p, band = 0.15 ) {
+
+		return clamp( ( p.y - this.terrain.heightAt( p.x, p.z ) ) / band + 0.5, 0, 1 );
+
+	}
+
 	// (M16) set down by a reckoning (Away.awayOf has her ashore), up clear of the ground under her: left in it, its spring would throw
 	// her metres into the air
 	liftClear() {
@@ -752,21 +766,29 @@ export class BoatController {
 		const pts = this.contactPoints;
 		// (M16: a light boat's are her own, or they'd throw her about)
 		const pw = _c1, vp = _c2, f = _c3, r = _c4, c = this.contact, K = this.handling.contact || CONTACT;
+		const terrain = this.terrain, e = terrain.texel || 1, mu = K.mu ?? GROUND_MU;
 		for ( const lp of pts ) {
 
 			this.toWorld( lp, pw );
-			const ground = this.terrain.heightAt( pw.x, pw.z );
+			const ground = terrain.heightAt( pw.x, pw.z );
 			const pen = ground - pw.y;
 			if ( pen > 0 ) {
 
+				// ((v2.7.1) the ground pushes square to its slope, not straight up, and the push is damped as she comes off it as well as
+				// onto it, never pulling: straight up and undamped off it, a sand bank met at 40 knots threw the console 5 m into the air,
+				// turning, and she came down upside down. The flats', a reef's or a beach's face now stops her where it threw her)
+				const n = _gn.set( terrain.heightAt( pw.x - e, pw.z ) - terrain.heightAt( pw.x + e, pw.z ), 2 * e, terrain.heightAt( pw.x, pw.z - e ) - terrain.heightAt( pw.x, pw.z + e ) ).normalize();
 				vp.copy( this.angular ).cross( r.copy( pw ).sub( comW ) ).add( this.velocity );
-				const fn = pen * K.k - Math.min( vp.y, 0 ) * K.c;
-				f.set( - vp.x * K.slide, Math.max( fn, 0 ), - vp.z * K.slide );
+				const vn = vp.dot( n ), fn = Math.max( 0, pen * n.y * K.k - vn * K.c );
+				// (and her rub along it at most mu of that push: the viscous `slide` alone, the same at a light touch as aground, took
+				// 120 kN at each point at 40 knots and tripped her over)
+				const vt = _gt.copy( vp ).addScaledVector( n, - vn ), st = vt.length();
+				f.copy( n ).multiplyScalar( fn ).addScaledVector( vt, - ( st > 1e-6 ? Math.min( K.slide, mu * fn / st ) : K.slide ) );
 				F.add( f );
 				T.add( r.copy( pw ).sub( comW ).cross( f ) );
-				// (M10) what it does to her: a drop onto it, and sliding along it
+				// (M10) what it does to her: a drop onto it ((v2.7.1) or a run into its face), and sliding along it
 				c.aground = true;
-				c.ground = Math.max( c.ground, - vp.y );
+				c.ground = Math.max( c.ground, - vn );
 				c.slide = Math.max( c.slide, Math.hypot( vp.x, vp.z ) );
 
 			}

@@ -227,6 +227,7 @@ class TheirBoat {
 }
 
 const _fw = new Vector3(), _stem = new Vector3();
+const _overUp = new Vector3(); // ((v2.7.1) the ridden boat's up, to tell she's gone over)
 const JUMP_M = 25; // m a ridden boat's moved between two frames past which it's a jump, not her speed
 // (guest work) a flashlight, as BoatLamps reads a boat: its lens, and the searchlight's light from it
 const TORCH = { lamps: { spot: [ 0, 0, 0 ] }, searchlight: new Vector3() };
@@ -1775,6 +1776,10 @@ export class Together {
 			} else if ( frame ) {
 
 				p.boat.follow( frame, dt );
+				// ((v2.7.1) gone over: her owner's game rights her and brings her in (Game.updateCapsize), you aboard with her)
+				const over = _overUp.set( 0, 1, 0 ).applyQuaternion( frame.quat ).y < 0;
+				if ( over && ! this._overSaid ) app.game.toast( `${ o ? `${ o.person.name }'s` : 'The' } boat has gone over`, 3200 );
+				this._overSaid = over;
 				// ((M16) as she's fitted, and all of her if she's only now here whole)
 				if ( o && o.cur && o.cur.boat && this.copies.aboard( o.cur.boatId ) ) this._walkOn( p.boat, this._nearModel( o, o.cur.boatId ), o.cur.boatId, o.cur.fit );
 				// ((guest work) her stacked traps take room on her deck, as they do on her owner's)
@@ -2103,7 +2108,7 @@ export class Together {
 
 		if ( b.k === 'line' ) {
 
-			const out = r.letOut( b.b, name );
+			const out = r.letOut( b.b, name, b.l ); // ((v2.7.1) b.l: the leader they've tied on, from a game that says)
 			say( out.said, { ok: out.ok } );
 
 		} else if ( b.k === 'in' ) {
