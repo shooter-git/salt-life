@@ -20,14 +20,14 @@ So there's 41 MB of room. Textures' memory runs out first.
 
 ## What the old limit had cut
 
-- **The islanders** (the four looks players choose from; two are also the sportfisher's deck hand and Pearl's boatman) have 512² textures on every device, to be one download. At 1024², as the traders are, on mid and high, they were built and tried. The gain is small even close up (the shirts' stripes, the hair, the skin), and it takes high past its 512 MB of textures and mid further past its 256. Textures, measured in the game once everything's in, drawn on the CPU:
+- **The islanders** (the four looks players choose from; two are also the sportfisher's deck hand and Pearl's boatman) have 512² textures on every device, to be one download. At 1024², as the traders are, on mid and high, they were built and tried. The gain is small even close up (the shirts' stripes, the hair, the skin), and it can take high past its 512 MB of textures and mid further past its 256. Textures, measured in the game after its late loading, drawn on the CPU:
 
   | | none of the four | all four, 512² | all four, 1024² |
   |---|---|---|---|
-  | high | 438.5 MB | 509.2 MB | 585.2 MB (their roughness at 512²) |
-  | mid | 279.0 MB | not measured | 426.9 MB (their roughness at 1024² too) |
+  | high | 348 to 439 MB | 70 to 74 MB more | 146 MB more (their roughness at 512²) |
+  | mid | 279 MB (one run) | not measured | 148 MB more (their roughness at 1024² too) |
 
-  Even at 512², all four leave high 3 MB. They'd need compressed textures, or room found elsewhere, first.
+  High's start differs from run to run of the same game (118 to 131 textures were in; which ones come and go wasn't looked into). From the most seen, all four come to 509 MB at 512² and 585 MB at 1024². They'd need compressed textures, or room found elsewhere, first.
 - **The whale's skin**, 4096 across cut to 2048. Side by side as if from about 4 m, its relief exaggerated, the two are nearly the same, for 10.7 MB more to download and about 64 MB more graphics memory.
 
 ## What it hadn't
