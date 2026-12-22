@@ -1427,11 +1427,33 @@ export class App {
 
 	}
 
-	// (M16) someone built as the traders are, from a model of one size (the islanders', tools/characters/players.sh): readied as
+	// a person's glTF as this device has it. Low-powered devices: the copy with its textures at 512² (-512.glb). The others: at
+	// 1024², the islanders' (player-*: the other players, the deck hand, Pearl's boatman) compressed for the graphics card, as
+	// there can be four of them on top of the traders; where that can't be, their 512² copy (docs/download.md)
+	async loadPersonModel( url ) {
+
+		const small = url.replace( /\.glb$/, '-512.glb' );
+		if ( this.tier === 'low' ) return gltfLoader().loadAsync( small );
+		if ( ! /\/player-[^/]*$/.test( url ) ) return gltfLoader().loadAsync( url );
+		try {
+
+			const { loadCompressed } = await import( './core/CompressedTextures.js' );
+			return await loadCompressed( url, this.renderer );
+
+		} catch ( e ) {
+
+			console.warn( `${ url }: the 512² copy instead`, e );
+			return gltfLoader().loadAsync( small );
+
+		}
+
+	}
+
+	// (M16) someone built as the traders are, from one of the islanders' models (tools/characters/players.sh): readied as
 	// they are, its shape on the GPU alone (PearlsBoat's man)
 	async loadPerson( url, clips = null ) {
 
-		const c = new Character( await gltfLoader().loadAsync( url ), { clips } ), r = this.renderer;
+		const c = new Character( await this.loadPersonModel( url ), { clips } ), r = this.renderer;
 		this.lightPerson( c.group );
 		for ( const t of c.textures() ) r.initTexture( t );
 		await r.compileAsync( c.group, this.camera, this.scene );
@@ -1448,10 +1470,10 @@ export class App {
 
 		if ( ! this._characterLoad ) {
 
-			const loader = gltfLoader(), r = this.renderer;
+			const r = this.renderer;
 			this._characterLoad = async ( url, clips = null ) => {
 
-				const c = new Character( await loader.loadAsync( this.tier === 'low' ? url.replace( /\.glb$/, '-512.glb' ) : url ), { clips } );
+				const c = new Character( await this.loadPersonModel( url ), { clips } );
 				this.lightPerson( c.group );
 				for ( const t of c.textures() ) r.initTexture( t );
 				await r.compileAsync( c.group, this.camera, this.scene );

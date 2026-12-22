@@ -42,10 +42,16 @@ were made so); Joe's and Marta's were made from their 1024² files with glTF-Tra
     npx @gltf-transform/cli@4.2.1 resize joe.glb joe-512.glb --width 512 --height 512
 
 The other players (`together/Avatar.js`) are four more Rocketbox avatars, `player-m1.glb` …
-`player-f2.glb` (`Male_Adult_01`, `Sports_Male_04`, `Female_Party_01`, `Female_Adult_17`), at 512²
-on every device (one download for all tiers):
+`player-f2.glb` (`Male_Adult_01`, `Sports_Male_04`, `Female_Party_01`, `Female_Adult_17`), at 1024²
+and compressed for the graphics card (KTX2) for the mid and high tiers, with copies at 512² for low, and
+for a device that can't use the others (`player-m1-512.glb` …: `App.loadPersonModel`). The sportfisher's
+deck hand and Pearl's boatman are two of them:
 
     tools/characters/players.sh [workdir]    # needs Blender 3.4+ (BLENDER=…), MAGICK=convert for ImageMagick 6
+
+`players.sh` builds the 512² models in Blender; `ktx2.mjs` makes the others from them, putting the 1024²
+colour, normal and hair textures in (the roughness stays at 512²) and leaving the mesh, the skin and the
+clips byte for byte as they are.
 
 Their clips: `idle_neutral_01`; `walk_neutral_01` and `run_slow_01` from `motextr_xy` (the forward
 motion taken out: in place, with the bob); `umbrella_idle_01` (holding a rod up in front),

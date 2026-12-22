@@ -1,8 +1,9 @@
 #!/bin/bash
 # Rebuild the other players' characters (together/: what you see of everyone else on the island) from
 # Microsoft Rocketbox (MIT, https://github.com/microsoft/Microsoft-Rocketbox): four casual islanders,
-# 512² textures, the clips below. Needs Blender 3.4+, ImageMagick (MAGICK=convert for version 6),
-# curl and gh (GitHub CLI) for listing texture files.
+# 1024² textures compressed for the graphics card (mid and high) and a copy with 512² (-512.glb: low, and where the
+# compressed ones can't be used), the clips below. Needs Blender 3.4+, Node, All the Spaces' checkout (ktx2.mjs),
+# ImageMagick (MAGICK=convert for version 6), curl and gh (GitHub CLI) for listing texture files.
 #   tools/characters/players.sh [workdir]
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd); WORK=${1:-/tmp/rocketbox-players}
@@ -30,9 +31,12 @@ tr '\n' '\0' < files | xargs -0 -P 16 -n 1 "$HERE/fetch.sh"
 mkdir -p "$ROOT/public/models/characters"
 for a in "${AVATARS[@]}"; do
 	d=${a%%:*}; r=${a#*:}; p=${r%%:*}; r=${r#*:}; g=${r%%:*}; out=${r#*:}; n=$(basename "$d")
-	"$HERE/textures.sh" "Assets/Avatars/$d/Textures" "tex/$p" "$p" 512
+	for S in 512 1024; do "$HERE/textures.sh" "Assets/Avatars/$d/Textures" "tex$S/$p" "$p" $S; done
 	clips=()
 	for c in "${STATIC[@]}"; do f=${c%@*}; r=${c#"$f"}; clips+=( "Assets/Animations/all_animations_max_motextr_static/${g}_$f.max.fbx$r" ); done
 	for c in "${MOVING[@]}"; do clips+=( "Assets/Animations/all_animations_max_motextr_xy/${g}_$c.max.fbx" ); done
-	"$BLENDER" -b --python "$HERE/convert.py" -- "Assets/Avatars/$d/Export/$n.fbx" "tex/$p" "$p" "$ROOT/public/models/characters/$out.glb" "${clips[@]}"
+	"$BLENDER" -b --python "$HERE/convert.py" -- "Assets/Avatars/$d/Export/$n.fbx" "tex512/$p" "$p" "$ROOT/public/models/characters/$out-512.glb" "${clips[@]}"
+	# (the same model with its textures at 1024², but for the roughness: nearly even, it shows nothing more any bigger)
+	cp "tex512/$p/"*_orm.jpg "tex1024/$p/"
+	node "$HERE/ktx2.mjs" "$ROOT/public/models/characters/$out-512.glb" "tex1024/$p" "$ROOT/public/models/characters/$out.glb"
 done

@@ -4,7 +4,6 @@ import { BAITS } from '../game/Bait.js';
 import { engineOf } from '../audio/SoundScape.js';
 import { ashoreOf, berthOf } from '../game/fleet/Berths.js';
 import { Mesh, Vector3, Quaternion, Matrix4, MathUtils } from '../engine/index.js';
-import { gltfLoader } from '@allthespaces/portal/three';
 import { Avatar, LOOKS, lookOf } from './Avatar.js';
 import { figureStandIn } from './Figure.js';
 import { RecordsBoard } from './RecordsBoard.js';
@@ -1542,7 +1541,7 @@ export class Together {
 		const looks = this._looks || ( this._looks = new Map() );
 		if ( looks.has( look ) ) return looks.get( look );
 		const app = this.app, r = app.renderer;
-		const p = ( this._loader || ( this._loader = gltfLoader() ) ).loadAsync( `models/characters/${ look }.glb` ).then( async ( gltf ) => {
+		const p = app.loadPersonModel( `models/characters/${ look }.glb` ).then( async ( gltf ) => {
 
 			app.lightUp( gltf.scene );
 			gltf.scene.traverse( ( o ) => {
