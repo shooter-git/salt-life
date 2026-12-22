@@ -69,6 +69,9 @@ run, umbrella-holding, trolley-pushing, cheer and wave animations (`tools/charac
 et al., "The Rocketbox Library and the Utility of Freely Available Rigged Avatars", Frontiers in
 Virtual Reality, 2020.
 
+The other players' textures are read by the [Basis Universal](https://github.com/BinomialLLC/basis_universal) transcoder
+(© Binomial LLC, Apache License 2.0, included as [`src/core/basis/LICENSE`](src/core/basis/LICENSE)).
+
 ## Fonts
 
 The fishing game's HUD uses [Inter](https://rsms.me/inter/) (© The Inter Project Authors),
