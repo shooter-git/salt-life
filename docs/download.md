@@ -41,3 +41,10 @@ So there's 25 MB of room. Textures' memory runs out first, unless they're compre
 - **The plain stalls on low:** textures and triangles rule the scans out there, whatever the download.
 - **The island's smaller height maps** are for low's memory.
 - **The sounds** are at the rate they've had from the start.
+
+## Elsewhere
+
+Measured on 2026-12-21, after the islanders' bigger textures:
+
+- **GitHub Pages** serves its own build (`pnpm build`): 326 files, 111.9 MB, the biggest of them 5.5 MB (`world/island.bin`). A site there may be 1 GB. There's no service worker, so there's no offline list of files to keep up to date.
+- **The repository's archive**, which is what All the Spaces fetches from a followed repository, is 95.9 MB. It may be 150.
