@@ -1000,6 +1000,7 @@ export class App {
 
 			this.fish.viewHeight = this.renderer.domElement.height;
 			this.fish.lit = lampsLit( this.settings.timeOfDay ); // (Salt Life: the tarpon gather under the pier's lamps)
+			this.fish.islandT = islandTime( this.settings.day, this.settings.timeOfDay ); // ((M22) the tide's flow, at the wreck)
 			this.fish.hour = this.settings.timeOfDay; // (Salt Life: the lobsters come out after dark)
 			this.fish.setSurf( this.shore.surf ); // (M10: the breakers, and the runners in them; (M12) both swells')
 			this.fish.update( dt, this.camera.position );

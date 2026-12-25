@@ -88,11 +88,11 @@ export const BULKHEAD = { x: 9.3, door: [ - 1.9, - 0.7, 0.35, 2.5 ] };
 // the way from one end to the other (WreckDebris.js builds each on the ground as it is there; the reef's corals keep off them).
 // [ what, whose frame, along her, off her middle (+ to starboard), its turn (rad), the ground it takes (m) ]
 export const DEBRIS = [
-	[ 'boom', 'stern', 18.8, - 4.7, 0.2, 1 ], [ 'cover', 'stern', 20.6, 1.6, 0.4, 1.3 ], [ 'winch', 'stern', 19.4, - 1.4, 1.1, 1.3 ], [ 'plate', 'stern', 18.6, 3.9, 0.9, 1.3 ],
+	[ 'boom', 'stern', 18.8, - 4.7, 0.2, 1 ], [ 'cover', 'stern', 19.4, 0.3, 0.4, 1.3 ], [ 'winch', 'stern', 9.2, - 6.5, 1.1, 1.3 ], [ 'plate', 'stern', 14.6, 5.5, 0.9, 1.3 ],
 	[ 'plate', 'stern', 22.4, - 2, 2.2, 1.2 ], [ 'rib', 'stern', 21.4, 3.6, 0.3, 1 ], [ 'rib', 'stern', 17.6, - 6.6, 1.3, 1 ], [ 'cover', 'stern', 15.4, - 6.2, - 0.3, 1.3 ],
-	[ 'pipes', 'stern', 12.4, - 5.9, 0.2, 1.4 ], [ 'port', 'stern', 11, - 5.4, 0, 0.5 ], [ 'plate', 'stern', 9.4, - 6.3, 0.5, 1.3 ], [ 'boiler', 'stern', 4.4, - 6.6, 0.35, 1.7 ],
+	[ 'pipes', 'stern', 12.4, - 5.9, 0.2, 1.4 ], [ 'port', 'stern', 11, - 5.4, 0, 0.5 ], [ 'plate', 'stern', 20.8, 2.8, 0.5, 1.3 ], [ 'boiler', 'stern', 4.4, - 6.6, 0.35, 1.7 ],
 	[ 'cover', 'stern', 0.6, - 5.2, 1.2, 1.3 ], [ 'plate', 'stern', - 1.6, - 3.6, 0.1, 1.2 ], [ 'port', 'stern', - 2.6, - 4.7, 0, 0.5 ], [ 'pipes', 'bow', 21, 5.8, 0.4, 1.4 ],
-	[ 'plate', 'bow', 26.6, 5.7, 1.9, 1.2 ], [ 'rib', 'bow', 18.2, - 5.4, 0.7, 1 ],
+	[ 'plate', 'bow', 26.6, 5.7, 1.9, 1.2 ], [ 'rib', 'bow', 25.6, - 5, 0.7, 1 ],
 ];
 // her port anchor's chain: from under her bow, down her port side to where the anchor was let go, off her stern (its last point):
 // follow it up to her bow or down to her stern

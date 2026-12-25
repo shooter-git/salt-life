@@ -6,7 +6,7 @@
 //   d.update( dt, { under, night } ) -> 'on' | 'off' | null       what it did just now, for the player to be told
 
 const DARK = 0.4; // of full night: dusk's last light under water
-const DIVE = { color: [ 1, 0.9, 0.78 ], intensity: 72, inner: Math.cos( 13 * Math.PI / 180 ), outer: Math.cos( 42 * Math.PI / 180 ) };
+const DIVE = { color: [ 1, 0.9, 0.78 ], intensity: 62, inner: Math.cos( 13 * Math.PI / 180 ), outer: Math.cos( 42 * Math.PI / 180 ) };
 const UP = 6; // s out of the water before it's put out (a breath at the surface isn't getting out)
 
 export class DiveLight {
