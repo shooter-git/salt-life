@@ -132,7 +132,7 @@ const inside = ( F ) => {
 
 		// on after it a moment, then away and still
 		let there = false, out = 0;
-		for ( let t = 0; t < 14; t += 0.05 ) {
+		for ( let t = 0; t < 22; t += 0.05 ) {
 
 			F.update( 0.05, eye );
 			least = Math.min( least, inside( F ) );
