@@ -2695,7 +2695,7 @@ export class Game {
 		}
 
 		gun.update( dt, {
-			visible: canSpear, groundAt: ( x, z ) => p.groundAt( x, z, gun.tip.y + 0.3 ), colliders: app.colliders, waterY: app.cameraWaterHeight ?? 0,
+			visible: canSpear, groundAt: ( x, z ) => p.groundAt( x, z, gun.tip.y + 0.3 ), colliders: app.colliders, steel: app.steel, waterY: app.cameraWaterHeight ?? 0,
 			// ((M20) the sea where its floats ride, metres off you: over you a swell's crest or trough isn't theirs)
 			waterAt: ( x, z ) => app.query ? app.query.heightAt( x, z, G.time.value ) : G.seaLevel.value,
 			// the shaft in flight: through the first fish it may take (it passes the others by)
@@ -2818,6 +2818,8 @@ export class Game {
 		// (not one behind the reef)
 		const p = app.player;
 		if ( groundHit( _a, _b.lerpVectors( _a, _b, hit.t ), ( x, z ) => p.groundAt( x, z, _a.y + 0.3 ) ) < 1 ) return null;
+		// ((M22) nor behind the wreck's steel, though one's seen through a hole in it: wreck/WreckSteel.js)
+		if ( app.steel && app.steel.hit( _a, _b ) < 1 ) return null;
 		const { sp, L } = fish.about( hit.i );
 		const cm = Math.round( L * 100 );
 		const id = sp.fish && FISH[ sp.fish ] ? sp.fish : null;

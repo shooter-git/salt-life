@@ -1646,8 +1646,16 @@ export class App {
 
 		} };
 		this.player.reef = reefs;
+		this.player.steel = () => this.steel;
 		await this.pause();
 		await this.fishSwim();
+
+	}
+
+	// (M22) the wreck's steel, as it's drawn (world/wreck/WreckSteel.js): it comes with the windward reef, and goes with it on low
+	get steel() {
+
+		return this.northReef ? this.northReef.steel : null;
 
 	}
 

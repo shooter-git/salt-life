@@ -1,6 +1,7 @@
 import * as THREE from '../engine/index.js';
 import { G } from '../core/Globals.js';
-import { WRECK, SECTIONS, toWorld, yawOf } from './wreck/WreckPlan.js';
+import { WRECK, SECTIONS, toWorld, yawOf, keelAt, deckAt, halfBreadth, sstep } from './wreck/WreckPlan.js';
+import { FRAME, WRECK_HOLES_GLSL } from './wreck/WreckHoles.js';
 
 // (M15) The wreck on the windward reef (wreck/WreckPlan.js says where it lies): a small steel coaster broken in
 // two, decades on, shaped after photographs of steel wrecks in the surf (the Maheno on Fraser Island; the
@@ -17,22 +18,16 @@ import { WRECK, SECTIONS, toWorld, yawOf } from './wreck/WreckPlan.js';
 //     over; at the sea a dark band of weed
 // Each surface says what it is (aMeta.x: 0 hull plating, 1 deck plating, 2 structure's plates, 3 solid members),
 // which the shader cuts holes in and shades by; aMeta.y the plating's height to its top edge (hull) or how near
-// the tear (deck).
+// the tear (deck); aMeta.z how far inside an opening torn in it. (M22) The holes are wreck/WreckHoles.js', the same on
+// the CPU: what a spear or a diver meets is what's drawn (wreck/WreckSteel.js).
 //   const w = new Wreck( { scene, colliders } )
 
-const L = WRECK.length, B = WRECK.beam, D = WRECK.depth, R = 1.1; // (R: the bilge's radius)
-const FRAME = 0.6; // m between frames
+const L = WRECK.length, B = WRECK.beam, D = WRECK.depth;
 const FILL = 8; // its faces out of the sun: the scene's environment light, this many times over
 const KIND = { HULL: 0, DECK: 1, PLATE: 2, SOLID: 3 };
 // what's left of its paint: black topsides, red-brown below its old waterline, the house once white; its steel
 const PAINT = { bottom: 0x4a2318, side: 0x231d1a, house: 0x8a7d6a, deck: 0x4a3a2c, steel: 0x4a3426 };
 
-const sstep = ( a, b, x ) => {
-
-	const t = Math.min( 1, Math.max( 0, ( x - a ) / ( b - a ) ) );
-	return t * t * ( 3 - 2 * t );
-
-};
 const hash = ( i, j ) => {
 
 	const h = Math.sin( i * 127.1 + j * 311.7 ) * 43758.5453;
@@ -46,34 +41,6 @@ const noise2 = ( x, y ) => {
 	return ( a + ( b - a ) * u ) * ( 1 - v ) + ( c + ( d - c ) * u ) * v;
 
 };
-
-// the keel's rise aft, the deck's height (its sheer, and the forecastle), the stem's rake
-const keelAt = ( x ) => x < 7 ? 1.4 * Math.pow( 1 - x / 7, 1.6 ) : 0;
-const deckAt = ( x ) => D + 0.55 * Math.pow( Math.abs( x / L - 0.42 ) / 0.58, 2 ) + 1.3 * sstep( L - 7.3, L - 7, x );
-const stemX = ( y ) => L - 2.2 * Math.pow( 1 - Math.min( 1, Math.max( 0, y / D ) ), 1.3 );
-
-function halfBreadth( x, y ) {
-
-	const base = y < R ? ( B / 2 - R ) + Math.sqrt( Math.max( 0, R * R - ( R - y ) * ( R - y ) ) ) : B / 2 + 0.04 * ( y - R );
-	let s = 1;
-	const xf = 0.6 * L, xs = stemX( y );
-	if ( x > xf ) {
-
-		const k = Math.min( 1, Math.max( 0, ( x - xf ) / Math.max( 0.01, xs - xf ) ) );
-		s = 1 - Math.pow( k, 1.5 + 1.1 * Math.min( 1, y / D ) );
-
-	}
-
-	if ( x < 6 ) {
-
-		const k = 1 - x / 6;
-		s *= 1 - 0.28 * k * k * ( 1 - Math.min( 1, y / D ) );
-
-	}
-
-	return Math.max( 0, base * s );
-
-}
 
 // ---- a geometry builder: shared-vertex grids (smooth) and loose faces; each vertex its colour, uv (m) and
 // meta ( kind, a value for the shader )
@@ -95,7 +62,7 @@ class Builder {
 		const k = typeof col === 'number' ? new THREE.Color( col ) : col;
 		this.c.push( k.r, k.g, k.b );
 		this.uv.push( uv[ 0 ], uv[ 1 ] );
-		this.m.push( meta[ 0 ], meta[ 1 ] );
+		this.m.push( meta[ 0 ], meta[ 1 ], meta[ 2 ] || 0 );
 		return this.p.length / 3 - 1;
 
 	}
@@ -191,7 +158,7 @@ class Builder {
 		g.setAttribute( 'position', new THREE.Float32BufferAttribute( this.p, 3 ) );
 		g.setAttribute( 'color', new THREE.Float32BufferAttribute( this.c, 3 ) );
 		g.setAttribute( 'uv', new THREE.Float32BufferAttribute( this.uv, 2 ) );
-		g.setAttribute( 'aMeta', new THREE.Float32BufferAttribute( this.m, 2 ) );
+		g.setAttribute( 'aMeta', new THREE.Float32BufferAttribute( this.m, 3 ) );
 		g.setIndex( this.p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute( this.i, 1 ) : new THREE.Uint16BufferAttribute( this.i, 1 ) );
 		return g;
 
@@ -482,23 +449,7 @@ float wkNoise( vec3 x ) {
 		mix( mix( wkHash( i + vec3( 0, 0, 1 ) ), wkHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( wkHash( i + vec3( 0, 1, 1 ) ), wkHash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z );
 }
 float wkFbm( vec3 p ) { return wkNoise( p ) * 0.55 + wkNoise( p * 2.07 + 3.1 ) * 0.28 + wkNoise( p * 4.3 + 7.7 ) * 0.17; }
-// how far into a hole ( uv m, kind, meta y, height over the sea ): > 0.5 a hole, 0.25 to 0.5 its ragged rim
-float wkHole( vec2 uv, float kind, float my, float h ) {
-	if ( kind > 2.5 ) return 0.0;
-	float n = wkFbm( vec3( uv * vec2( 0.55, 0.8 ), kind * 7.0 + 1.0 ) ) + ( wkNoise( vec3( uv * 4.2, kind + 3.0 ) ) - 0.5 ) * 0.22;
-	float zone, bay = 1.0;
-	if ( kind < 0.5 ) {
-		// (the hull: between its frames, the upper strakes above the sea first; a row of portholes)
-		float fr = fract( uv.x / ${ FRAME.toFixed( 2 ) } );
-		bay = smoothstep( 0.06, 0.22, fr ) * smoothstep( 0.94, 0.78, fr );
-		zone = smoothstep( 3.4, 0.9, my - uv.y ) * smoothstep( - 0.8, 0.4, h );
-		vec2 ph = vec2( mod( uv.x + 1.2, 2.4 ) - 1.2, my - uv.y - 1.45 );
-		if ( my - uv.y < 2.2 && length( ph ) < 0.19 ) return 1.0;
-	} else if ( kind < 1.5 ) zone = 0.55 + my * 0.6; // (the deck: more torn near the break)
-	else zone = 0.75;
-	return bay * zone * smoothstep( 0.5, 0.68, n );
-}
-`;
+${ WRECK_HOLES_GLSL }`;
 
 export class Wreck {
 
@@ -512,13 +463,13 @@ export class Wreck {
 		mat.onBeforeCompile = ( shader ) => {
 
 			shader.uniforms.wreckSea = G.seaLevel;
-			shader.vertexShader = shader.vertexShader.replace( '#include <common>', '#include <common>\nattribute vec2 aMeta;\nvarying vec2 vWkMeta;\nvarying vec2 vWkUv;\nvarying vec3 vWkW;' )
+			shader.vertexShader = shader.vertexShader.replace( '#include <common>', '#include <common>\nattribute vec3 aMeta;\nvarying vec3 vWkMeta;\nvarying vec2 vWkUv;\nvarying vec3 vWkW;' )
 				.replace( '#include <worldpos_vertex>', '#include <worldpos_vertex>\n\tvWkW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n\tvWkMeta = aMeta;\n\tvWkUv = uv;' );
-			shader.fragmentShader = shader.fragmentShader.replace( '#include <common>', `#include <common>\nvarying vec2 vWkMeta;\nvarying vec2 vWkUv;\nvarying vec3 vWkW;\nuniform float wreckSea;\n${ WEATHER }` )
+			shader.fragmentShader = shader.fragmentShader.replace( '#include <common>', `#include <common>\nvarying vec3 vWkMeta;\nvarying vec2 vWkUv;\nvarying vec3 vWkW;\nuniform float wreckSea;\n${ WEATHER }` )
 				.replace( '#include <color_fragment>', /* glsl */`#include <color_fragment>
 	vec2 wkUv = vWkUv;
 	float wkKind = floor( vWkMeta.x + 0.5 ), wkH = vWkW.y - wreckSea;
-	float wkHoleK = wkHole( wkUv, wkKind, vWkMeta.y, wkH );
+	float wkHoleK = wkHole( wkUv, wkKind, vWkMeta.y, vWkMeta.z, vWkW.y );
 	if ( wkHoleK > 0.5 ) discard;
 	// the plating's relief (bump, m): dished between the frames, lapped at each strake's seam, rivet rows, the
 	// rust flaking; a hole's rim curled
@@ -539,7 +490,7 @@ export class Wreck {
 	// seams, salt-stained; old paint here and there low on the hull and on the house
 	float n1 = wkFbm( vec3( wkUv * 0.6, 2.0 ) ), n2 = wkNoise( vec3( wkUv * 3.1, 5.0 ) );
 	float streak = wkFbm( vec3( wkUv.x * 3.4, wkUv.y * 0.22, 9.0 ) );
-	float above = wkHole( wkUv + vec2( 0.0, 0.7 ), wkKind, vWkMeta.y, wkH ) + wkHole( wkUv + vec2( 0.0, 1.5 ), wkKind, vWkMeta.y, wkH ) * 0.6;
+	float above = wkHole( wkUv + vec2( 0.0, 0.7 ), wkKind, vWkMeta.y, vWkMeta.z, vWkW.y ) + wkHole( wkUv + vec2( 0.0, 1.5 ), wkKind, vWkMeta.y, vWkMeta.z, vWkW.y ) * 0.6;
 	// (as the Maheno's: a warm orange-brown over most of it, lighter where the sun's bleached it, dark where
 	// it's wet or flaking deep, the orange run down below each hole)
 	vec3 rust = mix( vec3( 0.36, 0.15, 0.055 ), vec3( 0.6, 0.29, 0.1 ), n1 );
@@ -587,7 +538,7 @@ export class Wreck {
 
 		};
 
-		mat.customProgramCacheKey = () => 'wreck3';
+		mat.customProgramCacheKey = () => 'wreck4';
 		// (the sky's light and the sea's on its faces the sun isn't on: the world's fill is kept low for the sand,
 		// and a hull's sides by the sea take far more of it, as the fingerpost does: game/Signpost.js. Its
 		// material holds the environment's map for it: three puts the scene's own intensity in place of a

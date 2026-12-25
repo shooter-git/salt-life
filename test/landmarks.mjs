@@ -141,7 +141,7 @@ const T = new TerrainData( 7, decodeIsland( read( 'island.bin' ) ) );
 	check( finite && tris > 10000 && tris < 40000, 'built: its plating, frames, decks, gear and house, in a few tens of thousands of triangles' );
 	// (the windward reef's layout: no coral grown through its hull; things grown on its sunken decks)
 	const L = new ReefLayout( { terrain: T, site: 'north' } );
-	const through = L.items.hard.filter( ( it ) => inWreck( it.x, it.z, 0 ) && L.structureAt( it.x, it.z ) <= T.heightAt( it.x, it.z ) + 0.4 ).length;
+	const through = L.items.hard.filter( ( it ) => ! it.wreck && inWreck( it.x, it.z, 0 ) ).length;
 	console.log( `     ${ L.counts.wreck } things grown on its decks; ${ through } corals through its hull` );
 	check( L.counts.wreck > 60 && through === 0, 'sponges, fans and small corals grown on its sunken decks, none of the reef\'s corals through its hull' );
 

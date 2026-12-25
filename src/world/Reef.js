@@ -1,3 +1,4 @@
+import { WreckSteel } from './wreck/WreckSteel.js';
 import * as THREE from '../engine/index.js';
 import { bandFade } from '../materials/LODFade.js';
 import { KindBatch } from './reef/KindBatch.js';
@@ -96,6 +97,7 @@ export class Reef {
 		this.group = new THREE.Group();
 		this.group.name = site === 'bay' ? 'Reef' : `Reef.${ site }`;
 		this.hf = data.hf;
+		this.steel = data.steel ? new WreckSteel( data.steel ) : null; // ((M22) the wreck's, on the windward reef)
 		this.cells = data.cells;
 		this.extent = data.extent;
 		this.anchors = data.anchors;
