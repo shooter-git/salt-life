@@ -111,9 +111,9 @@ VlmTidal vlmTidal( vec3 pw, vec3 col, float rough ) {
 const GLASS = /* glsl */`
 struct VlmGlass { vec3 color; float rough; vec3 emissive; };
 
-VlmGlass vlmGlass( vec2 uvm, vec3 aTint, float seed, float kind, float lit ) {
+VlmGlass vlmGlass( vec2 uvm, vec2 uvx, vec2 uvy, vec3 aTint, float seed, float kind, float lit ) {
 	// grime map channels: R streaks, G salt, B spots, A macro
-	vec4 Gl = texture( vlgGrime, uvm * 0.45 + vec2( seed * 3.7, seed * 1.3 ) );
+	vec4 Gl = textureGrad( vlgGrime, uvm * 0.45 + vec2( seed * 3.7, seed * 1.3 ), uvx * 0.45, uvy * 0.45 );
 	float edgeD = min( min( uvm.x, 1.0 - uvm.x ), min( uvm.y, 1.0 - uvm.y ) );
 	float frameDirt = 1.0 - smoothstep( 0.0, 0.07, edgeD );
 	float curtain = ( 1.0 - smoothstep( 0.18, 0.3, uvm.x ) + smoothstep( 0.7, 0.82, uvm.x ) ) * step( 0.35, seed );
@@ -292,9 +292,14 @@ void vlmSurface( inout VlmSurf s, vec3 Ng ) {
 	float pieceSeed = seed * 131.0 + boardIdx * 7.13;
 	vec2 off = vec2( vlmHash21( pieceSeed, 1.7 ), vlmHash21( pieceSeed, 9.2 ) );
 	vec2 tuv = g * vec2( 0.5, 1.0 ) + off;
+	// ((v2.10.0) what only some of the wood shows (paint, its chips' edges, end grain, streaks down a side, the fine grain near
+	// by) is read only there: a deck's boards, which can fill the screen, read six of these textures, not fifteen. By their
+	// derivatives, taken here: a texture's own aren't sure inside a branch)
+	vec2 tdx = dFdx( tuv ), tdy = dFdy( tuv ), gdx = dFdx( g ), gdy = dFdy( g );
 	vec4 A = texture( vlgWoodA, tuv );
 	vec4 Nt = texture( vlgWoodN, tuv );
-	vec4 D = texture( vlgWoodN, tuv * vec2( 3.0, 4.0 ) + vec2( 0.37, 0.61 ) );
+	vec4 D = vec4( 0.5 );
+	if ( near > 0.0 ) D = textureGrad( vlgWoodN, tuv * vec2( 3.0, 4.0 ) + vec2( 0.37, 0.61 ), tdx * vec2( 3.0, 4.0 ), tdy * vec2( 3.0, 4.0 ) );
 
 	// grime / salt / macro variation in mesh space
 	vec4 Gm = texture( vlgGrime, uvS * 0.5 + off.yx * 0.5 );
@@ -315,7 +320,8 @@ void vlmSurface( inout VlmSurf s, vec3 Ng ) {
 	float er = length( ev );
 	vec2 eUV = vec2( atan( ev.y, ev.x ) / VLM_TAU * 3.0 + off.x, er + off.y );
 	float eLod = log2( max( fwidth( er ) * 1024.0, 1.0 ) );
-	vec4 E = textureLod( vlgWoodA, eUV, eLod );
+	vec4 E = A;
+	if ( endAny > 0.0 ) E = textureLod( vlgWoodA, eUV, eLod );
 
 	// raw timber colour: the baked map is fully weathered silver; less weathered pieces shift to warm brown
 	float wW = clamp( weather + ( macroV - 0.5 ) * 0.35, 0.0, 1.0 );
@@ -336,11 +342,13 @@ void vlmSurface( inout VlmSurf s, vec3 Ng ) {
 	float thr = clamp( 0.395 - ( paint - 0.4 ) * 0.32 + lapEdge * 0.05 + lowWall * 0.05, 0.15, 0.55 );
 	float painted = smoothstep( thr - 0.012, thr + 0.012, chip ) * hasPaint * ( 1.0 - endAny );
 	float e = 1.0 / 1024.0;
-	float cX = texture( vlgWoodA, tuv + vec2( e, 0.0 ) ).a - texture( vlgWoodA, tuv - vec2( e, 0.0 ) ).a;
-	float cY = texture( vlgWoodA, tuv + vec2( 0.0, e ) ).a - texture( vlgWoodA, tuv - vec2( 0.0, e ) ).a;
 	float edge = ( 1.0 - smoothstep( 0.0, 0.025, abs( chip - thr ) ) ) * hasPaint * near;
-	vec2 edgeSlope = vec2( cX, cY ) * edge * - 9.0;
-	vec4 Pn = texture( vlgPaintN, g * vec2( 1.0, 2.0 ) + off * 3.7 );
+	vec2 edgeSlope = vec2( 0.0 );
+	if ( edge > 0.0 ) edgeSlope = vec2(
+		textureGrad( vlgWoodA, tuv + vec2( e, 0.0 ), tdx, tdy ).a - textureGrad( vlgWoodA, tuv - vec2( e, 0.0 ), tdx, tdy ).a,
+		textureGrad( vlgWoodA, tuv + vec2( 0.0, e ), tdx, tdy ).a - textureGrad( vlgWoodA, tuv - vec2( 0.0, e ), tdx, tdy ).a ) * edge * - 9.0;
+	vec4 Pn = vec4( 0.5, 0.5, 0.5, 1.0 );
+	if ( painted > 0.0 ) Pn = textureGrad( vlgPaintN, g * vec2( 1.0, 2.0 ) + off * 3.7, gdx * vec2( 1.0, 2.0 ), gdy * vec2( 1.0, 2.0 ) );
 
 	float fade = clamp( Gm.a * 0.55 + wW * 0.25 + macroV * 0.2, 0.0, 1.0 );
 	vec3 chalk = aTint * 0.64 + vec3( 0.27, 0.265, 0.25 );
@@ -428,10 +436,15 @@ void vlmSurface( inout VlmSurf s, vec3 Ng ) {
 	float damp = smoothstep( 0.6, 0.9, upF ) * rawK * ( 1.0 - endAny ) * smoothstep( 0.45, 0.75, macroV );
 	col = col * ( 1.0 - damp * ( 1.0 - smoothstep( 0.0, 0.06, bev ) ) * 0.18 );
 	// rain and rust streaks running down vertical faces (from nails, bolts, sills and roof edges)
-	vec4 sqA = texture( vlgGrime, vec2( ( P.x + P.z ) * 2.3 + seed * 5.0, P.y * 0.12 ) );
-	vec4 sqB = texture( vlgGrime, vec2( ( P.x - P.z ) * 5.1, P.y * 0.3 + 0.37 ) );
-	float streak = sideF * sideF * clamp( smoothstep( 0.45, 0.85, sqB.r ) + smoothstep( 0.6, 0.7, sqA.a ) * 0.35, 0.0, 1.0 ) * ( 0.45 + wW * 0.55 ) * ( 1.0 - endAny );
-	float rustS = streak * smoothstep( 0.5, 0.6, sqA.a );
+	vec2 sq1 = vec2( ( P.x + P.z ) * 2.3 + seed * 5.0, P.y * 0.12 ), sq2 = vec2( ( P.x - P.z ) * 5.1, P.y * 0.3 + 0.37 );
+	vec2 sq1x = dFdx( sq1 ), sq1y = dFdy( sq1 ), sq2x = dFdx( sq2 ), sq2y = dFdy( sq2 );
+	float streak = 0.0, rustS = 0.0;
+	if ( sideF * ( 1.0 - endAny ) > 0.03 ) {
+		vec4 sqA = textureGrad( vlgGrime, sq1, sq1x, sq1y );
+		vec4 sqB = textureGrad( vlgGrime, sq2, sq2x, sq2y );
+		streak = sideF * sideF * clamp( smoothstep( 0.45, 0.85, sqB.r ) + smoothstep( 0.6, 0.7, sqA.a ) * 0.35, 0.0, 1.0 ) * ( 0.45 + wW * 0.55 ) * ( 1.0 - endAny );
+		rustS = streak * smoothstep( 0.5, 0.6, sqA.a );
+	}
 	col = col * ( 1.0 - streak * 0.24 );
 	col = mix( col, col * vec3( 1.04, 0.78, 0.6 ), rustS * 0.6 );
 	// bird droppings: sparse splats on upward faces above head height (rails, posts, cap beams, sills)
@@ -461,7 +474,9 @@ void vlmSurface( inout VlmSurf s, vec3 Ng ) {
 
 	// ---- glass mode (windows and lanterns share this material to save a draw call)
 	float isGlass = step( 8.5, pattern );
-	VlmGlass glass = vlmGlass( uv0, aTint, seed, paint, weather );
+	VlmGlass glass = VlmGlass( vec3( 0.0 ), 0.5, vec3( 0.0 ) );
+	vec2 gl1 = dFdx( uv0 ), gl2 = dFdy( uv0 );
+	if ( isGlass > 0.5 ) glass = vlmGlass( uv0, gl1, gl2, aTint, seed, paint, weather );
 	s.albedo = mix( res.col, glass.color, isGlass );
 	s.roughness = clamp( mix( res.rough, glass.rough, isGlass ), 0.03, 1.0 );
 	s.ao = mix( ao, 1.0, isGlass );

@@ -298,7 +298,8 @@ ${ common }
 	// cross-fade from the near geometry (incoming level of the band around nearDist)
 	float nd = ${ nearDist( 'g1Flag' ) };
 	float fade = ss( nd * ( 1.0 - VEG_LOD_BAND / 2.0 ), nd * ( 1.0 + VEG_LOD_BAND / 2.0 ), length( vegCamPos - base ) );
-	if ( ! ( vA.w > 0.42 && bayer4( vegPixel ) < fade ) ) discard;
+	vegCover = vegEdge( vA.w - 0.42, fwidth( vA.w ) );
+	if ( ! ( vegCover > VEG_COVER_MIN && bayer4( vegPixel ) < fade ) ) discard;
 
 	float cov = max( vA.w, 1e-3 );
 	float bright = vA.x / cov; float leaf = vA.y / cov; float cr = vA.z / cov;

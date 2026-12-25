@@ -22,8 +22,8 @@ const ok = ( c, label ) => {
 };
 
 const f = Math.fround;
-// the sea's grid on each tier (as WaterSurface's LOD_GRID and LEAF), and its origin's step (ORIGIN_STEP)
-const TIERS = { low: [ 7, 16 ], mid: [ 20, 8 ], high: [ 32, 8 ] };
+// the sea's grid on each tier (as WaterSurface's LOD_GRID, LEAF and LEVELS), and its origin's step (ORIGIN_STEP)
+const TIERS = { low: [ 7, 16 ], mid: [ 20, 8 ], high: [ 24, 4, 13 ] };
 const STEP = 512;
 
 // the lattice index of grid point ( i, j ) of a node, as the shader finds it (Morph_), in 32-bit floats
@@ -40,8 +40,8 @@ function shaderIndex( lod, node, i, G ) {
 
 function check( tier, x, z ) {
 
-	const [ G, leaf ] = TIERS[ tier ];
-	const lod = new CDLOD( { gridSize: G, leafSize: leaf, levels: 12, minY: - 4, maxY: 4, prefix: 'oceanLod', follow: STEP } );
+	const [ G, leaf, levels = 12 ] = TIERS[ tier ];
+	const lod = new CDLOD( { gridSize: G, leafSize: leaf, levels, minY: - 4, maxY: 4, prefix: 'oceanLod', follow: STEP } );
 	const cam = new PerspectiveCamera( 70, 16 / 9, 0.1, 12000 );
 	cam.position.set( x, 2, z );
 	cam.lookAt( x + 30, 0, z + 100 );

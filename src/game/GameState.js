@@ -18,6 +18,7 @@ import { cleanDays, shortOf, holdWord } from './Seaworthy.js';
 import { newTraps, cleanTraps } from './Traps.js';
 
 const SAVE_KEY = 'tidewater.save.v1';
+const UPGRADE_KEYS = Object.keys( UPGRADES );
 
 // (M16) a boat you own, as the save keeps her while you're in another
 // (paid: what she cost you; null: she came with the game, and is worth what Marta could sell her for, a kayak nothing)
@@ -103,14 +104,31 @@ export class GameState {
 
 	get stats() {
 
-		return gearStats( this.upgrades, this.boat );
+		return this.statsOf( this.boat );
 
 	}
 
 	// (M16) what another of your boats is, with her own gear
+	// ((v2.10.0) kept until something's bought: they're asked for tens of times a frame. Not to be written to)
 	statsOf( id ) {
 
-		return gearStats( this.upgrades, id );
+		const had = this._statsOf || ( this._statsOf = {} ), U = this.upgrades;
+		let k = had[ id ], same = !! k;
+		if ( ! k ) k = had[ id ] = { stats: null, levels: new Int32Array( UPGRADE_KEYS.length ) };
+		for ( let i = 0; i < UPGRADE_KEYS.length; i ++ ) {
+
+			const level = U[ UPGRADE_KEYS[ i ] ] | 0;
+			if ( k.levels[ i ] !== level ) {
+
+				k.levels[ i ] = level;
+				same = false;
+
+			}
+
+		}
+
+		if ( ! same ) k.stats = gearStats( U, id );
+		return k.stats;
 
 	}
 

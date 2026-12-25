@@ -44,6 +44,7 @@ export const vegUniforms = {
 	vegFernFade: { value: new Vector2( 42, 58 ) },
 	// the terrain's detail texture (set by Vegetation: it must not be generated at import time)
 	vegDetail: { value: null },
+	vegCoverMin: { value: 0.5 }, // (v2.10.0) the least of a pixel a leaf covers and is drawn: VegMaterials' coverage
 	// (M13) how much of the palms' crowns a hurricane's torn off (0..~0.5; the app sets it from
 	// game/StormDamage.js: their older fronds first, more on some palms than others; and the bananas'
 	// leaves shredded)

@@ -28,9 +28,13 @@ import { SEEN } from '../materials/SeenInWater.js';
 // toward the horizon. From under water its underside keeps the faint fill it had (waterEnvUnder): there
 // a real one mirrors the dark sea below, not the sky.
 
-const LOD_GRID = { low: 7, mid: 20, high: 32 };
+// ((v2.10.0) high's was 32, on nodes of 8 m: far off, its triangles are thinner than a pixel, and each of a pixel's samples they
+// cross is shaded again. At 24 the waves fade a quarter nearer than they did; on nodes of 4 m, one level more, the ten metres
+// round you are finer than they were, 0.17 m for 0.25: a boat's wake at 3 knots has crests of 1 to 1.5 m)
+const LOD_GRID = { low: 7, mid: 20, high: 24 };
 // node size at the finest LOD (m): phones take a coarser sea (their triangle budget is 300k)
-const LEAF = { low: 16, mid: 8, high: 8 };
+const LEAF = { low: 16, mid: 8, high: 4 };
+const LEVELS = { low: 12, mid: 12, high: 13 };
 const SHORE_DEEP = 26; // m: the shore waves' envelope is 0 beyond this depth
 // (M15) the sea's drawn about an origin that follows the camera this many metres at a time (CDLOD's follow):
 // with its vertices as world positions, tens of km out a 32-bit float's step (2 mm at 20 km) set the whole sea
@@ -70,6 +74,8 @@ const SEA_CAVE_LEAN = 'float seaCaveCalm( vec2 xz ) { return 0.0; }\nvec3 seaCav
 const WEED_MAX = { low: 6, mid: 12, high: 12 }, BOIL_MAX = 4;
 // ((M16) how fast the water's own light comes in over a boat seen through it, per m of the sight line)
 const WATER_SCATTER = 0.22;
+// (v2.10.0) m of water over the seabed from which none of it's seen from above, on any device (the sea's opacity: 1 by here)
+export const SEA_OPAQUE = 4.5;
 const WEED = { dark: [ 0.21, 0.17, 0.07 ], gold: [ 0.55, 0.44, 0.19 ], mats: 14, edge: 2.5, front: [ 3, 0.8 ] };
 // (M15) the water's colour (sRGB, as the light it sends back up: the body's below). Its own: the island's
 // coastal water over its shelf, the green water (its run-off and the life over the shelf: teal, its blue less
@@ -178,7 +184,7 @@ export class WaterSurface {
 		this.wakes.spacing = ( LEAF[ tier ] ?? LEAF.low ) / ( LOD_GRID[ tier ] ?? LOD_GRID.low );
 		this.terrain = terrain;
 		this.shore = shore;
-		this.lod = new CDLOD( { gridSize: LOD_GRID[ tier ] ?? LOD_GRID.low, leafSize: LEAF[ tier ] ?? LEAF.low, levels: 12, minY: - 4, maxY: 4, prefix: 'oceanLod', follow: ORIGIN_STEP } );
+		this.lod = new CDLOD( { gridSize: LOD_GRID[ tier ] ?? LOD_GRID.low, leafSize: LEAF[ tier ] ?? LEAF.low, levels: LEVELS[ tier ] ?? LEVELS.low, minY: - 4, maxY: 4, prefix: 'oceanLod', follow: ORIGIN_STEP } );
 		const SH = !! shore;
 		// gusts, slicks and windrows drifting with the wind (update( dt ) moves them)
 		this.detail = new SeaDetail( { lite: tier === 'low' } );
@@ -500,7 +506,7 @@ float waterLaceK( vec2 p, int k, float cover ) {
 	float depth = max( vWater.y - floorH, 0.0 );
 	float meanDepth = max( waterSeaLevel_ - floorH, 0.0 );
 	// see-through only over the shallows: deeper, the water's own colour is all there is
-	float cover = smoothstep( 0.0, 4.5, depth ) * 0.85 + 0.15;
+	float cover = smoothstep( 0.0, ${ g( SEA_OPAQUE ) }, depth ) * 0.85 + 0.15;
 	// ((v2.1.5) WATER_PLAIN: the plain sea a device that draws on its CPU loads with (plain, in the constructor):
 	// none of the surf's lace, swash edge or milkiness, the whitecaps, the spume, the windrows, the boils, the
 	// rain's rings or a blow's rough water, the whale's marks or the sea's gusts and slicks)
@@ -857,6 +863,9 @@ ${ lean ? '' : /* glsl */`
 		// bent by the waves and ripples (more where it's deeper)
 		vec2 bend = ( viewMatrix * vec4( nP - vec3( 0.0, 1.0, 0.0 ), 0.0 ) ).xy * ( 0.08 * clamp( depth * 0.5, 0.0, 1.0 ) );
 		vec4 seen = texture2D( waterRefract, gl_FragCoord.xy / waterRefractSize + bend );
+		// ((v2.10.0) bent onto the sky, or where the seabed's too deep to be drawn: what's straight behind instead. The sky's bright
+		// haze had flecked the shallows' far edge)
+		if ( seen.a > ${ g( SEEN.plain ) } && seen.a < ${ g( ( SEEN.sky + 2 ) / 3 ) } ) seen = texture2D( waterRefract, gl_FragCoord.xy / waterRefractSize );
 		// ((M16) a boat, by its height in the frame's alpha (SeenInWater): as much water as is in the way along the sight line, bent
 		// down at the surface, not the seabed's depth under her. The bend's less too, so she meets the surface at her waterline)
 		float seenDown = seen.a < ${ g( SEEN.plain ) } ? vWater.y - ( seen.a * ${ g( SEEN.span ) } - ${ g( SEEN.base ) } ) : - 1.0;
@@ -935,26 +944,25 @@ ${ lean ? '' : /* glsl */`
 		scene.add( this.mesh );
 		if ( this.refract ) {
 
-			const tex = this._refractTex = new THREE.FramebufferTexture( 1, 1 );
-			tex.type = THREE.HalfFloatType; // (as the post chain's buffer: PostChain)
-			tex.minFilter = tex.magFilter = THREE.LinearFilter;
-			uniforms.waterRefract.value = tex;
+			// ((v2.10.0) the frame has several samples a pixel (PostChain), which a texture can't be copied from: they're averaged into it)
+			const to = this._refractTarget = new THREE.WebGLRenderTarget( 1, 1, { type: THREE.HalfFloatType, depthBuffer: false } ); // (as the frame: PostChain)
+			to.texture.name = 'Water.refract';
+			uniforms.waterRefract.value = to.texture;
 			this.mesh.onBeforeRender = ( renderer ) => {
 
-				// (only into the post chain's buffer: never the screen's)
+				// (only from the post chain's buffer: never the screen's)
 				const rt = renderer.getRenderTarget();
 				if ( ! rt ) return;
-				if ( tex.image.width !== rt.width || tex.image.height !== rt.height ) {
-
-					tex.dispose();
-					tex.image.width = rt.width;
-					tex.image.height = rt.height;
-					tex.needsUpdate = true;
-
-				}
-
-				renderer.copyFramebufferToTexture( tex );
-				uniforms.waterRefractSize.value.set( rt.width, rt.height );
+				if ( to.width !== rt.width || to.height !== rt.height ) to.setSize( rt.width, rt.height );
+				renderer.initRenderTarget( to );
+				const gl = renderer.getContext(), state = renderer.state, w = rt.width, h = rt.height;
+				const from = renderer.properties.get( rt ), drawn = from.__webglMultisampledFramebuffer || from.__webglFramebuffer;
+				state.bindFramebuffer( gl.READ_FRAMEBUFFER, drawn );
+				state.bindFramebuffer( gl.DRAW_FRAMEBUFFER, renderer.properties.get( to ).__webglFramebuffer );
+				gl.blitFramebuffer( 0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST );
+				state.bindFramebuffer( gl.READ_FRAMEBUFFER, null );
+				state.bindFramebuffer( gl.DRAW_FRAMEBUFFER, drawn );
+				uniforms.waterRefractSize.value.set( w, h );
 
 			};
 
