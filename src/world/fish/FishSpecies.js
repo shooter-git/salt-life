@@ -46,6 +46,8 @@ export const PATTERN = {
 	wahoo: 38, sailfish: 39, whiteMarlin: 40, blueMarlin: 41, swordfish: 42, yellowfin: 43, redfish: 44, trout: 45,
 	// (M17) the flats': the lemon shark
 	lemonShark: 46,
+	// (M22) the giants': the bluefin (one of the big pelagics, though it's not beside the others here: FishMaterial's PELAGIC)
+	bluefin: 47,
 };
 
 const spiny = ( from, to, rays, h, rake, notch = 0.16 ) => ( { from, to, rays, spiny: true, h, rake, notch } );
@@ -783,6 +785,26 @@ export const SPECIES = {
 		iris: 0x8a8460, irid: 0.4, metal: 0.4,
 	},
 
+	// (M22) bluefin tuna: the great barrel of them, its head a quarter of it, deepest under the middle of the first dorsal and
+	// tapering away from there, the eye small; the pectorals short (under 80% of the head: ICCAT's manual), the second dorsal
+	// taller than the first and curved, but nothing like a yellowfin's scythes, a stout tail and a black keel each side of its stalk
+	bluefin: {
+		pattern: PATTERN.bluefin, body: 0.875, sec: 2.0,
+		top: [ [ 0, 0.004 ], [ 0.012, 0.0129 ], [ 0.03, 0.0249 ], [ 0.055, 0.0393 ], [ 0.085, 0.0546 ], [ 0.12, 0.0704 ], [ 0.16, 0.0858 ], [ 0.205, 0.0998 ], [ 0.255, 0.1117 ], [ 0.31, 0.1187 ], [ 0.37, 0.1231 ], [ 0.43, 0.1226 ], [ 0.49, 0.1192 ], [ 0.55, 0.1126 ], [ 0.61, 0.1021 ], [ 0.67, 0.0881 ], [ 0.73, 0.0727 ], [ 0.79, 0.0562 ], [ 0.85, 0.0398 ], [ 0.9, 0.0267 ], [ 0.95, 0.0155 ], [ 1, 0.011 ] ],
+		bot: [ [ 0, 0.004 ], [ 0.012, 0.0129 ], [ 0.03, 0.0249 ], [ 0.055, 0.0393 ], [ 0.085, 0.0547 ], [ 0.12, 0.0708 ], [ 0.16, 0.0873 ], [ 0.205, 0.1024 ], [ 0.255, 0.115 ], [ 0.31, 0.1223 ], [ 0.37, 0.1266 ], [ 0.43, 0.1258 ], [ 0.49, 0.1209 ], [ 0.55, 0.1129 ], [ 0.61, 0.1009 ], [ 0.67, 0.086 ], [ 0.73, 0.0698 ], [ 0.79, 0.0527 ], [ 0.85, 0.0368 ], [ 0.9, 0.0246 ], [ 0.95, 0.0145 ], [ 1, 0.0105 ] ],
+		wid: [ [ 0, 0.004 ], [ 0.012, 0.0124 ], [ 0.03, 0.024 ], [ 0.055, 0.0362 ], [ 0.085, 0.0478 ], [ 0.12, 0.059 ], [ 0.16, 0.069 ], [ 0.205, 0.0774 ], [ 0.255, 0.0836 ], [ 0.31, 0.087 ], [ 0.37, 0.089 ], [ 0.43, 0.0881 ], [ 0.49, 0.0855 ], [ 0.55, 0.0806 ], [ 0.61, 0.0724 ], [ 0.67, 0.0634 ], [ 0.73, 0.053 ], [ 0.79, 0.0426 ], [ 0.85, 0.0318 ], [ 0.9, 0.0252 ], [ 0.93, 0.0274 ], [ 0.965, 0.033 ], [ 1, 0.017 ] ],
+		mouth: { corner: 0.105, y: - 0.016, tip: - 0.004, protrude: 0.003 },
+		eye: { u: 0.118, y: 0.015, r: 0.0125 }, opercle: 0.292,
+		scales: 0.0, scaleVis: 0.0, lateral: 0.34, arch: 0.28,
+		dorsal: [ spiny( 0.322, 0.565, 14, [ [ 0, 0.088 ], [ 0.12, 0.078 ], [ 0.4, 0.042 ], [ 1, 0.012 ] ], [ 0.35, 0.85 ], 0.1 ), { ...soft( 0.578, 0.668, 16, [ [ 0, 0.14 ], [ 0.08, 0.108 ], [ 0.22, 0.066 ], [ 0.5, 0.034 ], [ 1, 0.016 ] ], [ 0.8, 1.12 ] ), fold: 0.05 } ],
+		anal: [ { ...soft( 0.635, 0.712, 15, [ [ 0, 0.125 ], [ 0.08, 0.095 ], [ 0.22, 0.058 ], [ 0.5, 0.03 ], [ 1, 0.013 ] ], [ 0.88, 1.15 ] ), fold: 0.05 } ],
+		pectoral: { u: 0.315, y: 0.004, len: 0.15, base: 0.027, rays: 14, shape: 'falcate', spread: 0.3, fan: 0.75, droop: 0.08 },
+		pelvic: { u: 0.33, len: 0.07, rays: 6 },
+		caudal: { shape: 'lunate', len: 0.125, span: 0.16, fork: 0.35, sweep: 2.6, notch: 0.006, rays: 21 },
+		finlets: { from: 0.7, to: 0.965, dorsal: 9, ventral: 8 },
+		iris: 0xa8a27c, irid: 0.5, metal: 0.42,
+	},
+
 	// redfish (red drum): heavy-shouldered, its mouth set low under a blunt snout for rooting on the bottom, a
 	// squared tail with the black spot at its root; big scales the colour of a new penny
 	redfish: {
@@ -872,6 +894,7 @@ export const SKIN = {
 	blueMarlin: { back: 0x13264e, flank: 0xc8d0d8, belly: 0xf0f2f4, fin: 0x1e3058, edge: 0x101a34, rough: 0.3 },
 	swordfish: { back: 0x1a2029, flank: 0x50586a, belly: 0xd0d0cc, fin: 0x30343e, edge: 0x101014, rough: 0.6 },
 	yellowfin: { back: 0x0c1428, flank: 0x808c9c, belly: 0xe0e4e8, fin: 0xd8b028, edge: 0x7a6a20, rough: 0.27 },
+	bluefin: { back: 0x0b1730, flank: 0x76828f, belly: 0xdadfe2, fin: 0x3a2a22, edge: 0x14110f, rough: 0.27 },
 	redfish: { back: 0x6e4420, flank: 0xb4803c, belly: 0xece2d0, fin: 0x9a5420, edge: 0x4a2c18, rough: 0.36 },
 	trout: { back: 0x5e5e50, flank: 0xb4b4ac, belly: 0xece8e0, fin: 0xc0aa60, edge: 0x6a6040, rough: 0.32 },
 };

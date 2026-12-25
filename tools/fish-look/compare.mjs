@@ -12,6 +12,7 @@ const REFS = {
 	blueMarlin: [ 'File:Blue_marlin_(Duane_Raver).png', 'File:Marlin_bleu_(Makaira_nigricans)_(Ifremer_00761-87302).jpg' ],
 	swordfish: [ 'File:Swordfish-Xiphias_gladius.png', 'File:Espadon_(Xiphias_gladius)_(Ifremer_00764-87622).jpg' ],
 	yellowfin: [ 'File:Thon_albacore_(Thunnus_albacares)_(Ifremer_00764-87616).jpg', 'File:Thunnus_albacares_247699300.jpg' ],
+	bluefin: [ 'File:Bluefin-big.jpg', 'File:Large_bluefin_tuna_on_deck.jpg' ], // (M22)
 	tuna: [ 'File:Blackfin_tuna,_Duane_Raver_Jr.jpg', 'File:Thunnus_atlanticus_215085116.jpg' ],
 	redfish: [ 'File:Red_Drum_(Sciaenops_ocellatus).jpg', 'File:Sciaenops_ocellatus.jpg' ],
 	trout: [ 'File:Spotted_seatrout_fish_cynoscion_nebulosus.jpg', 'File:Cynoscion_nebulosus.jpg' ],
