@@ -20,7 +20,7 @@ You can walk, swim and take the boat around the island. You can fish from the pi
 boat, or dive and spear a fish, sell your catch to Joe and buy better gear from Marta. It plays with a
 mouse and keyboard, a gamepad or a touch screen.
 
-Done, M0 to M21 (no M18: its list went into M19 and M20):
+Done, M0 to M21 (no M18: its list went into M19 and M20), and M22 as it ships:
 - the sea and its shore, spray, gusts and slicks, and the haze;
 - the whole world: the village, the pier, the reef and its fish, the birds and crabs, the beach's
   debris, the whale and the lights at night;
@@ -265,6 +265,13 @@ Done, M0 to M21 (no M18: its list went into M19 and M20):
   - **Seen by others:** what's in your hands, and your rods in your boat's holders.
   - **The sportfisher's deck hand:** one of the islanders, in her cockpit while she's out, at her helm as he backs her down.
   - **At a helm,** another player's hands are on the wheel.
+- the wish list (M22), so far:
+  - **Lobster traps you keep:** a hurricane takes none and moves none, at worst a buoy; buoys made out from the helm at 400 m;
+    bait you can count, and each trap out there says whether it's baited; and the lobster boat's sounder shows what the bottom's
+    made of (U), as the trap will find it.
+  - **Bluefin tuna:** the giants on the drop-off, to 990 lb and $42,000, on the heaviest tackle.
+  - **The sportfisher has an anchor,** and any boat left with nothing holding her says so before she's on the shallows.
+  - **A clear way out of the harbour:** the sportfisher's bow to the open sea, a finger off the pier for the center console.
 - playing together:
   - you see the others on the island, walking, swimming, fishing and out in their boats, each the boat
     she is, with her paint and what's fitted on her; far off a boat is a speck on the horizon;
@@ -318,6 +325,7 @@ The island's day:
 | M19 | The fly, the big fish and the stalls: a fly rod for the flats, the biggest marlin landed alone, the boats' new gear, the bait and the ice at Joe's and Pearl's challenges, line-class records, and most of what M17 left (M18's list: no M18 milestone) ([docs/M19.md](docs/M19.md)) |
 | M20 | What M19 left: the surf's water height, the moon in the sea, wakes in shallow water, the blue-water gun's floats, the landing net, the anchor's splash, the boats' details, the sounds measured in the game, the tone curve's trial, and the checks M19 didn't run ([docs/M20.md](docs/M20.md)) |
 | M21 | The gear as it is: every rod and reel drawn as itself at its real size, in your hands, on others' copies and in the boats' holders; the line in its colour; the sportfisher's deck hand as one of the islanders; hands on the wheel at a helm ([docs/M21.md](docs/M21.md)) |
+| M22 | The wish list, shipped as each part's ready: lobster traps kept through a hurricane, their buoys and bait, a sounder for the bottom; bluefin tuna; the sportfisher's anchor and the harbour's way out; more to come ([docs/M22.md](docs/M22.md)) |
 
 ## How it fits All the Spaces
 
