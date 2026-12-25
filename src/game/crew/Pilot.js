@@ -30,7 +30,7 @@ export const PILOT = {
 	kp: 4.6, ki: 0.2, kd: 1.5, // the wheel: for a heading off by this much (rad), for how long it's been (the wind on her house), against how fast she's swinging
 	drift: 0.0032, // and how fast he learns what the wind's doing to her (rad a second, for each metre she's off the way)
 	idle: 0.12, // the lever in gear, no more
-	fill: [ 0.6, 0.35 ], off0: [ 1, 0.4 ], way: [ - 0.3, 0.6 ], // backing and filling: from this far off her heading (rad) till this near it, and between these speeds (m/s)
+	fill: [ 0.6, 0.35 ], carry: 1.2, off0: [ 1, 0.4 ], way: [ - 0.3, 0.6 ], // backing and filling: from this far off her heading (rad) till this near it, and between these speeds (m/s)
 	wind: [ 7, 20 ], hard: 0.9, // m/s: a wind he works her harder in, from and to, and by how much
 	set: 0.03, creep: 1.6, // turned on the spot: of the wind's speed, how fast it sets her; and how far she works ahead for each radian (m)
 	off: [ 14, 45 ], // m off the way before he'd sooner find another: near things, and out in the open
@@ -247,7 +247,7 @@ export class Pilot {
 			// (setting off in the open, only if it's well behind her, and roughly)
 			const [ from, to ] = L.turn ? PILOT.fill : PILOT.off0;
 			// (and in a wind, astern, it blows her head off again: the last of it going ahead)
-			if ( Math.abs( e ) > ( this._fill ? to : from ) + blow * 0.65 ) {
+			if ( Math.abs( e - swing * PILOT.carry * Math.max( 0, 1 - blow * 3 ) ) > ( this._fill ? to : from ) + blow * 0.65 ) {
 
 				this._since += dt * 0.4;
 				if ( this._since > PILOT.stuck ) return this._end( 'stuck' );
