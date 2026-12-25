@@ -107,7 +107,7 @@ const RAID_OFF = 5; // s a thief keeps going once it has the fish
 // (M16) the far water's fish (BEHAVIOUR's far; setFinds). Only ever about you: each group's sent to something near you
 // once you're off from where it was (keep, m), when one's within reach (near, m; open water: a fish in `open` of the
 // lattice's cells, this size, for so many seconds, wherever it's deep; `night`: the swordfish, the same, after dark).
-// (M22) late: those added since, placed after the rest of the island's fish, so they keep their places. A kind with `some` is only
+// (M22) late: those added since, placed after everything else, so everyone else keeps their places. A kind with `some` is only
 // about that share of the bait, the same schools for everyone
 const FAR = { groups: [ [ 'mahiFar', 8 ], [ 'mahiFar', 6 ], [ 'mahiWake', 9 ], [ 'mahiWake', 7 ], [ 'tunaFar', 8 ], [ 'yellowfin', 5 ], [ 'sailfish', 2 ], [ 'wahoo', 2 ], [ 'whiteMarlin', 1 ], [ 'blueMarlin', 1 ], [ 'swordfish', 1 ] ], late: [ [ 'bluefin', 3 ] ], keep: 90, near: { debris: 220, wake: 260, bait: 260 }, cell: 500, open: 0.22, night: 0.4, every: 300, deep: 60 };
 
@@ -306,12 +306,12 @@ export class FishSchools {
 		this.n = 0;
 		this.lobsterGroups = [];
 		this.layout( bay );
-		// ((M22) the far water's late comers: FAR.late. Ahead of the flats' pool, which has to be the last: update draws no
-		// other group past sight0)
-		if ( bay ) for ( const [ name, count ] of FAR.late ) this.farGroups.push( this.addGroup( name, count, { x: 0, z: 4000 + this.farGroups.length * 200, r: BEHAVIOUR[ name ].homeRadius, band: BEHAVIOUR[ name ].band } ) );
 		// ((M17) and the flats' pool, last: everyone else keeps their places)
 		this.sight0 = this.groups.length;
 		this.sightGroups = bay ? this.layoutSight() : [];
+		// ((M22) and the far water's late comers, after those: FAR.late; update draws them with the others, from late0)
+		this.late0 = this.groups.length;
+		if ( bay ) for ( const [ name, count ] of FAR.late ) this.farGroups.push( this.addGroup( name, count, { x: 0, z: 4000 + this.farGroups.length * 200, r: BEHAVIOUR[ name ].homeRadius, band: BEHAVIOUR[ name ].band } ) );
 		this.marks = null; // (fish/FlatsMarks.js, the first time a school's in sight)
 		// ((M17) heard: a tailing fish's tail breaking the top, onTail( x, y, z, out m, permit ), as its ring's drawn; a school bolting,
 		// onBolt( x, y, z, n ), the moment it goes: SoundScape.tailSplash, schoolBolt)
@@ -2683,12 +2683,12 @@ export class FishSchools {
 
 		order.sort( ( a, b ) => a._d - b._d );
 		const budget = SG.length ? ( this._budget || ( this._budget = new FlatsBudget( this.sightTris() ) ) ).begin( this.tierName ) : null;
-		const nGroups = S0 + order.length;
+		const nLate = list.length - this.late0, S1 = S0 + nLate, nGroups = S1 + order.length; // ((M22) the late comers' too)
 		for ( let gi = 0; gi < nGroups; gi ++ ) {
 
-			const g = gi < S0 ? list[ gi ] : order[ gi - S0 ];
+			const g = gi < S0 ? list[ gi ] : gi < S1 ? list[ this.late0 + gi - S0 ] : order[ gi - S1 ];
 			if ( ! g.active ) continue;
-			const sp = g.sp, sight = gi >= S0, RANGE = sight ? this.sightRange : C.range;
+			const sp = g.sp, sight = gi >= S1, RANGE = sight ? this.sightRange : C.range;
 			// whole group out of range / view (not while it has fish held: they're wherever they're held,
 			// far from the rest)
 			if ( ! g.holding ) {

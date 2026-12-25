@@ -332,7 +332,7 @@ const countAt = ( T, wake, x = 12000, z = 3000 ) => {
 	const finds = { weed: [], bait: [ { x: at.x + 60, z: at.z, r: 30, life: 1, n: 1 } ], debris: [ { x: at.x + 30, z: at.z - 20, kind: 'log', size: 5, life: 1, n: 9, storm: 1, yaw: 0 } ] };
 	fish.setFinds( finds, at, 11 );
 	const group = ( name ) => fish.groups.filter( ( g ) => g.sp.name === name );
-	check( fish.farGroups.length === 12 && fish.farGroups.every( ( g ) => fish.groups.indexOf( g ) < fish.sight0 ), 'every far group ahead of the flats\' pool, past which none is drawn ((M22) the bluefin\'s too)' );
+	check( fish.farGroups.length === 12 && fish.farGroups.every( ( g ) => { const i = fish.groups.indexOf( g ); return i < fish.sight0 || i >= fish.late0; } ), 'every far group where update draws it: before the flats\' pool, or ((M22) the bluefin) after it' );
 	const dist = ( g, p ) => Math.hypot( g.home.x - p.x, g.home.z - p.z );
 	check( group( 'mahiFar' ).every( ( g ) => dist( g, finds.debris[ 0 ] ) < 12 ) && group( 'mahiWake' ).every( ( g ) => dist( g, finds.debris[ 0 ] ) < 16 ), 'mahi under the log, the wreckage\'s schools with them' );
 	check( group( 'yellowfin' ).every( ( g ) => dist( g, finds.bait[ 0 ] ) < 40 ) && group( 'sailfish' ).every( ( g ) => dist( g, finds.bait[ 0 ] ) < 40 ), 'yellowfin and sailfish about the bait' );
