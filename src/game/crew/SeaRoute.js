@@ -658,6 +658,8 @@ function straights( g, boat, pose, isle, clear, F, { lane = null, inward = false
 
 	};
 
+	// (room to turn her where she lies)
+	if ( ! inward && clearAt( g, pose.x, pose.z ) > room ) end( [ { x: pose.x, z: pose.z, wide: at0 } ], false, pose.yaw, 0 );
 	for ( const back of ways ) {
 
 		const s = back ? - 1 : 1;

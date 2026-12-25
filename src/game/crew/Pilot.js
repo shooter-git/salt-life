@@ -129,8 +129,8 @@ export class Pilot {
 		if ( ! N || ! N.turn || n < 1 ) return;
 		const a = L.P[ n - 1 ], b = L.P[ n ], c = N.P[ 1 ], was = Math.atan2( b.x - a.x, b.z - a.z ) + ( L.back ? Math.PI : 0 ), bend = turnTo( Math.atan2( c.x - b.x, c.z - b.z ) + ( N.back ? Math.PI : 0 ) - was );
 		// (and she works ahead a little as she comes round: the way she's facing half way)
-		const m = PILOT.set * ( 4 + 6.5 * Math.abs( bend ) ), on = PILOT.creep * Math.abs( bend ), mid = was + bend / 2, x = wind.x * m + Math.sin( mid ) * on, z = wind.z * m + Math.cos( mid ) * on;
-		const k = Math.min( 1, Math.min( 7, b.wide * 0.6 ) / ( Math.hypot( x, z ) || 1 ) );
+		const m = PILOT.set * ( 4 + 6.5 * Math.abs( bend ) ), on = PILOT.creep * Math.abs( bend ) * ( 1 + this._blow ), mid = was + bend / 2, x = wind.x * m + Math.sin( mid ) * on, z = wind.z * m + Math.cos( mid ) * on;
+		const k = Math.min( 1, Math.min( 7 + this._blow * 4, b.wide * ( 0.6 + this._blow * 0.4 ) ) / ( Math.hypot( x, z ) || 1 ) );
 		L.P[ n ] = { ...b, x: b.x - x * k, z: b.z - z * k };
 		this._measure();
 
@@ -246,7 +246,8 @@ export class Pilot {
 			const q = L.aim || L.P[ Math.min( L.P.length - 1, 1 ) ], way = Math.atan2( q.x - x, q.z - z ) + ( L.back ? Math.PI : 0 ), e = turnTo( way - yaw );
 			// (setting off in the open, only if it's well behind her, and roughly)
 			const [ from, to ] = L.turn ? PILOT.fill : PILOT.off0;
-			if ( Math.abs( e ) > ( this._fill ? to : from ) ) {
+			// (and in a wind, astern, it blows her head off again: the last of it going ahead)
+			if ( Math.abs( e ) > ( this._fill ? to : from ) + blow * 0.65 ) {
 
 				this._since += dt * 0.4;
 				if ( this._since > PILOT.stuck ) return this._end( 'stuck' );
@@ -283,8 +284,8 @@ export class Pilot {
 		// ---- not lined up for her berth, and nearly on it: out of it, and in again
 		if ( B && last && ! L.back && toGo < PILOT.wave[ 0 ] && toGo > PILOT.wave[ 1 ] ) {
 
-			const way = this._way( L, this.s ), soon = off + ( b.velocity.x * Math.cos( way ) - b.velocity.z * Math.sin( way ) ) * 1.5;
-			if ( Math.abs( soon ) > PILOT.wave[ 2 ] || Math.abs( turnTo( yaw - this._way( L, this.s + 2 ) ) ) > PILOT.wave[ 3 ] ) return this._end( 'lost' );
+			const way = this._way( L, this.s ), soon = off + ( b.velocity.x * Math.cos( way ) - b.velocity.z * Math.sin( way ) );
+			if ( Math.abs( soon ) > PILOT.wave[ 2 ] * hard || Math.abs( turnTo( yaw - this._way( L, this.s + 2 ) ) ) > PILOT.wave[ 3 ] ) return this._end( 'lost' );
 
 		}
 
@@ -382,7 +383,7 @@ export class Pilot {
 		// (too fast by a good deal: astern on her)
 		if ( off < ( Math.abs( v ) < 3 ? - 0.35 : - 0.7 - Math.abs( v ) * 0.25 ) ) {
 
-			th = - clamp( ( - off - 0.1 ) * 0.35, 0.15, 0.5 + this._blow * 0.35 );
+			th = - clamp( ( - off - 0.1 ) * 0.5, 0.15, 0.5 + this._blow * 0.35 );
 			this._lever = Math.min( this._lever, 0.15 );
 
 		} else if ( ! astern && v > 0 && v < 4 && off > - 0.1 && Math.abs( st ) > 0.5 ) th = Math.max( th, S.kick * 0.65 * ( 1 + this._blow * 0.5 ) ); // (a burst ahead, for her rudder to turn her by)
