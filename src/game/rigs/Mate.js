@@ -407,6 +407,7 @@ export class Mate {
 		if ( b.helmsman !== 'mate' ) {
 
 			b.helmsman = 'mate';
+			this._anchored = !! b.anchor; // ((M22) he gets it up for her engines; it goes back down once he's done: handBack)
 			b.driven = true;
 			b.moored = false;
 			if ( ! this._said ) g.toast( 'Your mate has her helm: he\'ll back her down on it', 2800 );
@@ -423,7 +424,8 @@ export class Mate {
 
 	}
 
-	// hers to you again, stopped; not as you leaving her helm (her anchor isn't let go for it: Game.updateAnchor)
+	// hers to you again, stopped; not as you leaving her helm (her anchor isn't let go for it: Game.updateAnchor). ((M22) But a boat
+	// that was at anchor when he took her is anchored again, where she is: left adrift, she went onto whatever was downwind)
 	handBack() {
 
 		const b = this.app.boatCtl;
@@ -435,10 +437,11 @@ export class Mate {
 			b.throttle = 0;
 			b.steer = 0;
 			this.game._wasDriven = false;
+			if ( this._anchored ) this.game._anchorDue = true;
 
 		}
 
-		this._said = false;
+		this._said = this._anchored = false;
 
 	}
 

@@ -349,7 +349,7 @@ export const DAYS_TRACKS = {
 	deepFinder_sportfisher: track( 'Deep fish finder', 'sportfisher', 650, 'Second finder, 2 kW: the bottom all the way down, the drop-off seen on it', { deepFinder: true, finderM: FINDER_M.deepest } ),
 	deepAnchor_console: track( 'Deep-water anchor', 'console', 160, 'Deep-water anchor, 600 ft of rode: holds in 200 ft', { anchorM: 61 } ),
 	deepAnchor_lobster: track( 'Deep-water anchor', 'lobster', 280, 'Deep-water anchor, 1,200 ft of rode: holds in 400 ft', { anchorM: 122 } ),
-	deepAnchor_sportfisher: track( 'Deep-water anchor', 'sportfisher', 480, 'Deep-water anchor, 2,400 ft of rode: holds in 800 ft', { anchorM: 244 } ),
+	deepAnchor_sportfisher: track( 'Deep-water anchor', 'sportfisher', 480, 'Deep-water anchor, 2,400 ft of rode: holds in 800 ft', { anchorM: 244 }, 'Her own, 300 ft of rode: holds in 100 ft' ),
 	driftSock_kayak: track( 'Drift sock', 'kayak', 30, 'Drift sock: slows her drift, her head to the sea', { sock: true } ),
 	driftSock_console: track( 'Drift sock', 'console', 60, 'Drift sock: past the anchor\'s reach, slows her drift, her head to the sea', { sock: true } ),
 	driftSock_lobster: track( 'Drift sock', 'lobster', 90, 'Drift sock: past the anchor\'s reach, slows her drift, her head to the sea', { sock: true } ),

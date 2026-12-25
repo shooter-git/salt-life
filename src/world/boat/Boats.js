@@ -23,7 +23,9 @@ export const BOATS = {
 	},
 	sportfisher: {
 		name: 'Offshore sportfisher', feet: 48, fuel: 'diesel',
-		stats: { holdKg: 300, fuelL: 2200, speedMul: 1, baitMax: 120, finder: true, deckLights: true, anchorM: 0, pumpLs: 1, livewell: true },
+		// ((M22) her windlass has an anchor on it: 300 ft of rode, three times the depth of 100 ft, as the others' are reckoned. She came
+		// with none, and nothing said so as you left her helm: docs/m22/harbour.md)
+		stats: { holdKg: 300, fuelL: 2200, speedMul: 1, baitMax: 120, finder: true, deckLights: true, anchorM: 30.5, pumpLs: 1, livewell: true },
 		load: ( tier ) => import( './sportfisher/SportfisherModel.js' ).then( ( m ) => new m.SportfisherModel( tier ) ),
 	},
 };

@@ -70,6 +70,7 @@ export const knockHeight = ( depth, face = 1 ) => ( KNOCK_H[ 0 ] - KNOCK_H[ 1 ] 
 const GASP = 3; // s at the surface after a blackout before you can dive again
 
 const _v = new THREE.Vector3();
+const _shoreAt = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
 const _right = new THREE.Vector3();
@@ -892,6 +893,8 @@ export class Player {
 				const g = this.groundAt( out.x, out.z, w.y + 2.5 );
 				const up = g - w.y;
 				if ( up > 1.7 || up < - 1.2 || g < water - 0.3 ) continue;
+				// ((M22) nor where a post, a rail or a barrel has it: stepping onto the pier's edge by its lamp put you in the water)
+				if ( this.colliders && this.colliders.resolveCapsule( _shoreAt.set( out.x, g, out.z ), RADIUS, HEIGHT, 0.4 ) && Math.hypot( _shoreAt.x - out.x, _shoreAt.z - out.z ) > 0.02 ) continue;
 				const score = Math.abs( up ) + reach * 0.2;
 				if ( score < bestScore ) { bestScore = score; best = { out, g, ep }; }
 

@@ -40,7 +40,7 @@ import { grassMask } from './game/TrapWork.js';
 import { islandTime, isPick, NORTH, weatherAt, towardOf, seaSwell } from './game/Weather.js';
 import { BACK_MS, awayClock, awayOf, besideHer, boatLeft, cleanBoats, intoWater, leftOf, othersAway, standBack, stoodOf, swimBy, tellOthers, withRecord } from './game/Away.js';
 import { ableEnv } from './game/Seaworthy.js';
-import { berthOf } from './game/fleet/Berths.js';
+import { atOldBerth, berthOf } from './game/fleet/Berths.js';
 import { FLEET } from './game/fleet/Fleet.js';
 import { WeatherDriver } from './world/WeatherDriver.js';
 import { Creeks } from './world/shore/Creeks.js';
@@ -2851,6 +2851,8 @@ export class App {
 		const away = ! ( Date.now() - left.at < BACK_MS );
 		// ((M16) a record of another boat than the one you're in: you'd got into this one, so she's at her berth)
 		if ( left.boat !== st.boat ) Object.assign( left, { x: dock.x, z: dock.z, heading: b.berth.heading, anchor: null, sock: false, moored: true, aboard: null, swim: null } );
+		// ((M22) moored where her berth was before they were laid out afresh: she's at the one she has now)
+		if ( left.moored && atOldBerth( st.boat, left.x, left.z ) ) Object.assign( left, { x: dock.x, z: dock.z, heading: b.berth.heading } );
 		const story = withRecord( awayOf( left, away ? T : left.T, { dock, pick, since, depth, haul: FLEET[ st.boat ].haul, ...ableEnv( st.boat ) } ), away ? mine : null, dock );
 		const paid = st.payTow( story.fee ), towed = story.tows.length > 0;
 		if ( story.wear > 0 ) {

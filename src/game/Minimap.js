@@ -1,4 +1,5 @@
 import { WORLD } from '../world/WorldLayout.js';
+import { FINGER } from '../world/PierPlan.js';
 import { STAND } from './FishStand.js';
 import { CHANDLERY } from './Chandlery.js';
 import { SHELTER } from '../world/village/StormPlaces.js';
@@ -325,7 +326,7 @@ export class Minimap {
 		const W = WORLD.pier, J = CAMP.jetty, wreck = toWorld( 'bow', 0, 0, 0 ), stern = toWorld( 'stern', 0, 0, 0 );
 		drawSymbols( ctx, P, s.ppm, {
 			pads: this.game.app.terrainData.pads || [],
-			piers: [ [ W.x - W.width / 2, W.zStart, W.x + W.width / 2, W.zEnd ], [ W.x - W.headWidth / 2, W.zEnd - W.headDepth, W.x + W.headWidth / 2, W.zEnd ],
+			piers: [ [ W.x - W.width / 2, W.zStart, W.x + W.width / 2, W.zEnd ], [ W.x - W.headWidth / 2, W.zEnd - W.headDepth, W.x + W.headWidth / 2, W.zEnd ], [ FINGER.x0, FINGER.z0, W.x - W.width / 2, FINGER.z1 ],
 				[ J.x - J.width / 2, J.z0, J.x + J.width / 2, J.z1 ], [ J.x - J.headWidth / 2, J.z1, J.x + J.headWidth / 2, J.z1 + J.head ] ],
 			lights: [ ...HARBOUR_LIGHTS.map( ( L ) => ( { x: L.x, z: L.z, colour: L.id === 'east' ? 'red' : L.id === 'west' ? 'green' : 'white', size: 26, dir: L.id === 'west' ? - 0.6 : 0.6 } ) ),
 				{ x: LIGHTHOUSE.x, z: LIGHTHOUSE.z, colour: 'white', size: 34, dir: - 0.5 } ],

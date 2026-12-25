@@ -66,6 +66,12 @@ import { Challenges } from './Challenges.js';
 import { FlyCast } from './FlyCast.js';
 import { Mate } from './rigs/Mate.js';
 import { atHook, pickOnRig, waitOnRig } from './rigs/Presentation.js';
+import { AnchorWatch, driftAhead, lowAhead, swingClear } from './AnchorWatch.js';
+import { ableOf, SOCK_DRIFT } from './Seaworthy.js';
+import { lieAt } from './fleet/Berths.js';
+import { FINGER } from '../world/PierPlan.js';
+import { inWreck } from '../world/wreck/WreckPlan.js';
+import { RODE_SLACK } from '../player/BoatController.js';
 
 // how long the catch card stays up unless dismissed (ms)
 const _compassFwd = new Vector3();
@@ -78,6 +84,8 @@ const UPWIND = { x: - NORTH.dir.x, z: - NORTH.dir.y };
 // and it goes down once the boat is slower than this (m/s)
 const BERTH_M = 14;
 const ANCHOR_SPEED = 2.5;
+const LINES_V = 0.45, LINES_W = 0.12; // (M22) how fast her dock lines bring her in (m/s, rad/s: makeFast)
+const DRIFT_S = 12; // (M22) s her way's averaged over, adrift (watchAnchor)
 // (M19) the console's trolling motor wants this much water under its prop (m); her Power-Poles take this long to run down (s:
 // a Blade's 4.0, Power-Pole's)
 const TROLL_DEPTH = 0.75, POLE_DOWN_S = 4;
@@ -111,6 +119,19 @@ const GAUGE_S = 0.6;
 const THIEF_S = [ 0.8, 4, 12 ];
 const THIEF_KG = 8;
 const upper = ( t ) => t.charAt( 0 ).toUpperCase() + t.slice( 1 );
+// (M22) what's too near where she'll swing at the anchor she's just let go, as the wind comes round and the tide goes out: the
+// wreck, or shallow ground (at the lowest of the next day's tides, in the sea that's running); or null with room all round. Not
+// for a kayak, who floats in a foot of water
+function swingSaid( game, b ) {
+
+	const { settings: s, terrainData: T } = game.app, L = b.model && b.model.dimensions && b.model.dimensions.length;
+	if ( ! s || ! T || ! L || b.model.seated ) return null;
+	const A = b.anchor, reach = RODE_SLACK + 1 + L;
+	if ( inWreck( A.x, A.z, reach ) ) return 'she could swing onto the wreck there';
+	const clear = swingClear( { x: A.x, z: A.z, reach, heightAt: ( x, z ) => T.heightAt( x, z ), low: lowAhead( islandTime( s.day, s.timeOfDay ) ), draught: ableOf( game.state.boat ).draught, sea: game.daysOut ? game.daysOut.sea : 0 } );
+	return clear < 0 ? 'she could touch bottom there at low water' : null;
+
+}
 // a kind's name mid-sentence: 'a goliath grouper', 'a Caribbean reef shark'
 const aName = ( label ) => 'a ' + label.replace( /^\w+/, ( w ) => w === 'Caribbean' ? w : w.toLowerCase() );
 
@@ -340,7 +361,8 @@ export class Game {
 		this._wearSaved = this.state.hull;
 		this.hull.setBoat( this.state.boat );
 		this._wornSaid = this.state.hull >= 0.5 ? 2 : this.state.hull >= 0.1 ? 1 : 0;
-		this._floodSaid = this._fuelOut = this._anchorDue = this._bailing = false;
+		this._floodSaid = this._fuelOut = this._anchorDue = this._anchorUp = this._bailing = false;
+		if ( this.anchorWatch ) this.anchorWatch.reset(); // ((M22) another boat: nothing's been said of her)
 		this._sonar = null;
 		this.fleet.boatChanged();
 		this.traps.boatChanged();
@@ -920,8 +942,11 @@ export class Game {
 		else if ( this._wasDriven && ! b.driven ) s.save();
 		if ( app.boat.play ) app.boat.play( dt, this ); // ((M16) a kayak's own: kayak/KayakModel.js)
 		this.updateHull( dt );
-		this.updateAnchor( b.driven && ! this._wasDriven, ! b.driven && this._wasDriven );
+		const left = ! b.driven && this._wasDriven;
+		this.updateAnchor( b.driven && ! this._wasDriven, left );
 		this._wasDriven = b.driven;
+		this.watchAnchor( dt, left );
+		this.makeFast( dt, left );
 
 		if ( ( p.mode === 'boat' || p.mode === 'deck' ) && s.stats.finder ) {
 
@@ -1214,7 +1239,7 @@ export class Game {
 		const b = this.app.boatCtl;
 		if ( took ) {
 
-			this._anchorDue = false;
+			this._anchorDue = this._anchorUp = false;
 			if ( b.anchor ) {
 
 				b.anchor = null;
@@ -1250,6 +1275,80 @@ export class Game {
 
 	}
 
+	// (M22) What nobody was told (docs/m22/harbour.md): that she's adrift. Over her side, or ashore off her, with nothing holding her,
+	// her anchor goes down as it does when you leave her helm, if she has one, her lines are in and you didn't get it up yourself;
+	// and when it can't you're told she'll drift, and where to, as you go; then as she nears the shallows, and as she leaves you
+	// behind, wherever you are, in the water too (AnchorWatch.js)
+	watchAnchor( dt, left = false ) {
+
+		const app = this.app, b = app.boatCtl, p = app.player, st = this.state.stats, w = this.anchorWatch || ( this.anchorWatch = new AnchorWatch() );
+		const dock = b.berth.position, home = b.moored || b.hauled || Math.hypot( b.position.x - dock.x, b.position.z - dock.z ) < BERTH_M;
+		const out = ! home && ! b.beached && ! b.beaching, held = !! ( b.anchor || b.stake );
+		const off = p.riding || p.boat !== b || ( p.mode !== 'boat' && p.mode !== 'deck' );
+		const can = st.anchorM > 0 || st.sock, lines = this.rigs.linesOut;
+		if ( off && this._wasOff === false && out && ! held && ! b.sock && ! b.driven && can && ! lines && ! this._anchorUp ) this._anchorDue = true;
+		this._wasOff = off;
+		const able = ableOf( this.state.boat ), T = app.terrainData;
+		const depthAt = ( x, z ) => G.seaLevel.value - T.heightAt( x, z ), depth = depthAt( b.position.x, b.position.z );
+		// (a kayak you've stepped out of in the shallows is there beside you)
+		const loose = out && ! held && ! b.driven && ! ( b.model.seated && depth < 1.2 );
+		// (how she's going: down the wind at first; once she's settled to it, as she has been. A hull lying across the wind works her way
+		// along it too: the lobster boat goes 50 degrees off it)
+		const V = this._drift || ( this._drift = { x: 0, z: 0, t: 0 } ), k = 1 - Math.exp( - dt / DRIFT_S );
+		V.t = loose ? V.t + dt : 0;
+		V.x += ( b.velocity.x - V.x ) * k;
+		V.z += ( b.velocity.z - V.z ) * k;
+		const ahead = () => {
+
+			const s = Math.hypot( V.x, V.z ), wind = V.t < DRIFT_S * 1.5 || s < 0.05, W = G.windDir.value;
+			return driftAhead( { x: b.position.x, z: b.position.z, toX: wind ? W.x : V.x / s, toZ: wind ? W.y : V.z / s, speed: wind ? G.windSpeed.value * able.drift * ( b.sock ? SOCK_DRIFT : 1 ) : s, draught: able.draught, depthAt } );
+
+		};
+
+		const why = b.sock ? 'sock' : lines ? 'lines' : this._anchorUp ? 'up' : ! ( st.anchorM > 0 ) ? 'none' : depth > st.anchorM ? 'deep' : depth < 1 ? 'shoal' : 'up';
+		const said = w.update( dt, {
+			loose, off, home, why, due: this._anchorDue, left: left && why === 'none', metres: p.position.distanceTo( b.position ),
+			aground: loose && Math.min( depth, depthAt( b.bowWorld.x, b.bowWorld.z ), depthAt( b.sternWorld.x, b.sternWorld.z ) ) < able.draught * 0.8,
+			ahead,
+		} );
+		if ( said ) this.toast( said.text, said.ms );
+
+	}
+
+	// (M22) Back at her berth: off her helm within reach of it and along it, her dock lines are passed and she's worked into it, slowly,
+	// so she's there to step off, whichever way round you brought her in (fleet/Berths.js' lieAt). Before, she was made fast only as
+	// you stepped off her, wherever she'd got to, and with no pier beside her there was no stepping off
+	makeFast( dt, left ) {
+
+		const b = this.app.boatCtl, M = b.mooring;
+		if ( b.driven || b.hauled ) this._lines = null;
+		else if ( left && ! b.moored && ! b.anchor ) this._lines = { due: 4 };
+		const L = this._lines;
+		if ( ! L ) return;
+		if ( ! L.at ) {
+
+			if ( ( L.due -= dt ) < 0 ) this._lines = null;
+			if ( b.speed > 1.5 ) return;
+			L.at = lieAt( b.model.id, b.position.x, b.position.z, b.getYaw() );
+			if ( ! L.at ) return;
+			b.moored = true;
+			M.anchor.set( b.position.x, 0, b.position.z );
+			M.heading = b.getYaw();
+			this._lines = L;
+			this.toast( 'Her lines are fast · she\'s being worked into her berth', 2600 );
+
+		}
+
+		// (hauled in hand over hand: LINES_V m/s, LINES_W rad/s)
+		const dx = L.at.x - M.anchor.x, dz = L.at.z - M.anchor.z, d = Math.hypot( dx, dz ), k = d > 0 ? Math.min( 1, LINES_V * dt / d ) : 1;
+		const turn = Math.atan2( Math.sin( L.at.heading - M.heading ), Math.cos( L.at.heading - M.heading ) );
+		M.anchor.x += dx * k;
+		M.anchor.z += dz * k;
+		M.heading += Math.max( - LINES_W * dt, Math.min( LINES_W * dt, turn ) );
+		if ( d < 0.02 && Math.abs( turn ) < 0.01 ) this._lines = null;
+
+	}
+
 	// (M17) her anchor worked at her bow, by her roller (Vessel's bowAnchor: the lobster boat's): let go where she lies, or got up,
 	// as you stand by it, and her drift sock in. She's yours to anchor: riding in someone else's, it's theirs. ((M19) The console's
 	// at her foredeck too, the sportfisher's by the windlass switch on her bridge: A.y, only at that height; A.windlass, its words)
@@ -1268,6 +1367,7 @@ export class Game {
 				b.anchor = null;
 				b.sock = false;
 				this._anchorDue = false;
+				this._anchorUp = true; // ((M22) you mean her to drift: watchAnchor doesn't put it down again)
 				this.toast( sock ? 'Drift sock in' : 'Anchor up · she\'s adrift', 2200 );
 
 			}
@@ -1443,13 +1543,15 @@ export class Game {
 				b.sock = true;
 				this.toast( max > 0 ? `Too deep to anchor · drift sock out, her head to the sea` : 'Drift sock out · her head to the sea', 2600 );
 
-			} else this.toast( `Too deep to anchor · ${ feet( depth ) } of water, the rode holds in ${ feet( max ) }`, 3200 );
+			} else this.toast( `Too deep to anchor · ${ feet( depth ) } of water, the rode holds in ${ feet( max ) } · she'll drift`, 4200 );
 			return;
 
 		}
 
 		b.anchor = at.setY( floor );
-		this.toast( `Anchor down in ${ feet( depth ) } of water`, 2200 );
+		this._anchorUp = false;
+		const swing = swingSaid( this, b );
+		this.toast( `Anchor down in ${ feet( depth ) } of water${ swing ? ` · ${ swing }` : '' }`, swing ? 4600 : 2200 );
 		this.plunk( b.anchor, 'anchor' );
 
 	}
@@ -1863,7 +1965,7 @@ export class Game {
 		const P = this._pier;
 		const rect = ( x0, x1, z0, z1 ) => Math.hypot( Math.max( x0 - b.x, 0, b.x - x1 ), Math.max( z0 - b.z, 0, b.z - z1 ) );
 		const walk = rect( P.x - P.width / 2, P.x + P.width / 2, P.zStart, P.zEnd );
-		const head = rect( P.x - P.headWidth / 2, P.x + P.headWidth / 2, P.zEnd - P.headDepth, P.zEnd );
+		const head = Math.min( rect( P.x - P.headWidth / 2, P.x + P.headWidth / 2, P.zEnd - P.headDepth, P.zEnd ), rect( FINGER.x0, P.x, FINGER.z0, FINGER.z1 ) ); // ((M22) and its finger)
 		// ((M15) out past the island: how steeply the bottom falls away there, across the offshore map's 32 m
 		// texels; the bank's patch reefs, on its top, the only water that shallow that far out; and what's
 		// found out there)

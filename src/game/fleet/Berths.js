@@ -4,20 +4,55 @@ import { TIDE_HIGHEST } from '../IslandClock.js';
 
 // (M16) Where the boats you own are kept, each sized to her (the sportfisher overlaps the pier at the lobster boat's):
 //   the lobster boat, on the east side of the pier head, as ever;
-//   the center console on its west side, the same way round;
-//   the sportfisher alongside its seaward face, bow east: the T-head's the only place on the pier with 15 m of edge and
-//   4.5 m of water, and it's where a real one lies;
+//   ((M22) laid out afresh, docs/m22/harbour.md: her bow lay hard by the lobster boat's along the head's seaward face, and the way out
+//   was round her)
+//   the sportfisher on the pier head's west side, bow to the sea and nothing ahead of her, her cockpit by the open rail;
+//   the center console on the seaward side of the finger off the stem's west side, bow out;
+//   (kept for a boat of 16 m by 5.2 m drawing 2 m, the crab boat to come: along the finger's other side, ( 44.6, 18.65 ), bow out.
+//   So nothing else goes there: the visitors' spares along the stem start past it, together/Berths.js)
 //   the kayak at the water's edge by the pier's foot, bow to the sea: nobody ties a kayak to a pier. She lies up the sand from
 //   there, clear of the wash (ashore: world/boat/kayak/Shore.js, from this point; ashoreOf below, what's drawn of her).
 // Each a { position, heading }, her origin at the waterline.
 export const BERTHS = {
 	kayak: { position: new Vector3( 44, 0, - 38 ), heading: 0, ashore: true }, // ((M16) on the open sand, in plain sight from where a new game starts)
-	console: { position: new Vector3( 46.1, 0, 36.5 ), heading: 0 },
+	console: { position: new Vector3( 49, 0, 25.35 ), heading: - Math.PI / 2 },
 	lobster: { position: WORLD.boatDock.position, heading: WORLD.boatDock.heading },
-	sportfisher: { position: new Vector3( 55, 0, 43.2 ), heading: Math.PI / 2 },
+	sportfisher: { position: new Vector3( 44.5, 0, 39.2 ), heading: 0 },
 };
 
 export const berthOf = ( id ) => BERTHS[ id ] || BERTHS.lobster;
+
+// (M22) The way out of each berth to open water, and back in by the same points the other way round (for whoever steers her with
+// nobody at her helm): waypoints [ x, z ] from just off her berth, clear of the pier, of every other berth and of the spares, in water
+// she floats in at the lowest tide. approachOf( id ) -> { out: [ [ x, z ], ... ] }
+const WAYS = {
+	kayak: [ [ 40, - 26 ], [ 28, - 4 ], [ 24, 30 ], [ 24, 80 ], [ 24, 110 ] ],
+	console: [ [ 38, 25.35 ], [ 29, 34 ], [ 27, 60 ], [ 27, 110 ] ],
+	lobster: [ [ 64.5, 52 ], [ 66, 80 ], [ 66, 110 ] ],
+	sportfisher: [ [ 44.5, 60 ], [ 44.5, 85 ], [ 44.5, 110 ] ],
+};
+export const approachOf = ( id ) => ( { out: ( WAYS[ id ] || WAYS.lobster ).map( ( p ) => p.slice() ) } );
+
+// (M22) Her lines: come in within LINES_M of her berth, more or less along it (LINES_RAD), bow in or bow out, and she's worked into it
+// as you leave her helm (Game.makeFast). Bow in, the sportfisher lies further in, so her cockpit's by the pier still.
+// lieAt( id, x, z, yaw ) -> { x, z, heading } | null: where they take her
+const LINES_M = 7, LINES_RAD = 0.9, BOW_IN = { sportfisher: [ 44.5, 34.7 ] };
+export function lieAt( id, x, z, yaw ) {
+
+	const B = berthOf( id );
+	if ( B.ashore ) return null;
+	const turn = Math.atan2( Math.sin( yaw - B.heading ), Math.cos( yaw - B.heading ) ), round = Math.abs( turn ) > Math.PI / 2;
+	const [ bx, bz ] = ( round && BOW_IN[ id ] ) || [ B.position.x, B.position.z ];
+	if ( Math.hypot( x - bx, z - bz ) > LINES_M || Math.min( Math.abs( turn ), Math.PI - Math.abs( turn ) ) > LINES_RAD ) return null;
+	return { x: bx, z: bz, heading: B.heading + ( round ? Math.PI : 0 ) };
+
+}
+
+// (M22) where they were kept before: a save made with her lying there has her at her berth as it is now (App.pickUp), not in the
+// one that's there instead
+const WAS = { console: [ 46.1, 36.5 ], sportfisher: [ 55, 43.2 ] };
+const WAS_M = 5;
+export const atOldBerth = ( id, x, z ) => !! WAS[ id ] && Math.hypot( x - WAS[ id ][ 0 ], z - WAS[ id ][ 1 ] ) < WAS_M;
 
 // a boat kept on the sand: where she lies, up it from her berth till she's this far over the sea, and her slope.
 // -> { position, heading, pitch } ((M17) over the tide's highest, as the kayak you're in is pulled up: kayak/Shore.js's
