@@ -96,7 +96,8 @@ export const FISH = {
 	// 213). W(kg) = 1.77054e-5 SFL^3.001 (Rodriguez-Marin et al. 2015, ICCAT's for the western stock, 51,204 fish), SFL 0.92 TL
 	// on its own lobes. `at`: tagged ones about spawning, their mean depth 61 to 77 m by day and 29 to 40 by night, May and June
 	// (Teo et al. 2007), each with its spread over it; deeper on the way out. Trolled, or a live bait under a kite, on a big
-	// mullet, ballyhoo or squid. Not a fish to spear (US law keeps spearguns off a bluefin; and on Joe's scales one would pay for the gun)
+	// mullet, ballyhoo or squid. Not a fish to spear (US rules let a speargun take the other tunas and not
+	// this one: 71 FR 58114; and on Joe's scales one would pay for the gun)
 	bluefin: { name: 'Bluefin tuna', sci: 'Thunnus thynnus', lw: [ 0.013786, 3.001252 ], model: 'bluefin', habitat: { edge: 1, blue: 0.6, birds: 0.8 }, kg: [ 90, 450 ], price: 17, grade: { top: 93.33, pow: 3 }, fight: 1, stamina: 420, runs: 1.6, sounds: 0.6, time: 'day', rarity: 0.004, ways: { float: 0.3, troll: 1.6, kite: 1, drop: 0 }, at: { day: [ 0, 100 ], night: [ 0, 55 ] }, eats: { shrimp: 0.02, silverside: 0.4, sergeant: 0.3, grunt: 0.5, mullet: 3, cutMullet: 0.8, ballyhoo: 2.4, squid: 2, sardine: 0.8, liveShrimp: 0.05, conch: 0.03, hermitCrab: 0.02, jig: 1, plug: 0.4, skirt: 1.4 }, weather: { wind: 0.6 } },
 	// the billfish, every one let go: the sailfish working the bait along the drop-off and now and then in over the
 	// shelf's outer edge; the white marlin on the edges and the humps; the blue out in the open blue, rare and huge.

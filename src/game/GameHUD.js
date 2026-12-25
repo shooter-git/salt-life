@@ -30,7 +30,9 @@ const item = ( name, meta, ...right ) => `<div class="gm-item"><span class="gm-i
 const leftItem = ( name, meta ) => `<div class="gm-item is-left"><span class="gm-item-main"><span class="gm-item-name">${ name }</span><span class="gm-item-meta">${ meta }</span></span></div>`;
 // (Salt Life) price: what it fetches here (a wanted fish: the order's price); wanted: on today's list
 const fishItem = ( f, button, price = f.value, wanted = false ) => item( `${ FISH[ f.species ].name }${ f.record ? '<small>record</small>' : '' }${ wanted ? '<small class="is-wanted">wanted</small>' : '' }`,
-	`${ sizeOf( f.species, f.cm ?? fishLengthCm( f.species, f.kg ) ) } · ${ lb( f.kg ) }${ { spear: ' · speared', net: ' · netted', hand: ' · by hand' }[ f.method ] || '' }${ f.w > FRESH_H ? ' · <span class="is-going">going soft</span>' : '' }`, `<span class="gm-item-val">$${ price }</span>`, button );
+	`${ sizeOf( f.species, f.cm ?? fishLengthCm( f.species, f.kg ) ) } · ${ lb( f.kg ) }${ { spear: ' · speared', net: ' · netted', hand: ' · by hand' }[ f.method ] || '' }${ f.w > FRESH_H ? ' · <span class="is-going">going soft</span>' : '' }`, `<span class="gm-item-val">${ cash( price ) }</span>`, button );
+// ((M22) in thousands, as your purse has it, now one fish can be worth five figures: '$29,508')
+const cash = ( n ) => `$${ n.toLocaleString( 'en-US' ) }`;
 // (Salt Life) why the net's catch went back (GameState.addHaul)
 const BACK = { protected: 'protected', notNet: 'not bait', full: 'no room in the cooler', bucket: 'the bucket\'s full' };
 const upper = ( t ) => t.charAt( 0 ).toUpperCase() + t.slice( 1 );
@@ -831,7 +833,7 @@ export class GameHUD {
 				<div class="gm-catch-stats">
 					${ info.species === 'lobster' ? `<div class="gm-stat"><span>Carapace</span><b>${ carapaceIn( info.cm ).toFixed( 2 ) }<small>in</small></b><i>${ inches( info.cm ) } long</i></div>` : `<div class="gm-stat"><span>Length</span><b>${ inch.toFixed( 1 ) }<small>in</small></b><i>${ feetInches( info.cm ) || '&nbsp;' }</i></div>` }
 					<div class="gm-stat"><span>Weight</span>${ lbs * 16 < 15.5 ? `<b>${ Math.max( 1, Math.round( lbs * 16 ) ) }<small>oz</small></b><i>&nbsp;</i>` : `<b>${ lbs.toFixed( 1 ) }<small>lb</small></b><i>${ lbOz( info.kg ) }</i>` }</div>
-					<div class="gm-stat is-value"><span>Value</span><b>${ info.bonus ? `+$${ info.bonus + ( info.tagged || 0 ) }` : info.released ? EM_DASH : `$${ info.value }` }</b><i>${ info.released ? 'released' : room ? 'no room yet' : ! info.kept ? 'let go' : info.wanted ? info.wanted.text : info.bag ? `${ info.bag.n } of ${ info.bag.max } today` : 'in the cooler' }</i></div>
+					<div class="gm-stat is-value"><span>Value</span><b>${ info.bonus ? `+$${ info.bonus + ( info.tagged || 0 ) }` : info.released ? EM_DASH : cash( info.value ) }</b><i>${ info.released ? 'released' : room ? 'no room yet' : ! info.kept ? 'let go' : info.wanted ? info.wanted.text : info.bag ? `${ info.bag.n } of ${ info.bag.max } today` : 'in the cooler' }</i></div>
 				</div>
 				${ note }
 				${ room ? '<div class="gm-room"></div>' : `<div class="gm-catch-foot">${ free ? `<button class="gm-btn is-ghost gm-catch-free" data-free>${ this.keyed( 'Let it go', 'R', 'X' ) }</button>` : '' }<span>${ { touch: 'Tap to continue', gamepad: '<kbd>RT</kbd> or <kbd>B</kbd> to continue' }[ this.device ] || '<kbd>Click</kbd> or <kbd>E</kbd> to continue' }</span><span class="gm-catch-timer"><span></span></span></div>` }
@@ -1208,7 +1210,7 @@ export class GameHUD {
 		const keys = d === 'touch' ? '' : `<span class="gm-tabs-keys">${ d === 'gamepad' ? 'D-pad' : `<kbd>${ LEFT }</kbd><kbd>${ RIGHT }</kbd>` }</span>`;
 		this.inv.innerHTML = `
 			<div class="gm-head"><h2>${ box.whose ? `${ escape( box.whose ) }'s ${ box.word }` : box.word === 'hold' ? 'Fish hold' : 'Cooler' }</h2>
-			<p class="gm-sub">${ box.whose || box.by.length ? `Yours: ${ s.inventory.length } fish · ${ pounds( s.holdKg ) } lb · worth $${ s.holdValue } · ${ box.by.length ? `${ othersIn( box ) } · ` : '' }${ roomSaid( bars ) }, in all` : `${ s.inventory.length } fish · ${ roomSaid( bars ) } · worth $${ s.holdValue }` }${ this.game.daysOut.boxSaid( bars ) }${ bars.spare >= 0.5 ? `<span class="gm-spare"> ${ lbs( bars.spare ) } lb of spare ice gives way as fish go in</span>` : '' }</p></div>
+			<p class="gm-sub">${ box.whose || box.by.length ? `Yours: ${ s.inventory.length } fish · ${ pounds( s.holdKg ) } lb · worth ${ cash( s.holdValue ) } · ${ box.by.length ? `${ othersIn( box ) } · ` : '' }${ roomSaid( bars ) }, in all` : `${ s.inventory.length } fish · ${ roomSaid( bars ) } · worth ${ cash( s.holdValue ) }` }${ this.game.daysOut.boxSaid( bars ) }${ bars.spare >= 0.5 ? `<span class="gm-spare"> ${ lbs( bars.spare ) } lb of spare ice gives way as fish go in</span>` : '' }</p></div>
 			<div class="gm-tabs" role="tablist">${ tabs.map( ( [ id, label, n ] ) => `<button class="gm-tab${ id === tab ? ' is-on' : '' }" role="tab" aria-selected="${ id === tab }" data-tab="${ id }">${ label }${ n ? `<small>${ n }</small>` : '' }</button>` ).join( '' ) }${ keys }</div>
 			<div class="gm-list" role="tabpanel">${ body }</div>
 			<div class="gm-foot"><span class="gm-sub">${ hint }</span><button class="gm-btn is-ghost" data-close>${ this.keyed( 'Close', 'I', 'Back' ) }</button></div>`;
@@ -1396,7 +1398,7 @@ export class GameHUD {
 			<div class="gm-head"><h2>${ box ? 'Joe\'s night box' : v.name }</h2>
 			<p class="gm-sub">${ sub }</p></div>
 			<div class="gm-list${ orders ? ' gm-split' : '' }"><div class="gm-orders">${ orders }</div><div class="gm-rows">${ rows || '<div class="gm-empty">Your cooler is empty.</div>' }</div></div>
-			<div class="gm-foot"><button class="gm-btn is-ghost" data-close>${ this.keyed( 'Leave', 'E', 'B' ) }</button><button class="gm-btn" data-all ${ s.inventory.length ? '' : 'disabled' }>${ box ? 'Drop all' : 'Sell all' } · $${ all.total }</button></div>` );
+			<div class="gm-foot"><button class="gm-btn is-ghost" data-close>${ this.keyed( 'Leave', 'E', 'B' ) }</button><button class="gm-btn" data-all ${ s.inventory.length ? '' : 'disabled' }>${ box ? 'Drop all' : 'Sell all' } · ${ cash( all.total ) }</button></div>` );
 		this.stand.querySelector( '[data-close]' ).onclick = () => this.closeStand();
 		this.stand.querySelector( '[data-all]' ).onclick = () => this.game.sellAll();
 		for ( const b of this.stand.querySelectorAll( '[data-sell]' ) ) b.onclick = () => this.game.sell( [ Number( b.dataset.sell ) ] );

@@ -116,7 +116,7 @@ const aName = ( label ) => 'a ' + label.replace( /^\w+/, ( w ) => w === 'Caribbe
 
 // the sale's one line ('Sold 3 fish for $86 · 2 on the wanted list · 1 for the week's order')
 const saleText = ( r, vendor ) => ( vendor && ! vendor.open ? `Left ${ r.count } fish in the night box · $${ r.total }`
-	: `Sold ${ r.count } fish for $${ r.total }${ r.wanted ? ` · ${ r.wanted } on the wanted list` : '' }` ) + ( r.weekN ? ` · ${ r.weekN } for the week's order` : '' );
+	: `Sold ${ r.count } fish for $${ r.total.toLocaleString( 'en-US' ) }${ r.wanted ? ` · ${ r.wanted } on the wanted list` : '' }` ) + ( r.weekN ? ` · ${ r.weekN } for the week's order` : '' );
 
 // The fishing game on top of the world:
 //   R          take out / put away the rod (on foot, on the pier, on the boat's deck); (Salt Life) in

@@ -733,7 +733,8 @@ const SURFACE = /* glsl */`
 		c = P == ${ PA( 'DORSAL2' ) } ? mix( vec3( 0.095, 0.033, 0.018 ), vec3( 0.022, 0.014, 0.012 ), fishSs( 0.3, 1.0, t ) ) : c;
 		c = P == ${ PA( 'ANAL' ) } ? mix( vec3( 0.17, 0.12, 0.045 ), vec3( 0.025, 0.02, 0.015 ), fishSs( 0.3, 1.0, t ) ) : c;
 		c = P == ${ PA( 'FINLET' ) } ? mix( vec3( 0.42, 0.28, 0.035 ), vec3( 0.012 ), fishSs( 0.35, 0.8, t ) ) : c;
-		c = P == ${ PA( 'CAUDAL' ) } ? mix( back * 1.2, vec3( 0.014, 0.014, 0.018 ), t ) : c;
+		// (steel, not its true near black: on the card's dark ground that was no tail at all)
+		c = P == ${ PA( 'CAUDAL' ) } ? mix( vec3( 0.13, 0.15, 0.19 ), vec3( 0.085, 0.09, 0.105 ), t ) : c;
 		c = P == ${ PA( 'PECTORAL' ) } ? mix( back * 1.2, vec3( 0.014, 0.014, 0.018 ), t ) : c;
 		c = P == ${ PA( 'PELVIC' ) } ? mix( vec3( 0.3, 0.28, 0.24 ), back, 0.35 ) : c;
 	} else if ( pat == ${ PT( 'redfish' ) } ) {
