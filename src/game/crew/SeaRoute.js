@@ -38,7 +38,7 @@ export const ROUTE = {
 	bins: 24, step: 4.2, spot: 2.5, // close to: headings, each arc's length and how near two places are the same (m)
 	back: 2.2, swing: 14, // what a metre astern costs against one ahead, and a radian turned on the spot (m)
 	lane: 18, // m of it straight, or nearly, at the end of the way in to a berth
-	stand: 0.7, // m off it he aims to bring her in
+	stand: 1, // m off it he aims to bring her in
 	gap: 0.45, wide: 1.3, // m off her side at the least at a berth, and once she's clear of it
 	near: 60, // m: a mark she can't lie on, this near it will do
 };
@@ -627,7 +627,7 @@ function* joins( isle, clear, F, win, boat, inward ) {
 
 // Straight out from a pose, ahead or astern, till there's room to turn her round (or by the way she's given, `lane`): how a boat's
 // taken off a berth and brought into one, turned on the spot out where there's water for it and run in straight. Then on to the
-// nearest of the island's cells the flood F goes over. -> the best of them: { k: that cell, back, points (from the pose) }, or null.
+// nearest of the island's cells the flood F goes over. -> the best of them: { k: that cell, back, points (from the pose), lane: whether it's by that way }, or null.
 // inward: she'll come the other way, so ahead over what's astern of her there
 const LEAN = [ 0, 0.1, - 0.1, 0.2, - 0.2, 0.3, - 0.3 ];
 function straights( g, boat, pose, isle, clear, F, { lane = null, inward = false, ways = [ false, true ] } = {} ) {
@@ -635,7 +635,7 @@ function straights( g, boat, pose, isle, clear, F, { lane = null, inward = false
 	const at0 = hullClear( g, boat, pose.x, pose.z, pose.yaw ), tightest = Math.min( ROUTE.gap, at0 - 0.05 ), room = boat.bow + 2, near = Math.ceil( 30 / ROUTE.cell );
 	let best = null, least = Infinity;
 	// (on from the end of it: the turn there, a straight run to a cell, and what the flood has from it)
-	const end = ( points, back, yaw, cost ) => {
+	const end = ( points, back, yaw, cost, given = false ) => {
 
 		const p = points[ points.length - 1 ], k0 = isle.at( p.x, p.z ), astern = back !== inward, facing = yaw;
 		if ( k0 < 0 ) return;
@@ -652,7 +652,7 @@ function straights( g, boat, pose, isle, clear, F, { lane = null, inward = false
 			for ( let m = 1; m < d / 2 && free; m ++ ) free = clearAt( g, p.x + dx * m * 2 / d, p.z + dz * m * 2 / d ) > boat.half + 2.5;
 			if ( ! free ) continue;
 			least = c;
-			best = { k, back, points };
+			best = { k, back, points, lane: given };
 
 		}
 
@@ -679,7 +679,7 @@ function straights( g, boat, pose, isle, clear, F, { lane = null, inward = false
 				}
 
 				const n = P.length - 1;
-				end( points, back, Math.atan2( P[ n ].x - P[ n - 1 ].x, P[ n ].z - P[ n - 1 ].z ) + ( back ? Math.PI : 0 ), long * 0.6 );
+				end( points, back, Math.atan2( P[ n ].x - P[ n - 1 ].x, P[ n ].z - P[ n - 1 ].z ) + ( back ? Math.PI : 0 ), long * 0.6, true );
 
 			}
 
@@ -932,10 +932,17 @@ export function* plan( { chart, boat, from, to, water = {}, solids = {}, about =
 			tail[ 0 ].turn = true;
 			// (in a little off whatever she lies against: her lines bring her the rest of the way)
 			const nx = Math.cos( to.heading ), nz = - Math.sin( to.heading ), a = hullClear( win, boat, to.x + nx, to.z + nz, to.heading ), b = hullClear( win, boat, to.x - nx, to.z - nz, to.heading ), side = Math.abs( a - b ) > 0.3 ? Math.sign( a - b ) * ROUTE.stand : 0;
-			for ( const p of tail.slice( - 5 ) ) {
+			if ( q ) {
 
-				p.x += nx * side;
-				p.z += nz * side;
+				// (the last of it straight, as she'll lie: all but its ends and where that begins let go)
+				if ( ! q.lane ) tail.splice( 1, tail.length - 7 );
+				if ( ! q.lane ) tail.splice( 2, tail.length - 3 );
+				for ( const p of tail.slice( - 2 ) ) {
+
+					p.x += nx * side;
+					p.z += nz * side;
+
+				}
 
 			}
 

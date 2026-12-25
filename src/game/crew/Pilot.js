@@ -20,9 +20,9 @@ export const SKIPPER = {
 	// 21 m however slowly she goes, so there he backs and fills, as you do with one screw: a burst ahead with the wheel hard over,
 	// its wash on the rudder, then astern to take the way off, and again (the lobster boat round in 10 m so, in 20 s; measured).
 	// kick: that burst. backs: how much wheel he uses going astern (0: a single screw, straight back). screws: two engines, which turn
-	// her going either way
+	// her going either way. swings: outboards, swung themselves: they turn her only in gear, the other way astern
 	lobster: { cruise: 6.2, slow: 2.6, lane: 1.5, turn: 11, kick: 0.55, backs: 0, screws: false, brake: 0.35 },
-	console: { cruise: 9.5, slow: 2.4, lane: 1.4, turn: 9, kick: 0.5, backs: 1, screws: false, brake: 0.35 },
+	console: { cruise: 9.5, slow: 2.4, lane: 1.4, turn: 9, kick: 0.5, backs: 1, screws: false, swings: true, brake: 0.35 },
 	sportfisher: { cruise: 10, slow: 3, lane: 1.4, turn: 11, kick: 0.45, backs: 1, screws: true, brake: 0.3 },
 };
 export const PILOT = {
@@ -366,7 +366,7 @@ export class Pilot {
 		// engines, one each way, the same
 		this._helm = clamp( this._helm * ( 1 - dt / 25 ) + ( Math.abs( err ) < 0.5 && ! astern ? err * PILOT.ki * dt : 0 ), - 0.6, 0.6 );
 		let st = clamp( err * PILOT.kp + this._helm + turn * 14 - ( swing - turn * u ) * PILOT.kd, - 1, 1 );
-		if ( ( astern || u < - 0.4 ) && ! S.screws ) st = - st;
+		if ( ( astern || u < - 0.4 ) && ! S.screws && ! S.swings ) st = - st;
 		if ( astern && ! S.backs ) st *= 0.5;
 		// the lever: what it's found holds her at this speed, more or less of it by how far off that she is
 		const s = astern ? - 1 : 1, off = Math.abs( v ) - u * s;
@@ -388,6 +388,13 @@ export class Pilot {
 
 		} else if ( ! astern && v > 0 && v < 4 && off > - 0.1 && Math.abs( st ) > 0.5 ) th = Math.max( th, S.kick * 0.65 * ( 1 + this._blow * 0.5 ) ); // (a burst ahead, for her rudder to turn her by)
 
+		if ( S.swings ) {
+
+			if ( th === 0 && Math.abs( st ) > 0.35 && off > - 0.3 * Math.max( 1, v * v ) ) th = 0.14;
+			if ( th * s < 0 ) st = - st;
+
+		}
+
 		// (her engine to be cranked, stopped: the lever opened for it, as you do)
 		if ( ! b.engineOn ) th = Math.max( th, 0.4 );
 		this.th = th * s;
@@ -404,7 +411,7 @@ export class Pilot {
 		this._ahead = this._ahead ? u < PILOT.way[ 1 ] * ( 1 + this._blow * 2 ) : u < PILOT.way[ 0 ];
 		const st = clamp( ( e - swing * 1.3 ) * 2.5, - 1, 1 );
 		this.th = this._ahead ? Math.min( 0.95, S.kick * ( 1 + this._blow * 0.7 ) ) : - 0.45 - this._blow * 0.25;
-		this.st = this._ahead || S.screws ? st : 0;
+		this.st = this._ahead || S.screws ? st : S.swings ? - st : 0;
 		if ( ! b.engineOn ) this.th = 0.4;
 
 	}
