@@ -3,7 +3,7 @@
 // anywhere, only steer. Pure: test/pilot.mjs drives the real boats with it under Node, in three weathers.
 //
 //   const p = new Pilot( 'lobster' )
-//   p.go( route.points, { berth: { x, z, heading } | null, by: m (how near the end's there) } )
+//   p.go( route.points, { berth: { x, z, heading, lines? } | null, by: m (how near the end's there) } )
 //   p.step( ctl, dt, { ease: 0..1 (the sea's: easeOf), most: m/s (the baits' speed, with lines out), near: [ { x, z, r, vx, vz } ],
 //       wind: { x, z } (m/s, the way it blows) } )
 //     -> p.th, p.st for setInput, and p.state: 'going' | 'there' | 'lost' (off the way: plan again) | 'stuck'
@@ -21,11 +21,11 @@ export const SKIPPER = {
 	// its wash on the rudder, then astern to take the way off, and again (the lobster boat round in 10 m so, in 20 s; measured).
 	// kick: that burst. backs: how much wheel he uses going astern (0: a single screw, straight back). screws: two engines, which turn
 	// her going either way. swings: outboards, swung themselves: they turn her only in gear, the other way astern. brake:
-	// m/s a second he counts on losing. lay (m/s): past this wind he won't take her off a berth or lay her alongside (25 knots: tried,
-	// every one of 32 in 22 knots, one in three on a pile in 30; the console, light and her berth tight, 15)
-	lobster: { cruise: 6.2, slow: 2.6, lane: 1.5, turn: 11, kick: 0.55, backs: 0, screws: false, brake: 0.35, lay: 13 },
-	console: { cruise: 9.5, slow: 2.4, lane: 1.4, turn: 9, kick: 0.5, backs: 1, screws: false, swings: true, brake: 0.35, lay: 8 },
-	sportfisher: { cruise: 10, slow: 3, lane: 1.4, turn: 11, kick: 0.45, backs: 1, screws: true, brake: 0.3, lay: 13 },
+	// m/s a second he counts on losing. lay, leave (m/s): past this wind he won't lay her alongside, or take her off a berth (tried from all
+	// about the bay: the lobster boat 16 times in 16 in a gale; the sportfisher, high and light on her keel, 5 in it, 16 in 22 knots)
+	lobster: { cruise: 6.2, slow: 2.6, lane: 1.5, turn: 11, kick: 0.55, backs: 0, screws: false, brake: 0.35, lay: 21, leave: 15 },
+	console: { cruise: 9.5, slow: 2.4, lane: 1.4, turn: 9, kick: 0.5, backs: 1, screws: false, swings: true, brake: 0.35, lay: 12, leave: 12 },
+	sportfisher: { cruise: 10, slow: 3, lane: 1.4, turn: 11, kick: 0.45, backs: 1, screws: true, brake: 0.3, lay: 13, leave: 13 },
 };
 export const PILOT = {
 	lead: 0.9, back: 0.44, soon: 0.9, // close to: s ahead along the way he steers by, and how hard he brings her back onto it
@@ -38,8 +38,9 @@ export const PILOT = {
 	off: [ 14, 45 ], // m off the way before he'd sooner find another: near things, and out in the open
 	stuck: 28, headway: 5, // s without getting this much nearer (m): she's making no way
 	catch: 4, catchYaw: 0.5, catchSpeed: 1.1, // m, rad and m/s: near enough her berth, and lying near enough as she lies there, for her lines
+	lines: 6, // m: or with her lines to say (berth.lines( x, z, yaw ): Berths.lieAt), within this of it and stopped, they'll take her in
 	last: 11, // m of it straight, as she'll lie
-	wave: [ 9, 4.5, 2.1, 0.5 ], // that far from it to that near it (m), this far off the way in (m) or off her heading (rad): he comes out and in again
+	wave: [ 13, 6, 1.7, 0.5 ], // that far from it to that near it (m), this far off the way in (m) or off her heading (rad): he comes out and in again
 	swimmer: 14, boat: 26, // m kept off someone in the water, and off a boat
 };
 
@@ -217,11 +218,13 @@ export class Pilot {
 		if ( B ) {
 
 			const d = Math.hypot( x - B.x, z - B.z );
-			if ( d < PILOT.catch && Math.abs( turnTo( yaw - B.heading ) ) < PILOT.catchYaw ) {
+			if ( B.lines ? B.lines( x, z, yaw ) && d < PILOT.lines : d < PILOT.catch && Math.abs( turnTo( yaw - B.heading ) ) < PILOT.catchYaw ) {
 
 				if ( fast < PILOT.catchSpeed * ( 1 + blow * 0.4 ) ) return this._end( 'there' );
+				// (near enough: only the way to come off her)
 				this.left = 0;
-				toGo = 0;
+				this.stop( b, dt, { to: 0.3 } );
+				return this.state;
 
 			}
 
@@ -289,7 +292,7 @@ export class Pilot {
 		// (she's got past the end of it, or been set well off it)
 		const here = this._along( L, this.s, _a );
 		if ( best > ( here.wide < 30 ? PILOT.off[ 0 ] : PILOT.off[ 1 ] ) ) return this._end( 'lost' );
-		if ( last && toGo < 0.3 && ! ( B && Math.hypot( x - B.x, z - B.z ) < PILOT.catch ) ) return this._end( 'lost' );
+		if ( last && toGo < 0.3 ) return this._end( 'lost' );
 
 		// ---- not lined up for her berth, and nearly on it: out of it, and in again
 		if ( B && last && ! L.back && toGo < PILOT.wave[ 0 ] && toGo > PILOT.wave[ 1 ] ) {
@@ -362,7 +365,6 @@ export class Pilot {
 		}
 
 		if ( L.back ) v = - Math.min( v, S.slow * 0.7 );
-		if ( B && toGo === 0 ) v = 0;
 		this._drive( b, dt, u, v, aim, swing, turn );
 		return this.state;
 
@@ -396,7 +398,7 @@ export class Pilot {
 			th = - clamp( ( - off - 0.1 ) * 0.5, 0.15, 0.5 + this._blow * 0.35 );
 			this._lever = Math.min( this._lever, 0.15 );
 
-		} else if ( ! astern && v > 0 && v < 4 && off > - 0.1 - Math.max( 0, this._blow - 0.3 ) * 3.5 && Math.abs( st ) > 0.5 ) th = Math.max( th, S.kick * 0.65 * ( 1 + this._blow * 0.5 ) ); // (a burst ahead, for her rudder to turn her by)
+		} else if ( ! S.screws && ! astern && v > 0 && v < 4 && off > - 0.1 - Math.max( 0, this._blow - 0.3 ) * 3.5 && Math.abs( st ) > 0.5 ) th = Math.max( th, S.kick * 0.65 * ( 1 + this._blow * 0.5 ) ); // (a burst ahead, for her rudder to turn her by)
 
 		if ( S.swings ) {
 

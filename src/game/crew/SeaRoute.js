@@ -702,7 +702,7 @@ function straights( g, boat, pose, isle, clear, F, { lane = null, inward = false
 				points.push( { x, z, wide, back } );
 				if ( d < ROUTE.lane ) continue;
 				const about = clearAt( g, x, z );
-				if ( about > room ) end( [ ...points ], back, yaw, d + ( inward ? Math.max( 0, 34 - d ) * 1.6 + Math.max( 0, room + 12 - about ) * 3 + Math.abs( lean ) * 20 : 0 ) );
+				if ( about > room ) end( [ ...points ], back, yaw, d + ( inward ? Math.max( 0, 60 - d ) * 2.5 + Math.max( 0, room + 12 - about ) * 3 + Math.abs( lean ) * 20 : 0 ) );
 
 			}
 
