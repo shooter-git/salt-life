@@ -67,7 +67,7 @@ const sizeOf = ( species, cm ) => species === 'lobster' ? `${ carapaceIn( cm ).t
 const CSS = /* css */`
 .gm-purse { position: absolute; top: var(--tw-edge); right: var(--tw-edge); display: flex; flex-direction: column; align-items: stretch;
 	padding: var(--tw-2) var(--tw-4); border-radius: var(--tw-r-lg); font: 500 var(--tw-fs-lg) var(--tw-font); color: var(--tw-ink); pointer-events: none;
-	transition: transform var(--tw-med) var(--tw-ease), right var(--tw-slow) var(--tw-ease); }
+	transition: transform var(--tw-med) var(--tw-ease), right var(--tw-slow) var(--tw-ease), opacity 300ms var(--tw-ease); }
 /* (M16) one panel: the time and your money; ((v2.4.1) under them the box: its room for fish and how long its ice keeps
    them;) under them aboard, the boat's: fuel, hull, bilge, finder and the way home */
 .gm-purse-top, .gm-purse-box, .gm-purse-boat { display: flex; flex-wrap: wrap; gap: var(--tw-1) var(--tw-3); align-items: center; justify-content: flex-end; }
@@ -270,6 +270,10 @@ html:has(.gm-panel.is-open) .hud-hint { visibility: hidden; }
 	padding: var(--tw-6) var(--tw-edge); color: #f4ead6; font: 500 var(--tw-fs-md) var(--tw-font); text-align: center;
 	pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 300ms var(--tw-ease), visibility 0s linear 300ms; }
 .gm-catch.is-on { opacity: 1; visibility: visible; transition: opacity 300ms var(--tw-ease), visibility 0s; }
+/* ((M22) what's in the corners makes way for the card: on a boat with everything fitted the purse and her sounders' screens lay over
+   the fish's name and its records. The purse stays with a fish there's no room for: it's the room that's the question) */
+.do-screen, .bm-screen { transition: opacity 300ms var(--tw-ease); }
+.tw-root:has(.gm-catch.is-on:not(.has-room)) .gm-purse, .tw-root:has(.gm-catch.is-on) :is(.do-screen, .bm-screen) { opacity: 0; }
 .gm-catch-top, .gm-catch-bottom { display: flex; flex-direction: column; align-items: center; opacity: 0; }
 .gm-catch.is-on .gm-catch-top { animation: gm-rise 700ms var(--tw-ease) 120ms forwards; }
 .gm-catch.is-on .gm-catch-bottom { animation: gm-rise 700ms var(--tw-ease) 520ms forwards; }
