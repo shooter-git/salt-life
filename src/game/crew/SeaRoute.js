@@ -16,13 +16,14 @@ import { SEABED } from '../../world/terrain/SeabedModel.js';
 //
 //   const chart = seaChart( terrain )                                     (its first `plan` fills it in)
 //   const job = plan( { chart, boat, from: { x, z, yaw }, to, water, solids } )      job.next().value / run( job, ms ) -> done?
-//     boat   { draught, half (her half beam), bow, stern (m ahead and abaft of her middle), R (m: the circle she turns in) }
+//     boat   { draught, half (her half beam), bow, stern (m ahead and abaft of her middle), R (m: the circle she's turned in, close to), backs }
 //     to     { x, z }                                    a place: as near as she can lie within `near` m
 //            { x, z, heading, berth: true, lane }        a berth, and the way in and out of it if it has one ( [ [ x, z ], … ] )
 //            { out: metres }                             offshore: the shortest way to deep open water, then on straight out
 //     water  { low: the sea's lowest while she's on her way (m), swell: m more under her for the sea that's running }
 //     solids { boxes, cylinders } (Colliders'), and round ones besides: [ { x, z, r } ]
-//   -> { ok: true, points: [ { x, z, wide (m of clear water either side), back (true: astern to it) } ], metres }
+//   -> { ok: true, points: [ { x, z, wide (m of clear water either side), back (true: astern to it), turn (true: turned there, on the
+//        spot, onto the way on) } ], metres }
 //      { ok: false, why: a WHY, depth (m at low water, for WHY.shallow) }
 
 export const ROUTE = {
@@ -35,8 +36,9 @@ export const ROUTE = {
 	soft: 70, //   this much: nearer costs more
 	deep: 25, coast: 260, // open water for heading offshore: this deep (m), this far off anything shoal
 	bins: 24, step: 4.2, spot: 2.5, // close to: headings, each arc's length and how near two places are the same (m)
-	back: 2.2, // what a metre astern costs against one ahead
-	lane: 10, // m of it straight, at the end of the way in to a berth
+	back: 2.2, swing: 14, // what a metre astern costs against one ahead, and a radian turned on the spot (m)
+	lane: 18, // m of it straight, or nearly, at the end of the way in to a berth
+	stand: 0.7, // m off it he aims to bring her in
 	gap: 0.45, wide: 1.3, // m off her side at the least at a berth, and once she's clear of it
 	near: 60, // m: a mark she can't lie on, this near it will do
 };
@@ -555,7 +557,7 @@ function* tight( g, boat, pose, { inward = false, astern = true, lane = null, to
 
 			// (a single screw going astern steers poorly: straight back)
 			if ( back && Math.abs( st ) > ( boat.backs ?? 0 ) ) continue;
-			if ( st && inward && near < ROUTE.lane ) continue;
+			if ( st && inward && near < 6 ) continue;
 			const way = ( back ? - 1 : 1 ) * ( inward ? - 1 : 1 ), ds = step * way, dyaw = st * ds / boat.R, mid = q.yaw + dyaw / 2;
 			const x = q.x + Math.sin( mid ) * ds, z = q.z + Math.cos( mid ) * ds, yaw = q.yaw + dyaw, id2 = key( x, z, yaw );
 			if ( id2 < 0 || shut[ id2 ] ) continue;
@@ -575,6 +577,15 @@ function* tight( g, boat, pose, { inward = false, astern = true, lane = null, to
 	const points = [];
 	for ( let m = best.node; m >= 0; m = nodes[ m ].from ) points.push( nodes[ m ] );
 	return { k: best.k, points: points.reverse(), cost: bound, pops };
+
+}
+
+// how far she'd have to turn (rad) from lying `yaw` in a cell to go the way a flood does from there ( s 1; coming by it, - 1 )
+function swung( isle, F, k, yaw, s ) {
+
+	let q = k;
+	for ( let i = 0; i < 4 && F.from[ q ] >= 0; i ++ ) q = F.from[ q ];
+	return q === k ? 0 : Math.abs( turnTo( Math.atan2( ( isle.x( q ) - isle.x( k ) ) * s, ( isle.z( q ) - isle.z( k ) ) * s ) - yaw ) );
 
 }
 
@@ -611,6 +622,92 @@ function* joins( isle, clear, F, win, boat, inward ) {
 
 		},
 	};
+
+}
+
+// Straight out from a pose, ahead or astern, till there's room to turn her round (or by the way she's given, `lane`): how a boat's
+// taken off a berth and brought into one, turned on the spot out where there's water for it and run in straight. Then on to the
+// nearest of the island's cells the flood F goes over. -> the best of them: { k: that cell, back, points (from the pose) }, or null.
+// inward: she'll come the other way, so ahead over what's astern of her there
+const LEAN = [ 0, 0.1, - 0.1, 0.2, - 0.2, 0.3, - 0.3 ];
+function straights( g, boat, pose, isle, clear, F, { lane = null, inward = false, ways = [ false, true ] } = {} ) {
+
+	const at0 = hullClear( g, boat, pose.x, pose.z, pose.yaw ), tightest = Math.min( ROUTE.gap, at0 - 0.05 ), room = boat.bow + 2, near = Math.ceil( 30 / ROUTE.cell );
+	let best = null, least = Infinity;
+	// (on from the end of it: the turn there, a straight run to a cell, and what the flood has from it)
+	const end = ( points, back, yaw, cost ) => {
+
+		const p = points[ points.length - 1 ], k0 = isle.at( p.x, p.z ), astern = back !== inward, facing = yaw;
+		if ( k0 < 0 ) return;
+		const n = isle.n, i0 = k0 % n, j0 = ( k0 - i0 ) / n;
+		for ( let j = Math.max( 0, j0 - near ); j <= Math.min( n - 1, j0 + near ); j ++ ) for ( let i = Math.max( 0, i0 - near ); i <= Math.min( n - 1, i0 + near ); i ++ ) {
+
+			const k = j * n + i;
+			if ( clear[ k ] < ROUTE.off || F.g[ k ] === Infinity ) continue;
+			const dx = isle.x( k ) - p.x, dz = isle.z( k ) - p.z, d = Math.hypot( dx, dz );
+			if ( d > 34 ) continue;
+			const way = d < 3 ? facing : Math.atan2( inward ? - dx : dx, inward ? - dz : dz ), c = cost * ( astern ? ROUTE.back : 1 ) + d + F.g[ k ] + ( Math.abs( turnTo( way - facing ) ) + swung( isle, F, k, way, inward ? - 1 : 1 ) * 0.4 ) * ROUTE.swing;
+			if ( c >= least ) continue;
+			let free = true;
+			for ( let m = 1; m < d / 2 && free; m ++ ) free = clearAt( g, p.x + dx * m * 2 / d, p.z + dz * m * 2 / d ) > boat.half + 2.5;
+			if ( ! free ) continue;
+			least = c;
+			best = { k, back, points };
+
+		}
+
+	};
+
+	for ( const back of ways ) {
+
+		const s = back ? - 1 : 1;
+		if ( lane && lane.length ) {
+
+			// (the way she's given, if it sets off the way she's lying, or right astern of her)
+			const P = [ pose, ...lane.map( ( [ x, z ] ) => ( { x, z } ) ) ].filter( ( p, i ) => i === 0 || Math.hypot( p.x - pose.x, p.z - pose.z ) > 3 );
+			if ( P.length > 1 && Math.cos( Math.atan2( P[ 1 ].x - pose.x, P[ 1 ].z - pose.z ) - pose.yaw ) * s > 0.6 ) {
+
+				let long = 0;
+				const points = [ { x: pose.x, z: pose.z, wide: 1 } ];
+				for ( let i = 1; i < P.length; i ++ ) {
+
+					long += Math.hypot( P[ i ].x - P[ i - 1 ].x, P[ i ].z - P[ i - 1 ].z );
+					points.push( { x: P[ i ].x, z: P[ i ].z, wide: Math.max( 1, clearAt( g, P[ i ].x, P[ i ].z ) - boat.half ), back } );
+
+				}
+
+				const n = P.length - 1;
+				end( points, back, Math.atan2( P[ n ].x - P[ n - 1 ].x, P[ n ].z - P[ n - 1 ].z ) + ( back ? Math.PI : 0 ), long * 0.6 );
+
+			}
+
+		}
+
+		// (coming in, a bit across the way she'll lie if there's more room to turn her out there: her lines straighten her)
+		for ( const lean of inward ? LEAN : [ 0 ] ) {
+
+			const points = [ { x: pose.x, z: pose.z, wide: Math.max( 0, at0 ) } ];
+			let x = pose.x, z = pose.z, yaw = pose.yaw;
+			for ( let d = 2; d <= ROUTE.window * 0.8; d += 2 ) {
+
+				// (the last of it straight, as she'll lie)
+				if ( d > 10 ) yaw = pose.yaw + lean;
+				x += Math.sin( yaw ) * 2 * s;
+				z += Math.cos( yaw ) * 2 * s;
+				const wide = hullClear( g, boat, x, z, yaw );
+				if ( wide < Math.min( ROUTE.wide * 0.7, tightest + Math.max( 0, d - 14 ) * 0.05 ) ) break;
+				points.push( { x, z, wide, back } );
+				if ( d < ROUTE.lane ) continue;
+				const about = clearAt( g, x, z );
+				if ( about > room ) end( [ ...points ], back, yaw, d + ( inward ? Math.max( 0, 34 - d ) * 1.6 + Math.max( 0, room + 12 - about ) * 3 + Math.abs( lean ) * 20 : 0 ) );
+
+			}
+
+		}
+
+	}
+
+	return best;
 
 }
 
@@ -704,7 +801,7 @@ export function* plan( { chart, boat, from, to, water = {}, solids = {}, about =
 
 	};
 
-	const arcs = ( e ) => e.points.map( ( p ) => ( { x: p.x, z: p.z, wide: Math.max( 0, p.wide ), back: p.back } ) );
+	const arcs = ( e ) => e.points.map( ( p ) => ( { x: p.x, z: p.z, wide: Math.max( 0, p.wide ), back: !! p.back, turn: !! p.turn } ) );
 	const here = inside( from ), berth = !! to.berth, off = to.out !== undefined, goal = off ? null : { x: to.x, z: to.z }, there = ! off && inside( goal );
 	const crosses = here || there || ( ! off && ! openTo( isle, clear, from, goal ) );
 	let points = null;
@@ -783,8 +880,10 @@ export function* plan( { chart, boat, from, to, water = {}, solids = {}, about =
 			start = isle.at( from.x, from.z );
 			if ( clear[ start ] < ROUTE.soft * 0.6 ) {
 
-				const win = yield* windowAt( chart, from.x, from.z, under, solids, low ), J = yield* joins( isle, clear, F, win, boat, false );
-				lead = yield* tight( win, boat, from, { lane: from.lane, ...J } );
+				const win = yield* windowAt( chart, from.x, from.z, under, solids, low );
+				// (straight out till there's room, and turned there onto the way on; else round by arcs)
+				lead = straights( win, boat, from, isle, clear, F, { lane: from.lane } );
+				if ( ! lead ) lead = yield* tight( win, boat, from, yield* joins( isle, clear, F, win, boat, false ) );
 				if ( lead ) start = lead.k;
 				else if ( clear[ start ] <= 0 ) return { ok: false, why: WHY.here };
 
@@ -793,11 +892,12 @@ export function* plan( { chart, boat, from, to, water = {}, solids = {}, about =
 		}
 
 		if ( start < 0 || F.g[ start ] === Infinity ) return { ok: false, why: WHY.shut };
+		if ( lead ) lead.points[ lead.points.length - 1 ].turn = true;
 		const first = lead ? arcs( lead ) : [ { x: from.x, z: from.z, wide: here ? wide( from ) : 1e6 } ];
 		if ( ! berth ) {
 
 			const P = pulled( isle, clear, way( F, start ) );
-			points = [ ...first, ...( here ? P.slice( 1 ) : P ) ];
+			points = [ ...first, ...( here && ! lead ? P.slice( 1 ) : P ) ];
 			if ( at >= 0 ) points.push( { x: goal.x, z: goal.z, wide: clear[ at ] } );
 
 		} else {
@@ -810,16 +910,35 @@ export function* plan( { chart, boat, from, to, water = {}, solids = {}, about =
 				return g > edge;
 
 			} );
-			const win = yield* windowAt( chart, to.x, to.z, under, solids, low ), J = yield* joins( isle, clear, S, win, boat, true ), pose = { x: to.x, z: to.z, yaw: to.heading };
-			// (only astern into it if there's no way ahead: a boat that steers going astern)
-			const e = ( yield* tight( win, boat, pose, { inward: true, astern: false, lane: to.lane, ...J } ) ) || ( yield* tight( win, boat, pose, { inward: true, lane: to.lane, ...J } ) );
+			const win = yield* windowAt( chart, to.x, to.z, under, solids, low ), pose = { x: to.x, z: to.z, yaw: to.heading };
+			// (ahead into it; astern only if there's no way ahead, and never on one screw: she doesn't steer)
+			const q = straights( win, boat, pose, isle, clear, S, { lane: to.lane, inward: true, ways: [ true ] } ) || ( boat.backs ? straights( win, boat, pose, isle, clear, S, { lane: to.lane, inward: true, ways: [ false ] } ) : null );
+			// (coming in, she goes ahead over what she'd go astern over going out)
+			let e = q && { k: q.k, points: q.points.map( ( p ) => ( { ...p, back: ! q.back } ) ) };
+			if ( ! e ) {
+
+				const J = yield* joins( isle, clear, S, win, boat, true );
+				e = ( yield* tight( win, boat, pose, { inward: true, astern: false, ...J } ) ) || ( yield* tight( win, boat, pose, { inward: true, ...J } ) );
+
+			}
+
 			if ( ! e ) return { ok: false, why: WHY.berth };
 			const tail = arcs( e ).reverse();
 			// (its `back` was the arc that led to each going outward: coming in, it's the arc that leaves it)
 			for ( let i = tail.length - 1; i > 0; i -- ) tail[ i ].back = tail[ i - 1 ].back;
 			tail[ 0 ].back = false;
+			tail[ 0 ].turn = true;
+			// (in a little off whatever she lies against: her lines bring her the rest of the way)
+			const nx = Math.cos( to.heading ), nz = - Math.sin( to.heading ), a = hullClear( win, boat, to.x + nx, to.z + nz, to.heading ), b = hullClear( win, boat, to.x - nx, to.z - nz, to.heading ), side = Math.abs( a - b ) > 0.3 ? Math.sign( a - b ) * ROUTE.stand : 0;
+			for ( const p of tail.slice( - 5 ) ) {
+
+				p.x += nx * side;
+				p.z += nz * side;
+
+			}
+
 			const P = pulled( isle, clear, way( S, e.k ).reverse() );
-			points = [ ...first, ...( here ? P.slice( 1, - 1 ) : P.slice( 0, - 1 ) ), ...tail ];
+			points = [ ...first, ...( here && ! lead ? P.slice( 1 ) : P ), ...tail ];
 
 		}
 
