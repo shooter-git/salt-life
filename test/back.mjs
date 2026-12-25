@@ -497,7 +497,7 @@ const v3 = ( v ) => `(${ v.x.toFixed( 2 ) }, ${ v.y.toFixed( 2 ) }, ${ v.z.toFix
 	ok( buyBait( traps, 100 ) === BAIT.price && traps.bait === BAIT.per, `a bag: bait for ${ BAIT.per } traps` );
 	const W = Object.create( TrapWork.prototype ), toasts = [];
 	Object.assign( W, {
-		_T: () => 100, _stowed() {}, app: { terrainData: { heightAt: () => - 6 }, audio: null },
+		_T: () => 100, _stowed() {}, _hailed: new Set(), app: { terrainData: { heightAt: () => - 6 }, audio: null },
 		game: { tradeDay: 1, toast: ( t ) => toasts.push( t ), state: { traps, upgrades: { traps: 3 }, chart: { mark: () => ( { id: 3 } ) }, save() {}, emit() {} } },
 	} );
 	for ( let i = 0; i < BAIT.per; i ++ ) baitOne( traps, W.game.state.upgrades );

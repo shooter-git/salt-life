@@ -3,6 +3,7 @@ import { FT, KT, gallons } from '../../game/Units.js';
 import { SHEETS, HOME, legTo, magnetic, fuelFor } from '../../game/Chart.js';
 import { rgb, SHADES } from '../../game/ChartBake.js';
 import { UP, PEAK, PRIME } from '../../core/Glyphs.js';
+import { drawBottom } from './BottomScan.js';
 import { PlotterChart, PALETTES, SCREEN, paletteFor } from './PlotterChart.js';
 
 // (M11) The boat's instruments as they read: five gauges about the helm and two screens on the dash,
@@ -485,8 +486,10 @@ export class BoatInstruments {
 	}
 
 	// the depth sounder (and the fish finder): the bottom's echo scrolling right to left, the depth
+	// ((M22) or the lobster boat's, in its bottom mode: reading.scan, game/BottomMode.js)
 	_sounder( reading ) {
 
+		if ( reading.scan ) return drawBottom( this.ctx, RECTS.sounder, reading.scan.log, reading.scan.now );
 		const g = this.ctx, [ x, y, w, h ] = RECTS.sounder;
 		const P = this.pings, top = y + 30, bottom = y + h - 6, col = w / COLUMNS;
 		// ((M15) with no bottom found, its whole reach)

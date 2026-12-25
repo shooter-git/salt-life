@@ -3,6 +3,7 @@
 // player, the buoys everyone sees, and what's drawn against its budget.
 import { readFileSync } from 'node:fs';
 import { UPGRADES, gearStats, defaultUpgrades, UNLOCK, unlockProgress } from '../src/game/Gear.js';
+import { tipFor } from '../src/game/Guide.js';
 import { GameState } from '../src/game/GameState.js';
 import { FISH, CARAPACE } from '../src/game/FishTable.js';
 import { lastHurricane } from '../src/game/Weather.js';
@@ -260,6 +261,8 @@ ok( [ ...pal ].every( ( c ) => [ FLOAT.orange, FLOAT.yellow ].includes( Number( 
 
 }
 
+ok( [ 'keyboard', 'touch', 'gamepad' ].every( ( d ) => [ 'trapBait', 'bottomMode' ].every( ( id ) => /<b>/.test( tipFor( id, d, new GameState( null ) ) ) ) ), 'the tips on them have their words on every device' );
+
 // ---- (M22) its bait, and how long it's soaked, said of one that's down; and how far the bait you have goes
 ok( soakSaid( { bait: false }, { nights: 0.2 } ) === 'not a night down yet · no bait in it' && soakSaid( {}, { nights: 1 } ) === 'a night down · baited' && soakSaid( {}, { nights: 6.2 } ) === '6 nights down · its bait\'s used up', 'baited or not, and how long it\'s been down' );
 {
@@ -295,6 +298,7 @@ const toasts = [];
 const bw = new TrapWork( { app: { settings: { day: 3, timeOfDay: 10 }, terrainData: { heightAt: () => - 8 } }, state: bs, tradeDay: 3, toast: ( t ) => toasts.push( t ), keyName: ( k ) => k } );
 for ( let i = 0; i < 3; i ++ ) bw._startSet( 10 + i * 5, 20, 8, 'hard', aboardTraps( bs.traps, bs.upgrades ) );
 ok( bs.traps.set.map( ( t ) => t.bait !== false ).join() === 'true,true,false' && baitedAboard( bs.traps, bs.upgrades ) === 0 && bs.traps.bait === 1, 'the two baited went over first, the third with none: the bait aboard\'s not put in of itself' );
+ok( ! bw._hailed.has( '1,1' ) && bw._hailed.size === 3, '(M22) and not told of its buoy at once, over that' );
 ok( /no bait in it.*B baits the next one first/.test( toasts.at( - 1 ) ), 'and you\'re told to bait one first' );
 const rail = { kind: 'haul', phase: 'rail' };
 ok( bw._bait( rail ) && rail.baited && rail.bag && bs.traps.bait === 0 && baitedAboard( bs.traps, bs.upgrades ) === 1, 'one hauled is baited again at the rail, before it\'s stacked' );
