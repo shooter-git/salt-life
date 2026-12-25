@@ -89,7 +89,7 @@ The material picked out the big pelagics by a range of pattern numbers, wahoo to
 
 ## Checked
 
-- `test/bluefin.mjs`, new, 32 checks; `life-list`, `far-bites`, `tackle`, `lines`, `game-logic` and `m16-fish` know the fortieth kind.
+- `test/bluefin.mjs`, new, 31 checks; `life-list`, `far-bites`, `tackle`, `lines`, `game-logic` and `m16-fish` know the fortieth kind.
 - **Played in the browser on the graphics card**, high tier, by its own keys where they could be: five ballyhoo let out over the drop-off, up to 7.5 knots, a 412 kg bluefin put on the starboard flat by hand, the rod taken with R, the chair with E, the mate at her helm by himself, and the fight fought on F. It took 386 m of line and went 140 m down, and was landed in 6 minutes 22 seconds. The card had it at 10 ft 2 in and $29,508, an island record and a line-class record on the 60 kg class; the log at 1 of 40 kinds; Joe paid $29,508 for it. The board at the fish stand lists it. The boat and the player were put in place by script, and the strike was forced.
 - **What playing it found**, both quiet: the far group was first laid out after the flats' pool, past which `Fish.update` draws nothing, so the fish swam and were never seen (it draws them now: `late0`, and `test/m16-fish.mjs` checks it); and its true near-black tail vanished on the card's dark ground, so it's steel.
 - The card, the hold and Joe's button say "$29,508" where they said "$29508".
