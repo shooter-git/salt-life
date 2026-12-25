@@ -19,6 +19,9 @@ try {
 
 	const [ portal, { App } ] = await Promise.all( [
 		connect( {
+			// (in a frame, how long the app's given to answer before the game takes it that it's on its own: SDK 0.3.0's 1.5 s by the
+			// clock ran out on a page kept busy loading, and the player's own save wasn't there. On its own page there's no wait)
+			standaloneAfterMs: 10000,
 			// version 1: Tidewater's progress shape (GameState) and the guide's seen tips
 			save: { version: 1 },
 		} ),
