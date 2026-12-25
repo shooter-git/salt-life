@@ -80,8 +80,9 @@ export const UPGRADES = {
 	] },
 	landing: { name: 'Landing', levels: [
 		{ cost: 0, label: 'Your hands', landKg: 12 },
-		{ cost: 60, label: 'A gaff', landKg: 250 },
-		{ cost: 80, label: 'Release dehooker and billfish tag kit', landKg: 250, dehooker: true, tagKit: true },
+		// ((M22) landKg 500: a flying gaff and a tail rope take a bluefin of any size. It was 250, over any fish there was to keep)
+		{ cost: 60, label: 'A gaff', landKg: 500 },
+		{ cost: 80, label: 'Release dehooker and billfish tag kit', landKg: 500, dehooker: true, tagKit: true },
 	] },
 	glasses: { name: 'Polarized glasses', levels: [
 		{ cost: 0, label: 'None', polarized: false, lens: null },

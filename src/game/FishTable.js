@@ -50,6 +50,11 @@
 //   teeth      it cuts mono (a rig's chance of a bite-off without wire is stream 7's: rigs/)
 //   wake       its weight counts ( 1 + this x how much ) times under a hurricane's debris (habitat.wake)
 //   release    (with protected, cr) a billfish: $ for letting one go, for a typical one (releaseBonus)
+// (M22) and for a fish whose price a kilo rises with its size, and one that fights its own way (docs/m22/bluefin.md):
+//   grade      { top, pow }: $ a kg for the biggest, and how late in its range the price rises to that from `price`, the
+//              smallest's (fishValue). Missing: `price` a kg whatever its size, and a quarter more for the biggest
+//   runs       how long each of its runs is, times a usual fish's (CatchMinigame). Missing: 1
+//   sounds     once it's turned it goes down and circles there, this far down of the line that's out, 0..1 (CatchMinigame)
 //   hint       Joe's line of where to look ((M17) every kind has one: most in HINTS, below the table)
 export const FISH = {
 	silverside: { name: 'Hardhead silverside', sci: 'Atherinomorus stipes', lw: [ 0.0074, 3.1 ], model: 'silverside', habitat: { shallows: 1, pier: 0.6, bay: 0.2 }, kg: [ 0.02, 0.08 ], price: 3, fight: 0.05, stamina: 1.5, time: 'any', rarity: 0.2, net: true },
@@ -85,6 +90,15 @@ export const FISH = {
 	// the yellowfin about the drop-off and the bait, the big ones free of the debris (ICCAT: those under floating
 	// things mostly small); W(kg) = 2.153e-5 FL^2.976 (Caverivière 1976, ICCAT's), FL 0.9 TL on these lobes; to 200
 	yellowfin: { name: 'Yellowfin tuna', sci: 'Thunnus albacares', lw: [ 0.01574, 2.976 ], model: 'yellowfin', habitat: { edge: 0.8, blue: 0.7, birds: 1.4, debris: 0.3, weed: 0.15 }, kg: [ 8, 110 ], price: 17, fight: 0.95, stamina: 120, time: 'dawnDusk', rarity: 0.25, spear: true, ways: { float: 0.6, troll: 1.4, kite: 0.5, drop: 0 }, at: { day: [ 0, 110 ], night: [ 0, 110 ] }, eats: { shrimp: 0.4, silverside: 2.2, mullet: 1.6, ballyhoo: 2, squid: 1.6, skirt: 2, plug: 1.5, jig: 2 }, weather: { wind: 0.5 } },
+	// (M22) the bluefin: the giants on their way north from spawning in the Gulf of Mexico, May and June past Cat Cay and Bimini
+	// (Lutcavage et al. 1997; all year here till the island has seasons), along the edge of the bank and seldom feeding under
+	// birds; 90 to 450 kg, half of those on a big bait over 210 (the seven of Bimini's 1956 tournament: 164 to 256, their median
+	// 213). W(kg) = 1.77054e-5 SFL^3.001 (Rodriguez-Marin et al. 2015, ICCAT's for the western stock, 51,204 fish), SFL 0.92 TL
+	// on its own lobes. `at`: tagged ones about spawning, their mean depth 61 to 77 m by day and 29 to 40 by night, May and June
+	// (Teo et al. 2007), each with its spread over it; deeper on the way out. Trolled, or a live bait under a kite, on a big
+	// mullet, ballyhoo or squid. Not a fish to spear (US rules let a speargun take the other tunas and not
+	// this one: 71 FR 58114; and on Joe's scales one would pay for the gun)
+	bluefin: { name: 'Bluefin tuna', sci: 'Thunnus thynnus', lw: [ 0.013786, 3.001252 ], model: 'bluefin', habitat: { edge: 1, blue: 0.6, birds: 0.8 }, kg: [ 90, 450 ], price: 17, grade: { top: 93.33, pow: 3 }, fight: 1, stamina: 420, runs: 1.6, sounds: 0.6, time: 'day', rarity: 0.004, ways: { float: 0.3, troll: 1.6, kite: 1, drop: 0 }, at: { day: [ 0, 100 ], night: [ 0, 55 ] }, eats: { shrimp: 0.02, silverside: 0.4, sergeant: 0.3, grunt: 0.5, mullet: 3, cutMullet: 0.8, ballyhoo: 2.4, squid: 2, sardine: 0.8, liveShrimp: 0.05, conch: 0.03, hermitCrab: 0.02, jig: 1, plug: 0.4, skirt: 1.4 }, weather: { wind: 0.6 } },
 	// the billfish, every one let go: the sailfish working the bait along the drop-off and now and then in over the
 	// shelf's outer edge; the white marlin on the edges and the humps; the blue out in the open blue, rare and huge.
 	// W(kg) = a LJFL^b and LJFL from TL, each Prager, Prince and Lee 1995 (ICCAT's), fitted here as W(g) = a TL^b
@@ -197,6 +211,7 @@ export const HINTS = {
 	mahi: 'under weedlines and anything afloat',
 	wahoo: 'trolled on the drop-off at dawn, on wire',
 	yellowfin: 'under the birds past the drop-off, early',
+	bluefin: 'on the drop-off, a big bait trolled in a breeze: heavy tackle, and the big fish box',
 	sailfish: 'a kite bait on the drop-off, best after a front',
 	whiteMarlin: 'ballyhoo trolled on the drop-off and the hump',
 	blueMarlin: 'a big lure trolled out in the blue',
@@ -228,11 +243,14 @@ export const FISH_IDS = Object.keys( FISH );
 
 // $ value of a fish; trophy-sized ones fetch a bit more per kg. Nothing for a protected one: it's
 // let go
+// ((M22) one with a `grade`: its price a kilo rises with its size, from `price` for the smallest to `top` for the biggest, as a
+// market grades them: the bluefin's)
 export function fishValue( id, kg ) {
 
 	const f = FISH[ id ];
 	if ( f.protected ) return 0;
 	const t = ( kg - f.kg[ 0 ] ) / Math.max( f.kg[ 1 ] - f.kg[ 0 ], 1e-6 );
+	if ( f.grade ) return Math.max( 1, Math.round( kg * ( f.price + ( f.grade.top - f.price ) * Math.pow( Math.min( 1, Math.max( 0, t ) ), f.grade.pow ) ) ) );
 	return Math.max( 1, Math.round( f.price * kg * ( 1 + 0.25 * Math.max( 0, t - 0.7 ) / 0.3 ) ) + ( f.bounty || 0 ) );
 
 }

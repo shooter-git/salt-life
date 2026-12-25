@@ -19,6 +19,13 @@ export const DRAG_SET = { prestrike: 0.275, strike: 0.375, full: 0.525, spent: 0
 export const LINE_MATCH = 0.5 * 7 / ( 8 * 0.45359237 );
 // (and a speargun's shaft, for each kg it holds before it tears out: as it always was)
 export const SHAFT_MATCH = 0.5;
+// (M22) a fish that sounds (FishTable's sounds: the bluefin): it runs on top till it's this far spent (from .. by), then goes
+// down under the boat, at most m deep, eased there and up again over s. With no more line out than `near` m it circles there
+// till it's alongside, once round every `lap` s: it comes toward you and there's line to be had, it turns away and there's
+// hardly any (swing); and with it straight down each metre's lifted (lift: the most of the reel's gain that takes). Till it's
+// tired enough to land it won't come nearer than `deep` m. Anglers' own accounts of giants, no measurement
+// (docs/m22/bluefin.md): the figures are judgement
+export const SOUND = { from: 0.06, by: 0.3, m: 140, s: 3.5, lap: 11, near: 130, swing: 0.75, lift: 0.3, deep: 26 };
 
 // Line-tension fight. Hold to reel: the line shortens and the tension climbs; let go and it eases
 // off, but a running fish then takes line. Keep the tension in the green band: the fish tires there
@@ -44,6 +51,7 @@ export const SHAFT_MATCH = 0.5;
 // hookM: how deep the fish was hooked (the rod draws the line down to it, shallower as it comes up). (M17) matchKg: the
 // fish that pulls it to the breaking point on a surge (a line's own class, LINE_MATCH; a speargun's shaft, half its hold).
 // (M19) tether: the most line it can take, towing what's on the end past that (a blue-water gun's float: Speargun.spearTerms).
+// (M22) floorM: the water under it, for one that sounds (SOUND). How it fights is its own: FishTable's fight, stamina, runs, sounds.
 //
 //   const g = new CatchMinigame( { species, kg, lineKg, reelSpeed, distance, rng, landAt, tired, wind, dragKg, holdKg, spoolM, ... } )
 //   g.update( dt, reeling, away ) -> 'fighting' | 'caught' | 'snapped' | 'escaped' | 'cut' | 'spooled'
@@ -52,7 +60,7 @@ export const SHAFT_MATCH = 0.5;
 //   g.band = [ lo, hi ] (the green band)
 export class CatchMinigame {
 
-	constructor( { species, kg, lineKg = 8 * 0.45359237 /* (the 8 lb line) */, reelSpeed = 1.1, distance = 15, rng = Math.random, landAt = 1.2, tired = 1, wind = 0, dragKg = null, holdKg = Infinity, spoolM = null, chair = false, electric = false, twoSpeed = false, cut = 0, wear = 0, hookM = 0, leaps = false, bow = 0, matchKg = lineKg * LINE_MATCH, tether = Infinity } ) {
+	constructor( { species, kg, lineKg = 8 * 0.45359237 /* (the 8 lb line) */, reelSpeed = 1.1, distance = 15, rng = Math.random, landAt = 1.2, tired = 1, wind = 0, dragKg = null, holdKg = Infinity, spoolM = null, chair = false, electric = false, twoSpeed = false, cut = 0, wear = 0, hookM = 0, leaps = false, bow = 0, matchKg = lineKg * LINE_MATCH, tether = Infinity, floorM = Infinity } ) {
 
 		const f = FISH[ species ];
 		this.species = species;
@@ -79,6 +87,12 @@ export class CatchMinigame {
 		this.jumped = false; // (and it did)
 		this._leapTried = false;
 		this.arms = 1;
+		// ((M22) and its own way of fighting: how long its runs are, and whether it sounds)
+		this.runs = f.runs || 1;
+		this.sounds = f.sounds || 0;
+		this.floorM = floorM;
+		this.circling = false;
+		this._lap = 0;
 		this.staminaMax = f.stamina * Math.pow( Math.max( kg / f.kg[ 1 ], 0.15 ), 0.35 );
 		this.stamina = 1;
 		this.distance = distance;
@@ -123,8 +137,8 @@ export class CatchMinigame {
 		this._nextSurge -= dt;
 		if ( this._nextSurge <= 0 && this._surgeT <= 0 ) {
 
-			this._surgeT = 0.8 + this.rng() * 1.2 * ( 1 - tired * 0.6 );
-			this._nextSurge = ( 2 + this.rng() * 3 ) * ( 1 + tired );
+			this._surgeT = ( 0.8 + this.rng() * 1.2 * ( 1 - tired * 0.6 ) ) * this.runs;
+			this._nextSurge = ( 2 + this.rng() * 3 ) * ( 1 + tired ) * this.runs;
 			// (M16) and at each the leader may go, and it may come out of the water
 			if ( this.cut > 0 && this.rng() < this.cut ) this.state = 'cut';
 			else if ( this.wear > 0 && this.rng() < this.wear * Math.min( 1, this.time / 60 ) ) this.state = 'cut';
@@ -195,18 +209,20 @@ export class CatchMinigame {
 		this.tension += ( target - this.tension ) * ( 1 - Math.exp( - dt * rate ) );
 
 		// line in / out
+		const was = this.distance;
 		if ( reeling ) {
 
 			// ((M16) low gear still gets line back from a heavy fish; past that the spool just slips)
 			const gain = Math.max( this.twoSpeed ? 0.35 : 0, 1 - over );
 			const worn = this.drag && ! this.electric && this.arms < 0.25 ? 0.5 + 2 * this.arms : 1;
-			this.distance -= this.reelSpeed * dt * ( 1.15 - 0.6 * this.surge * ( 1 - tired ) ) * gain * worn;
+			this.distance -= this.reelSpeed * dt * ( 1.15 - 0.6 * this.surge * ( 1 - tired ) ) * gain * worn * ( this.sounds > 0 ? this._sounding() : 1 );
 
 		} else this.distance += pull * 1.4 * dt;
 		if ( over > 0 ) this.distance += Math.min( over, 4 ) * RUN * dt;
 		this.distance += Math.max( - 3, away ) * dt;
-		if ( this.hookM > 0 ) this.hookM = Math.min( this.hookM, Math.max( 0, this.distance ) ) * ( this.hookStart > 5 ? 1 : Math.exp( - dt * 0.3 ) );
-		this.distance = Math.max( this.stamina > this.tired ? this.landAt * 0.8 : 0, Math.min( this.tether, this.distance ) );
+		if ( this.sounds > 0 && this.hookStart <= 5 ) this._sound( dt, tired );
+		else if ( this.hookM > 0 ) this.hookM = Math.min( this.hookM, Math.max( 0, this.distance ) ) * ( this.hookStart > 5 ? 1 : Math.exp( - dt * 0.3 ) );
+		this.distance = Math.max( this.stamina > this.tired ? this.landAt * 0.8 + this._stubborn( was ) : 0, Math.min( this.tether, this.distance ) );
 
 		// tiring: fastest in the band, slowly otherwise
 		const inBand = this.tension >= this.band[ 0 ] && this.tension <= this.band[ 1 ];
@@ -225,6 +241,32 @@ export class CatchMinigame {
 		}
 
 		return this.state;
+
+	}
+
+	// (M22) a sounding fish going down, and round (SOUND)
+	_sound( dt, tired ) {
+
+		const S = SOUND, k = Math.min( 1, Math.max( 0, ( tired - S.from ) / ( S.by - S.from ) ) );
+		const down = Math.min( S.m, Math.max( 0, this.floorM - 2 ), this.sounds * k * Math.max( 0, this.distance - 6 ) );
+		this.hookM = Math.min( Math.max( 0, this.distance ), this.hookM + ( down - this.hookM ) * ( 1 - Math.exp( - dt / S.s ) ) );
+		this.circling = k >= 1 && this.distance < S.near && this.distance > 12;
+		if ( this.circling ) this._lap += dt * 2 * Math.PI / S.lap;
+
+	}
+
+	// and what the reel gets back of it: less lifting it straight up, and by which way it's going round
+	_sounding() {
+
+		const S = SOUND, lift = 1 - S.lift * Math.min( 1, this.hookM / Math.max( 1, this.distance ) );
+		return lift * ( this.circling ? 1 + S.swing * Math.sin( this._lap ) : 1 );
+
+	}
+
+	// how far off it holds till it's beaten, past where any fish would (no further off than it was: m)
+	_stubborn( was ) {
+
+		return this.sounds > 0 ? Math.min( Math.max( 0, was - this.landAt * 0.8 ), SOUND.deep * Math.min( 1, ( this.stamina - this.tired ) / Math.max( 0.05, 1 - this.tired ) * 2 ) ) : 0;
 
 	}
 

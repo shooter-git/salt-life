@@ -89,14 +89,16 @@ export const hookOf = ( kind, depth, floorM, extra = {} ) => ( { way: kind === '
 
 // the speed it strikes a towed bait at, knots: most anything at what a bait swims at; a wahoo faster than that, and those
 // of the bays, the creeks and the reef only to a plug towed slowly, a kayak's speed among them
-const TOW_KNOTS = { wahoo: [ 9, 17 ], mahi: [ 4.5, 11 ], tuna: [ 5, 12 ], yellowfin: [ 5, 12 ], barracuda: [ 2.5, 12 ], jack: [ 2, 9 ], needlefish: [ 2, 8 ], tarpon: [ 2, 6 ], snook: [ 2, 5.5 ], redfish: [ 1.5, 4.5 ], trout: [ 1.5, 4.5 ], blackGrouper: [ 3, 7 ], cuberaSnapper: [ 3, 7 ], muttonSnapper: [ 3, 7 ], grouper: [ 3, 7 ] };
+const TOW_KNOTS = { wahoo: [ 9, 17 ], mahi: [ 4.5, 11 ], tuna: [ 5, 12 ], yellowfin: [ 5, 12 ], bluefin: [ 4, 10 ], barracuda: [ 2.5, 12 ], jack: [ 2, 9 ], needlefish: [ 2, 8 ], tarpon: [ 2, 6 ], snook: [ 2, 5.5 ], redfish: [ 1.5, 4.5 ], trout: [ 1.5, 4.5 ], blackGrouper: [ 3, 7 ], cuberaSnapper: [ 3, 7 ], muttonSnapper: [ 3, 7 ], grouper: [ 3, 7 ] };
 const TOW_KNOTS_ELSE = [ 3, 10 ];
 
 // how shy of a leader it can see: wire keeps this share away, 200 lb mono a little over half of that, and
 // fluorocarbon brings a little more in
-const SHY = { tuna: 0.7, yellowfin: 0.7, mahi: 0.25, sailfish: 0.3, whiteMarlin: 0.2, muttonSnapper: 0.6, redSnapper: 0.5, silkSnapper: 0.3, graySnapper: 0.7, yellowtail: 0.8, permit: 0.8, bonefish: 0.8, snook: 0.5, pompano: 0.5 };
+const SHY = { tuna: 0.7, yellowfin: 0.7, bluefin: 0.5, mahi: 0.25, sailfish: 0.3, whiteMarlin: 0.2, muttonSnapper: 0.6, redSnapper: 0.5, silkSnapper: 0.3, graySnapper: 0.7, yellowtail: 0.8, permit: 0.8, bonefish: 0.8, snook: 0.5, pompano: 0.5 };
 const TEETH = { wahoo: true, barracuda: true };
-const BILL = { sailfish: true, whiteMarlin: true, blueMarlin: true, swordfish: true };
+// ((M22) and a bluefin: no bill, but its jaws and its tail wear through anything light over a long fight; crews put 300 to 400 lb
+// leaders on for them: docs/m22/bluefin.md)
+const BILL = { sailfish: true, whiteMarlin: true, blueMarlin: true, swordfish: true, bluefin: true };
 // what jumps in the fight
 const LEAPS = { sailfish: true, whiteMarlin: true, blueMarlin: true, mahi: true, tarpon: true };
 

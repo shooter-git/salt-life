@@ -30,12 +30,21 @@ const item = ( name, meta, ...right ) => `<div class="gm-item"><span class="gm-i
 const leftItem = ( name, meta ) => `<div class="gm-item is-left"><span class="gm-item-main"><span class="gm-item-name">${ name }</span><span class="gm-item-meta">${ meta }</span></span></div>`;
 // (Salt Life) price: what it fetches here (a wanted fish: the order's price); wanted: on today's list
 const fishItem = ( f, button, price = f.value, wanted = false ) => item( `${ FISH[ f.species ].name }${ f.record ? '<small>record</small>' : '' }${ wanted ? '<small class="is-wanted">wanted</small>' : '' }`,
-	`${ sizeOf( f.species, f.cm ?? fishLengthCm( f.species, f.kg ) ) } · ${ lb( f.kg ) }${ { spear: ' · speared', net: ' · netted', hand: ' · by hand' }[ f.method ] || '' }${ f.w > FRESH_H ? ' · <span class="is-going">going soft</span>' : '' }`, `<span class="gm-item-val">$${ price }</span>`, button );
+	`${ sizeOf( f.species, f.cm ?? fishLengthCm( f.species, f.kg ) ) } · ${ lb( f.kg ) }${ { spear: ' · speared', net: ' · netted', hand: ' · by hand' }[ f.method ] || '' }${ f.w > FRESH_H ? ' · <span class="is-going">going soft</span>' : '' }`, `<span class="gm-item-val">${ cash( price ) }</span>`, button );
+// ((M22) in thousands, as your purse has it, now one fish can be worth five figures: '$29,508')
+const cash = ( n ) => `$${ n.toLocaleString( 'en-US' ) }`;
 // (Salt Life) why the net's catch went back (GameState.addHaul)
 const BACK = { protected: 'protected', notNet: 'not bait', full: 'no room in the cooler', bucket: 'the bucket\'s full' };
 const upper = ( t ) => t.charAt( 0 ).toUpperCase() + t.slice( 1 );
 // ((v2.3.0) the box your catch goes in, as said: 'the hold', or riding along, 'Jeremy's hold')
 const boxIn = ( b ) => ( b.whose ? `${ escape( b.whose ) }'s ${ b.word }` : `the ${ b.word }` );
+// ((M22) one too big for your box, even empty (a giant bluefin): what would take it, if anything does)
+const bigBoxFor = ( kg, b, boat ) => {
+
+	const cap = UPGRADES.sfFishBox.levels[ 1 ].holdKg;
+	return b.whose || b.cap >= cap || kg > cap * 0.95 ? '' : boat === 'sportfisher' ? ' · Marta\'s big fish box would take it' : ' · it wants the sportfisher\'s big fish box';
+
+};
 // (and the others' fish in it: "Jeremy's 3 fish, 420 lb")
 const othersIn = ( b ) => ( b.by || [] ).map( ( o ) => `${ escape( o.name ) }'s ${ o.n } fish, ${ pounds( o.kg ) } lb` ).join( ' · ' );
 // ((v2.4.1) the box's bars: pounds in thousands as your money is, "13 / 1,287 lb"; a bar's width)
@@ -58,7 +67,7 @@ const sizeOf = ( species, cm ) => species === 'lobster' ? `${ carapaceIn( cm ).t
 const CSS = /* css */`
 .gm-purse { position: absolute; top: var(--tw-edge); right: var(--tw-edge); display: flex; flex-direction: column; align-items: stretch;
 	padding: var(--tw-2) var(--tw-4); border-radius: var(--tw-r-lg); font: 500 var(--tw-fs-lg) var(--tw-font); color: var(--tw-ink); pointer-events: none;
-	transition: transform var(--tw-med) var(--tw-ease), right var(--tw-slow) var(--tw-ease); }
+	transition: transform var(--tw-med) var(--tw-ease), right var(--tw-slow) var(--tw-ease), opacity 300ms var(--tw-ease); }
 /* (M16) one panel: the time and your money; ((v2.4.1) under them the box: its room for fish and how long its ice keeps
    them;) under them aboard, the boat's: fuel, hull, bilge, finder and the way home */
 .gm-purse-top, .gm-purse-box, .gm-purse-boat { display: flex; flex-wrap: wrap; gap: var(--tw-1) var(--tw-3); align-items: center; justify-content: flex-end; }
@@ -261,6 +270,10 @@ html:has(.gm-panel.is-open) .hud-hint { visibility: hidden; }
 	padding: var(--tw-6) var(--tw-edge); color: #f4ead6; font: 500 var(--tw-fs-md) var(--tw-font); text-align: center;
 	pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 300ms var(--tw-ease), visibility 0s linear 300ms; }
 .gm-catch.is-on { opacity: 1; visibility: visible; transition: opacity 300ms var(--tw-ease), visibility 0s; }
+/* ((M22) what's in the corners makes way for the card: on a boat with everything fitted the purse and her sounders' screens lay over
+   the fish's name and its records. The purse stays with a fish there's no room for: it's the room that's the question) */
+.do-screen, .bm-screen { transition: opacity 300ms var(--tw-ease); }
+.tw-root:has(.gm-catch.is-on:not(.has-room)) .gm-purse, .tw-root:has(.gm-catch.is-on) :is(.do-screen, .bm-screen) { opacity: 0; }
 .gm-catch-top, .gm-catch-bottom { display: flex; flex-direction: column; align-items: center; opacity: 0; }
 .gm-catch.is-on .gm-catch-top { animation: gm-rise 700ms var(--tw-ease) 120ms forwards; }
 .gm-catch.is-on .gm-catch-bottom { animation: gm-rise 700ms var(--tw-ease) 520ms forwards; }
@@ -709,7 +722,7 @@ export class GameHUD {
 			else if ( fight.tension < 0.15 ) { call = 'Slack line!'; cls = 'is-warn'; }
 			else if ( fight.lineSpooled && fight.distance > fight.maxDistance * 0.85 ) { call = 'Nearly spooled!'; cls = 'is-warn'; }
 			else if ( fight.drag && fight.arms < 0.25 ) { call = 'Your arms are going'; cls = 'is-warn'; }
-			else if ( fight.tension >= fight.band[ 0 ] && fight.tension <= fight.band[ 1 ] ) { call = 'Good pressure'; cls = 'is-good'; }
+			else if ( fight.tension >= fight.band[ 0 ] && fight.tension <= fight.band[ 1 ] ) { call = fight.circling ? 'Circling deep under you' : 'Good pressure'; cls = 'is-good'; } // ((M22) a bluefin's last stand)
 			this.fCall.textContent = call;
 			this.fCall.className = 'gm-fight-call ' + cls;
 
@@ -789,7 +802,7 @@ export class GameHUD {
 		else if ( info.bag && info.bag.full ) note = `<div class="gm-catch-note is-warn">That's your ${ info.bag.max } for today, the most anyone may keep · back it goes</div>`;
 		else if ( info.aboard ) note = `<div class="gm-catch-note is-warn">That's ${ Math.round( info.aboard.max / 0.45359237 ) } lb of them aboard, the most she may carry · back it goes</div>`; // ((M19) the crawfish's
 		else if ( room ) note = `<div class="gm-catch-note is-warn">No room in ${ where } for it · let fish go to make room, or let this one go</div>`;
-		else if ( ! info.kept ) note = `<div class="gm-catch-note is-warn">${ info.kg > box.cap ? `Too big for ${ where }, even empty` : box.others > 0 ? `No room in ${ where } with ${ box.whose ? 'the rest of the catch' : 'your guests\' catch' } in it` : box.ice > 0 ? `No room in ${ where } beside the ice that keeps the catch` : `No room in ${ where }` } · you let it go</div>`;
+		else if ( ! info.kept ) note = `<div class="gm-catch-note is-warn">${ info.kg > box.cap ? `Too big for ${ where }, even empty${ bigBoxFor( info.kg, box, this.game.state.boat ) }` : box.others > 0 ? `No room in ${ where } with ${ box.whose ? 'the rest of the catch' : 'your guests\' catch' } in it` : box.ice > 0 ? `No room in ${ where } beside the ice that keeps the catch` : `No room in ${ where }` } · you let it go</div>`;
 		else if ( f.bounty && ! info.islandRecord && ! info.record ) note = `<div class="gm-catch-note">An invader on the reef: Joe pays $${ f.bounty } a fish on top.</div>`;
 		else if ( info.islandRecord ) note = `<div class="gm-catch-note">The heaviest anyone here has landed${ isle ? `. It beats ${ escape( isle.who || 'someone' ) }'s <b>${ lb( isle.kg ) }</b>` : '' }. It goes on the board at the fish stand.</div>`;
 		else if ( info.record ) note = `<div class="gm-catch-note">Previous best <b>${ lb( info.prevBestKg ) }</b> · ${ sizeOf( info.species, info.prevBestCm ) }. Beaten by ${ lb( info.kg - info.prevBestKg ) }.</div>`;
@@ -824,7 +837,7 @@ export class GameHUD {
 				<div class="gm-catch-stats">
 					${ info.species === 'lobster' ? `<div class="gm-stat"><span>Carapace</span><b>${ carapaceIn( info.cm ).toFixed( 2 ) }<small>in</small></b><i>${ inches( info.cm ) } long</i></div>` : `<div class="gm-stat"><span>Length</span><b>${ inch.toFixed( 1 ) }<small>in</small></b><i>${ feetInches( info.cm ) || '&nbsp;' }</i></div>` }
 					<div class="gm-stat"><span>Weight</span>${ lbs * 16 < 15.5 ? `<b>${ Math.max( 1, Math.round( lbs * 16 ) ) }<small>oz</small></b><i>&nbsp;</i>` : `<b>${ lbs.toFixed( 1 ) }<small>lb</small></b><i>${ lbOz( info.kg ) }</i>` }</div>
-					<div class="gm-stat is-value"><span>Value</span><b>${ info.bonus ? `+$${ info.bonus + ( info.tagged || 0 ) }` : info.released ? EM_DASH : `$${ info.value }` }</b><i>${ info.released ? 'released' : room ? 'no room yet' : ! info.kept ? 'let go' : info.wanted ? info.wanted.text : info.bag ? `${ info.bag.n } of ${ info.bag.max } today` : 'in the cooler' }</i></div>
+					<div class="gm-stat is-value"><span>Value</span><b>${ info.bonus ? `+$${ info.bonus + ( info.tagged || 0 ) }` : info.released ? EM_DASH : cash( info.value ) }</b><i>${ info.released ? 'released' : room ? 'no room yet' : ! info.kept ? 'let go' : info.wanted ? info.wanted.text : info.bag ? `${ info.bag.n } of ${ info.bag.max } today` : 'in the cooler' }</i></div>
 				</div>
 				${ note }
 				${ room ? '<div class="gm-room"></div>' : `<div class="gm-catch-foot">${ free ? `<button class="gm-btn is-ghost gm-catch-free" data-free>${ this.keyed( 'Let it go', 'R', 'X' ) }</button>` : '' }<span>${ { touch: 'Tap to continue', gamepad: '<kbd>RT</kbd> or <kbd>B</kbd> to continue' }[ this.device ] || '<kbd>Click</kbd> or <kbd>E</kbd> to continue' }</span><span class="gm-catch-timer"><span></span></span></div>` }
@@ -1201,7 +1214,7 @@ export class GameHUD {
 		const keys = d === 'touch' ? '' : `<span class="gm-tabs-keys">${ d === 'gamepad' ? 'D-pad' : `<kbd>${ LEFT }</kbd><kbd>${ RIGHT }</kbd>` }</span>`;
 		this.inv.innerHTML = `
 			<div class="gm-head"><h2>${ box.whose ? `${ escape( box.whose ) }'s ${ box.word }` : box.word === 'hold' ? 'Fish hold' : 'Cooler' }</h2>
-			<p class="gm-sub">${ box.whose || box.by.length ? `Yours: ${ s.inventory.length } fish · ${ pounds( s.holdKg ) } lb · worth $${ s.holdValue } · ${ box.by.length ? `${ othersIn( box ) } · ` : '' }${ roomSaid( bars ) }, in all` : `${ s.inventory.length } fish · ${ roomSaid( bars ) } · worth $${ s.holdValue }` }${ this.game.daysOut.boxSaid( bars ) }${ bars.spare >= 0.5 ? `<span class="gm-spare"> ${ lbs( bars.spare ) } lb of spare ice gives way as fish go in</span>` : '' }</p></div>
+			<p class="gm-sub">${ box.whose || box.by.length ? `Yours: ${ s.inventory.length } fish · ${ pounds( s.holdKg ) } lb · worth ${ cash( s.holdValue ) } · ${ box.by.length ? `${ othersIn( box ) } · ` : '' }${ roomSaid( bars ) }, in all` : `${ s.inventory.length } fish · ${ roomSaid( bars ) } · worth ${ cash( s.holdValue ) }` }${ this.game.daysOut.boxSaid( bars ) }${ bars.spare >= 0.5 ? `<span class="gm-spare"> ${ lbs( bars.spare ) } lb of spare ice gives way as fish go in</span>` : '' }</p></div>
 			<div class="gm-tabs" role="tablist">${ tabs.map( ( [ id, label, n ] ) => `<button class="gm-tab${ id === tab ? ' is-on' : '' }" role="tab" aria-selected="${ id === tab }" data-tab="${ id }">${ label }${ n ? `<small>${ n }</small>` : '' }</button>` ).join( '' ) }${ keys }</div>
 			<div class="gm-list" role="tabpanel">${ body }</div>
 			<div class="gm-foot"><span class="gm-sub">${ hint }</span><button class="gm-btn is-ghost" data-close>${ this.keyed( 'Close', 'I', 'Back' ) }</button></div>`;
@@ -1389,7 +1402,7 @@ export class GameHUD {
 			<div class="gm-head"><h2>${ box ? 'Joe\'s night box' : v.name }</h2>
 			<p class="gm-sub">${ sub }</p></div>
 			<div class="gm-list${ orders ? ' gm-split' : '' }"><div class="gm-orders">${ orders }</div><div class="gm-rows">${ rows || '<div class="gm-empty">Your cooler is empty.</div>' }</div></div>
-			<div class="gm-foot"><button class="gm-btn is-ghost" data-close>${ this.keyed( 'Leave', 'E', 'B' ) }</button><button class="gm-btn" data-all ${ s.inventory.length ? '' : 'disabled' }>${ box ? 'Drop all' : 'Sell all' } · $${ all.total }</button></div>` );
+			<div class="gm-foot"><button class="gm-btn is-ghost" data-close>${ this.keyed( 'Leave', 'E', 'B' ) }</button><button class="gm-btn" data-all ${ s.inventory.length ? '' : 'disabled' }>${ box ? 'Drop all' : 'Sell all' } · ${ cash( all.total ) }</button></div>` );
 		this.stand.querySelector( '[data-close]' ).onclick = () => this.closeStand();
 		this.stand.querySelector( '[data-all]' ).onclick = () => this.game.sellAll();
 		for ( const b of this.stand.querySelectorAll( '[data-sell]' ) ) b.onclick = () => this.game.sell( [ Number( b.dataset.sell ) ] );

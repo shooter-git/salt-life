@@ -116,7 +116,7 @@ const aName = ( label ) => 'a ' + label.replace( /^\w+/, ( w ) => w === 'Caribbe
 
 // the sale's one line ('Sold 3 fish for $86 · 2 on the wanted list · 1 for the week's order')
 const saleText = ( r, vendor ) => ( vendor && ! vendor.open ? `Left ${ r.count } fish in the night box · $${ r.total }`
-	: `Sold ${ r.count } fish for $${ r.total }${ r.wanted ? ` · ${ r.wanted } on the wanted list` : '' }` ) + ( r.weekN ? ` · ${ r.weekN } for the week's order` : '' );
+	: `Sold ${ r.count } fish for $${ r.total.toLocaleString( 'en-US' ) }${ r.wanted ? ` · ${ r.wanted } on the wanted list` : '' }` ) + ( r.weekN ? ` · ${ r.weekN } for the week's order` : '' );
 
 // The fishing game on top of the world:
 //   R          take out / put away the rod (on foot, on the pier, on the boat's deck); (Salt Life) in
@@ -2097,7 +2097,8 @@ export class Game {
 		if ( this.app.together ) this.app.together.backDown( f, dt ); // ((M16) someone else at the helm)
 		// the fish thrashes at the surface as each run starts
 		const au = this.app.audio;
-		if ( f.surge > 0.6 && ! f._splashed && au && au.fishSplash ) au.fishSplash( this.rod.bobber, 0.3 + 0.5 * Math.min( 1, f.kg / 8 ) );
+		// ((M22) not one that's gone down under the boat: nothing to hear)
+		if ( f.surge > 0.6 && ! f._splashed && ! ( f.sounds > 0 && f.hookM > 5 ) && au && au.fishSplash ) au.fishSplash( this.rod.bobber, 0.3 + 0.5 * Math.min( 1, f.kg / 8 ) );
 		f._splashed = f.surge > 0.6 ? true : f.surge < 0.3 ? false : f._splashed;
 		if ( st === 'fighting' ) {
 

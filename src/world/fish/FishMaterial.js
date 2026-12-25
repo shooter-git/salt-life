@@ -19,7 +19,7 @@ import { LOBSTER_HINGE } from './CreatureGeometry.js';
 // sculling (rays undulate or flap, the turtle strokes; the spiny lobster walks, curls its tail and
 // sways its feelers).
 //
-// Port notes: the species table (47 species x 8 vec4) is a float texture (280 vec4 uniforms would
+// Port notes: the species table (48 species x 8 vec4) is a float texture (280 vec4 uniforms would
 // pass WebGL's guaranteed limit); no motion vectors; the underwater shading is the shared one
 // (materials/Underwater.js); translucency goes to the emissive term in the sun's colour; lite
 // (low-powered devices): no scale rows, relief or sheen.
@@ -73,6 +73,8 @@ const f = ( x ) => {
 };
 const PT = ( name ) => f( PATTERN[ name ] );
 const PA = ( name ) => f( PART[ name ] );
+// ((M22) the big pelagics, smooth-skinned and stiff-finned: the wahoo to the yellowfin in the table's order, and the bluefin)
+const PELAGIC = ( p ) => `( ( ${ p } >= ${ PT( 'wahoo' ) } && ${ p } <= ${ PT( 'yellowfin' ) } ) || ${ p } == ${ PT( 'bluefin' ) } )`;
 
 const FISH_GLSL = /* glsl */`
 uniform highp sampler2D fishSkin;
@@ -257,7 +259,7 @@ const COMMON = /* glsl */`
 		float onOpR = fishOpercleMask( hh );
 		// ((M16) the big pelagics are smooth-skinned: hardly a step at the gill cover, the fins' rays flush: at their
 		// spacing a ridge turned the fin to stripes of glare)
-		float smoothK = ( pattern >= ${ PT( 'wahoo' ) } && pattern <= ${ PT( 'yellowfin' ) } ) ? 0.2 : 1.0;
+		float smoothK = ${ PELAGIC( 'pattern' ) } ? 0.2 : 1.0;
 		float op = fishSs( -0.004, 0.004, Lp.z - zE ) * onOpR * ( 1.0 - noOp ) * smoothK;
 		float grainFade = 1.0 - fishSs( 0.15, 0.45, px / ( 0.004 * I.z ) );
 		float grain = ( fishVnoise( vec2( Lp.z, D.z ) * 420.0 ) - 0.5 ) * 0.00022 * grainFade * ( pattern == ${ PT( 'swordfish' ) } ? 0.35 : 1.0 );
@@ -710,6 +712,31 @@ const SURFACE = /* glsl */`
 		c = P == ${ PA( 'DORSAL1' ) } ? mix( finC, back, 0.45 ) : c;
 		c = P == ${ PA( 'CAUDAL' ) } ? mix( back * 2.0, finC * 0.45, 0.14 ) : c;
 		c = P == ${ PA( 'PECTORAL' ) } ? mix( back * 1.6, finC * 0.4, t ) : c;
+	} else if ( pat == ${ PT( 'bluefin' ) } ) {
+		// (M22) bluefin: a blue-black back that runs down into a steel flank, not cut hard as a yellowfin's is nor with its gold;
+		// silver-white below, with the pale lines across the belly and the rows of pale spots between them that ICCAT's manual
+		// tells it by; the first dorsal a dusky yellow, the second reddish brown, the anal and the finlets dusky yellow edged
+		// black, the pectorals and the tail near black, and the keel each side of the tail's stalk black
+		float xL = 0.5 - z;
+		float streak = sin( xL * 620.0 + n1 * 5.0 + y * 40.0 ) * ( 1.0 - fishSs( 0.6, 1.4, fwidth( xL ) * 620.0 ) );
+		float edgeH = h + ( n2 - 0.5 ) * 0.1 + streak * 0.025;
+		c = mix( c, mix( mix( flank, belly, fishSs( 0.14, - 0.38, h ) ), mix( flank, back, 0.62 ), fishSs( - 0.04, 0.3, edgeH ) ), bodyK );
+		c = mix( c, back, fishSs( 0.22, 0.55, edgeH ) * bodyK );
+		float ph = xL * 135.0 + n1 * 1.4 + n2 * 1.1 + ( y + 0.1 ) * 26.0;
+		float low = fishSs( - 0.05, - 0.26, h ) * fishSs( - 0.97, - 0.8, h ) * fishSs( 0.31, 0.38, xL ) * fishSs( 0.82, 0.7, xL ) * ( 1.0 - fishSs( 0.5, 1.2, fwidth( xL ) * 135.0 ) ) * bodyK;
+		float lines = fishSs( 0.6, 1.0, sin( ph ) );
+		float dots = fishSs( 0.7, 1.0, - sin( ph ) ) * fishSs( 0.35, 0.95, sin( y * 300.0 + n1 * 3.0 ) );
+		c = mix( c, vec3( 0.95, 0.97, 0.98 ), max( lines * 0.8, dots ) * low * 0.42 );
+		c *= 1.0 - fishSs( 0.1, - 0.9, sin( ph ) ) * low * 0.07;
+		c = mix( c, vec3( 0.012, 0.014, 0.02 ), fishSs( 0.78, 0.82, xL ) * fishSs( 0.45, 0.2, abs( h ) ) * bodyK * 0.85 );
+		c = P == ${ PA( 'DORSAL1' ) } ? mix( vec3( 0.24, 0.15, 0.035 ), vec3( 0.06, 0.045, 0.03 ), 0.15 + 0.6 * t ) : c;
+		c = P == ${ PA( 'DORSAL2' ) } ? mix( vec3( 0.095, 0.033, 0.018 ), vec3( 0.022, 0.014, 0.012 ), fishSs( 0.3, 1.0, t ) ) : c;
+		c = P == ${ PA( 'ANAL' ) } ? mix( vec3( 0.17, 0.12, 0.045 ), vec3( 0.025, 0.02, 0.015 ), fishSs( 0.3, 1.0, t ) ) : c;
+		c = P == ${ PA( 'FINLET' ) } ? mix( vec3( 0.42, 0.28, 0.035 ), vec3( 0.012 ), fishSs( 0.35, 0.8, t ) ) : c;
+		// (steel, not its true near black: on the card's dark ground that was no tail at all)
+		c = P == ${ PA( 'CAUDAL' ) } ? mix( vec3( 0.13, 0.15, 0.19 ), vec3( 0.085, 0.09, 0.105 ), t ) : c;
+		c = P == ${ PA( 'PECTORAL' ) } ? mix( back * 1.2, vec3( 0.014, 0.014, 0.018 ), t ) : c;
+		c = P == ${ PA( 'PELVIC' ) } ? mix( vec3( 0.3, 0.28, 0.24 ), back, 0.35 ) : c;
 	} else if ( pat == ${ PT( 'redfish' ) } ) {
 		// (M16) redfish: new-penny bronze over a pale belly; the black spot at the tail's root, ringed pale, and
 		// on one in three a second ahead of it; peach paired and anal fins, the tail copper with a dark margin
@@ -986,7 +1013,7 @@ const PROP_SURFACE = /* glsl */`
 	float finThick = P == ${ PA( 'CAUDAL' ) } ? 0.18 : ( ( P == ${ PA( 'PECTORAL' ) } || P == ${ PA( 'PELVIC' ) } ) ? - 0.16 : 0.0 );
 	float fishAlpha = mix( 1.0, clamp( mix( 0.94, 0.4, fishSs( 0.05, 0.95, t ) ) + finRay * 0.18 + finThick, 0.22, 1.0 ), finK );
 	// ((M16) the big pelagics' fins are stiff, thick things: only a yellowfin's scythes and a wahoo's tips let any through)
-	bool stiffFin = pat >= ${ PT( 'wahoo' ) } && pat <= ${ PT( 'yellowfin' ) };
+	bool stiffFin = ${ PELAGIC( 'pat' ) };
 	fishAlpha = stiffFin ? mix( fishAlpha, 1.0, 0.82 ) : fishAlpha;
 	fishRough = stiffFin ? mix( fishRough, 0.75, finK ) : fishRough;
 	// the fins a little less vivid than the paint (thin, they take the colours behind them)

@@ -117,7 +117,7 @@ const near = ( a, b, e = 1e-9 ) => Math.abs( a - b ) <= e;
 	const s = ( Date.now() - t0 ) / 1000;
 	let cells = 0, kept = 0;
 	const worse = [], spin = [], slow = [], gains = [];
-	for ( const id of SPECIES ) for ( const q of SIZES ) for ( const k of gear ) {
+	for ( const id of SPECIES.filter( ( k ) => before[ k ] ) ) for ( const q of SIZES ) for ( const k of gear ) { // ((M22) the kinds there were: the bluefin's fights are test/bluefin.mjs)
 
 		const b = uncompact( before[ id ][ q ][ k ] ), a = now[ id ][ q ][ k ];
 		cells ++;

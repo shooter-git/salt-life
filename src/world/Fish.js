@@ -5,7 +5,7 @@ import { WORLD } from './WorldLayout.js';
 import { SPECIES } from './fish/FishSpecies.js';
 import { createSwimMaterial } from './fish/FishMaterial.js';
 import { bandFade } from '../materials/LODFade.js';
-import { CONDITIONS, SURF_MAX } from '../game/Weather.js';
+import { CONDITIONS, SURF_MAX, hash } from '../game/Weather.js';
 import { G } from '../core/Globals.js';
 import { FLATS_POOL, KIND_OF, FlatsBudget } from './fish/FlatsPool.js';
 import { FlatsMarks, MUD_LIFE } from './fish/FlatsMarks.js';
@@ -106,8 +106,10 @@ const BONE_TILT = 0.9; // a rooting bonefish's nose-down tilt (rad)
 const RAID_OFF = 5; // s a thief keeps going once it has the fish
 // (M16) the far water's fish (BEHAVIOUR's far; setFinds). Only ever about you: each group's sent to something near you
 // once you're off from where it was (keep, m), when one's within reach (near, m; open water: a fish in `open` of the
-// lattice's cells, this size, for so many seconds, wherever it's deep; `night`: the swordfish, the same, after dark)
-const FAR = { groups: [ [ 'mahiFar', 8 ], [ 'mahiFar', 6 ], [ 'mahiWake', 9 ], [ 'mahiWake', 7 ], [ 'tunaFar', 8 ], [ 'yellowfin', 5 ], [ 'sailfish', 2 ], [ 'wahoo', 2 ], [ 'whiteMarlin', 1 ], [ 'blueMarlin', 1 ], [ 'swordfish', 1 ] ], keep: 90, near: { debris: 220, wake: 260, bait: 260 }, cell: 500, open: 0.22, night: 0.4, every: 300, deep: 60 };
+// lattice's cells, this size, for so many seconds, wherever it's deep; `night`: the swordfish, the same, after dark).
+// (M22) late: those added since, placed after everything else, so everyone else keeps their places. A kind with `some` is only
+// about that share of the bait, the same schools for everyone
+const FAR = { groups: [ [ 'mahiFar', 8 ], [ 'mahiFar', 6 ], [ 'mahiWake', 9 ], [ 'mahiWake', 7 ], [ 'tunaFar', 8 ], [ 'yellowfin', 5 ], [ 'sailfish', 2 ], [ 'wahoo', 2 ], [ 'whiteMarlin', 1 ], [ 'blueMarlin', 1 ], [ 'swordfish', 1 ] ], late: [ [ 'bluefin', 3 ] ], keep: 90, near: { debris: 220, wake: 260, bait: 260 }, cell: 500, open: 0.22, night: 0.4, every: 300, deep: 60 };
 
 // Behaviour per kind of swimmer. model: anatomy (FishSpecies.js) or 'stingray' / 'eagleRay' /
 // 'turtle'; length range (m); mode (see stepGroup); speeds in body lengths / s (cruise, max,
@@ -202,6 +204,8 @@ const BEHAVIOUR = {
 	mahiWake: { model: 'mahi', fish: 'mahi', far: 'wake', length: [ 0.7, 1.45 ], mode: 'cruise', curious: 5, cruise: 0.9, max: 3, burst: 8, accel: 3, sep: 2.5, nbr: 5, wSep: 3, wAli: 1.2, wCoh: 0.7, wGoal: 1, flee: 6, under: [ 0.6, 4 ], homeRadius: 14, amp: 0.06, freq: [ 1.2, 0.7 ], ceiling: - 0.3, band: [ 8, 1e9 ] },
 	tunaFar: { model: 'tuna', fish: 'tuna', far: 'bait', length: [ 0.55, 1.05 ], mode: 'cruise', cruise: 1.4, max: 3.5, burst: 9, accel: 4, sep: 2, nbr: 6, wAli: 2, wCoh: 1.2, wGoal: 1, flee: 7, under: [ 1, 7 ], homeRadius: 26, amp: 0.05, freq: [ 1.6, 0.8 ], ceiling: - 0.3, band: [ 8, 1e9 ] },
 	yellowfin: { model: 'yellowfin', fish: 'yellowfin', far: 'bait', length: [ 0.95, 1.8 ], mode: 'cruise', cruise: 1.1, max: 3.2, burst: 8, accel: 3.5, sep: 2, nbr: 6, wAli: 2, wCoh: 1.2, wGoal: 1, flee: 8, under: [ 1.5, 9 ], homeRadius: 28, amp: 0.05, freq: [ 1.4, 0.8 ], ceiling: - 0.3, band: [ 8, 1e9 ] },
+	// ((M22) the bluefin: giants, two or three together, under some of the bait. Fast and never still, and none lets you near)
+	bluefin: { model: 'bluefin', fish: 'bluefin', far: 'bait', some: 0.3, length: [ 1.9, 3.05 ], mode: 'cruise', cruise: 0.75, max: 2.4, burst: 6, accel: 2.5, sep: 2.5, nbr: 6, wSep: 3, wAli: 2, wCoh: 1, wGoal: 1, flee: 12, under: [ 1.2, 8 ], homeRadius: 32, amp: 0.045, freq: [ 0.9, 0.65 ], ceiling: - 0.35, band: [ 8, 1e9 ] },
 	wahoo: { model: 'wahoo', fish: 'wahoo', far: 'open', length: [ 1.1, 1.8 ], mode: 'cruise', cruise: 1.2, max: 5, burst: 12, accel: 5, sep: 3, nbr: 4, wSep: 2, wAli: 0.4, wCoh: 0.3, wGoal: 0.9, flee: 8, under: [ 1, 8 ], homeRadius: 30, amp: 0.05, freq: [ 1.6, 0.8 ], ceiling: - 0.3, band: [ 8, 1e9 ] },
 	sailfish: { model: 'sailfish', fish: 'sailfish', far: 'bait', length: [ 1.9, 2.9 ], mode: 'cruise', curious: 7, cruise: 0.5, max: 2.2, burst: 7, accel: 1.8, sep: 4, nbr: 5, wSep: 2, wAli: 1, wCoh: 0.6, wGoal: 0.9, flee: 7, under: [ 0.5, 4 ], homeRadius: 24, amp: 0.05, freq: [ 0.8, 0.6 ], ceiling: - 0.25, band: [ 8, 1e9 ] },
 	whiteMarlin: { model: 'whiteMarlin', fish: 'whiteMarlin', far: 'open', length: [ 2, 2.8 ], mode: 'cruise', curious: 6, cruise: 0.45, max: 2, burst: 6, accel: 1.6, sep: 4, nbr: 4, wSep: 2, wAli: 0, wCoh: 0, wGoal: 0.8, flee: 7, under: [ 1, 7 ], homeRadius: 30, amp: 0.05, freq: [ 0.7, 0.55 ], ceiling: - 0.25, band: [ 8, 1e9 ] },
@@ -305,6 +309,9 @@ export class FishSchools {
 		// ((M17) and the flats' pool, last: everyone else keeps their places)
 		this.sight0 = this.groups.length;
 		this.sightGroups = bay ? this.layoutSight() : [];
+		// ((M22) and the far water's late comers, after those: FAR.late; update draws them with the others, from late0)
+		this.late0 = this.groups.length;
+		if ( bay ) for ( const [ name, count ] of FAR.late ) this.farGroups.push( this.addGroup( name, count, { x: 0, z: 4000 + this.farGroups.length * 200, r: BEHAVIOUR[ name ].homeRadius, band: BEHAVIOUR[ name ].band } ) );
 		this.marks = null; // (fish/FlatsMarks.js, the first time a school's in sight)
 		// ((M17) heard: a tailing fish's tail breaking the top, onTail( x, y, z, out m, permit ), as its ring's drawn; a school bolting,
 		// onBolt( x, y, z, n ), the moment it goes: SoundScape.tailSplash, schoolBolt)
@@ -1388,7 +1395,8 @@ export class FishSchools {
 
 		if ( far === 'bait' ) {
 
-			for ( const q of finds.bait ) if ( q.life > 0.3 ) look( q, q.x, q.z, FAR.near.bait );
+			const some = g.sp.some ?? 1; // ((M22))
+			for ( const q of finds.bait ) if ( q.life > 0.3 && ( some >= 1 || hash( q.n | 0, 0xb1f ) < some ) ) look( q, q.x, q.z, FAR.near.bait );
 			return best && offset( best, best.r || 20 );
 
 		}
@@ -2675,12 +2683,12 @@ export class FishSchools {
 
 		order.sort( ( a, b ) => a._d - b._d );
 		const budget = SG.length ? ( this._budget || ( this._budget = new FlatsBudget( this.sightTris() ) ) ).begin( this.tierName ) : null;
-		const nGroups = S0 + order.length;
+		const nLate = list.length - this.late0, S1 = S0 + nLate, nGroups = S1 + order.length; // ((M22) the late comers' too)
 		for ( let gi = 0; gi < nGroups; gi ++ ) {
 
-			const g = gi < S0 ? list[ gi ] : order[ gi - S0 ];
+			const g = gi < S0 ? list[ gi ] : gi < S1 ? list[ this.late0 + gi - S0 ] : order[ gi - S1 ];
 			if ( ! g.active ) continue;
-			const sp = g.sp, sight = gi >= S0, RANGE = sight ? this.sightRange : C.range;
+			const sp = g.sp, sight = gi >= S1, RANGE = sight ? this.sightRange : C.range;
 			// whole group out of range / view (not while it has fish held: they're wherever they're held,
 			// far from the rest)
 			if ( ! g.holding ) {

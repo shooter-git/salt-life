@@ -103,7 +103,7 @@ const among = ( s, ...ids ) => ids.reduce( ( a, id ) => a + ( s[ id ] || 0 ), 0 
 	if ( ! had ) delete FISH.wahoo;
 	const blue = habitatAt( { depth: 500, reefDist: 4000, pierDist: 9000 } );
 	const s = shares( atHook( { ...blue }, T( 7, 'mono' ) ), 10, 'ballyhoo', 2000 );
-	const open = among( s, 'mahi', 'tuna', 'yellowfin', 'wahoo', 'sailfish', 'whiteMarlin', 'blueMarlin' );
+	const open = among( s, 'mahi', 'tuna', 'yellowfin', 'bluefin', 'wahoo', 'sailfish', 'whiteMarlin', 'blueMarlin' );
 	ok( open > 0.9, `trolled in the blue, it's the open water's fish (${ ( 100 * open ).toFixed( 0 ) }%)` );
 	const delays = ( lines ) => {
 
