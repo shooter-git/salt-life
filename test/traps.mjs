@@ -1,11 +1,13 @@
 // (M16) Lobster traps (game/Traps.js, world/boat/TrapModel.js): the track and what it doesn't count toward, where one may be
-// set, the soak by the nights, what comes up against real catch rates, the gauge, what a hurricane does, the save per
+// set, the soak by the nights, what comes up against real catch rates, the gauge, what a hurricane does ((M22) none lost, none moved), the save per
 // player, the buoys everyone sees, and what's drawn against its budget.
 import { readFileSync } from 'node:fs';
 import { UPGRADES, gearStats, defaultUpgrades, UNLOCK, unlockProgress } from '../src/game/Gear.js';
 import { GameState } from '../src/game/GameState.js';
 import { FISH, CARAPACE } from '../src/game/FishTable.js';
-import { BOTTOMS, SOAK, WARP_M, HAULER_MS, FLOAT, grown, aboardTraps, baitOne, baitedAboard, bottomAt, buoyColours, buoyOffset, buoyRecord, cleanBuoys, cleanTraps, haulOf, meanCatch, newTraps, nightsIn, ownedTraps, settle, soakOf, touchedBy, trapsTold, whyNot } from '../src/game/Traps.js';
+import { lastHurricane } from '../src/game/Weather.js';
+import { MAX_MARKS } from '../src/game/Chart.js';
+import { BOTTOMS, SOAK, STORM, WARP_M, HAULER_MS, FLOAT, grown, aboardTraps, backTold, baitOne, baitedAboard, bottomAt, buoyColours, buoyOffset, buoyRecord, cleanBuoys, cleanTraps, haulOf, meanCatch, newTraps, nightsIn, ownedTraps, settle, soakOf, touchedBy, trapsTold, whyNot } from '../src/game/Traps.js';
 import { MAX, STOW, TRAP, trapColliders, trapGeometry, buoyGeometry, lobsterInTrap } from '../src/world/boat/TrapModel.js';
 import { triangleCount } from '../src/world/boat/GeoKit.js';
 import { HullLines } from '../src/world/boat/HullLines.js';
@@ -104,39 +106,79 @@ for ( let i = 0; i < 200 && ! gauged.lastCatch?.aboard; i ++ ) if ( gauged.addFi
 const aboard = gauged.aboardKg( 'lobster' );
 ok( kept > 6 && gauged.lastCatch.aboard && ! gauged.lastCatch.kept && aboard <= FISH.lobster.aboardKg && aboard > FISH.lobster.aboardKg - 1.5, `${ kept } kept in a day, ${ aboard.toFixed( 1 ) } kg aboard, then the next goes back: 250 lb's the most` );
 
-// ---- a hurricane: more of the shallow ones than the deep, Irma's 43% for a big one on shallow bottom
+// ---- a hurricane: it reaches more of the shallow ones than the deep, and more the stronger it is
 ok( touchedBy( 1, 5 ) > touchedBy( 1, 30 ) && touchedBy( 3, 5 ) > touchedBy( 1, 5 ), 'the shallower and the stronger, the more touched' );
-ok( touchedBy( 1, 5 ) < 0.6 && touchedBy( 3, 5 ) > 0.6 && touchedBy( 3, 5 ) * 0.45 + touchedBy( 3, 5 ) * 0.4 * 0.2 > 0.3, 'a big one on the shallows takes as much as Irma took' );
+ok( touchedBy( 1, 5 ) < 0.6 && touchedBy( 3, 5 ) * STORM.buoy > 0.3 && touchedBy( 3, 5 ) * STORM.buoy < 0.5, `a big one on the shallows has about as many buoys as Irma had traps (${ ( touchedBy( 3, 5 ) * STORM.buoy * 100 ).toFixed( 0 ) }%)` );
 const seaAt = ( d ) => () => d;
-const fates = ( d, n = 300 ) => {
+// (your own hurricane, of each category: the same one for the same `since`)
+const ofCat = {};
+for ( let since = 100; since < 4000 && Object.keys( ofCat ).length < 3; since += 7 ) {
+
+	const h = lastHurricane( since + 300, 400, 'hurricane', since );
+	if ( h && ! ofCat[ h.cat ] ) ofCat[ h.cat ] = since;
+
+}
+
+ok( Object.keys( ofCat ).join() === '1,2,3', `(M22) a hurricane's reckoned at its own category (${ Object.keys( ofCat ) }): with none given they were all 4s to a trap` );
+const fates = ( d, since = ofCat[ 3 ], n = 300 ) => {
 
 	const traps = newTraps();
-	for ( let i = 0; i < n; i ++ ) traps.set.push( { x: i, z: 0, T: 0, at: 0, seed: i * 1009 + 7, buoy: true, mark: i, seen: 0, q: 1, size: 0 } );
-	const ev = settle( traps, 600, { depth: seaAt( d ), pick: 'hurricane', since: 100, now: 1000 } );
-	return { traps, ev };
+	for ( let i = 0; i < n; i ++ ) traps.set.push( { x: i, z: 0, T: since - 90, at: 0, seed: i * 1009 + 7, buoy: true, mark: i, seen: since - 90, q: 1, size: 0 } );
+	const ev = settle( traps, since + 300, { depth: seaAt( d ), pick: 'hurricane', since, now: 1000 } );
+	return { traps, ev, cut: traps.set.filter( ( t ) => ! t.buoy ).length };
 
 };
-const shallow = fates( 5 ), deep = fates( 30 );
-console.log( '    a hurricane:', shallow.ev.length, 'of 300 at 5 m,', deep.ev.length, 'at 30 m,', shallow.traps.lost, 'and', deep.traps.lost, 'lost' );
-ok( shallow.ev.length > deep.ev.length * 1.5, 'it touches more in the shallows' );
-ok( shallow.traps.lost + shallow.traps.set.length === 300, 'each lost one\'s counted' );
-const fateSet = new Set( shallow.ev.map( ( e ) => e.fate ) );
-ok( fateSet.has( 'lost' ) && fateSet.has( 'moved' ) && fateSet.has( 'buoy' ), 'lost, moved, or the buoy gone' );
-const moved = shallow.ev.find( ( e ) => e.fate === 'moved' ), it = shallow.traps.set.find( ( t ) => t.mark === moved.mark );
-ok( moved.m > 100 && Math.abs( it.x - moved.to.x ) < 0.1 && it.q === null, 'a moved one lies where it was dragged, on a bottom to read again' );
-ok( shallow.traps.set.filter( ( t ) => ! t.buoy ).every( ( t ) => shallow.ev.some( ( e ) => e.fate === 'buoy' && e.mark === t.mark ) ), 'one with its buoy gone is still there' );
-ok( settle( shallow.traps, 600, { depth: seaAt( 5 ), pick: 'hurricane', since: 100 } ).length === 0, 'and the same storm\'s not reckoned twice' );
-const ashore = fates( 5 ).traps, ev = settle( ( () => {
+const shallow = fates( 5 ), deep = fates( 30 ), weak = fates( 5, ofCat[ 1 ] );
+console.log( '    a Category 3, 300 traps:', shallow.ev.length, 'touched at 5 m,', shallow.cut, 'buoys gone;', deep.ev.length, 'and', deep.cut, 'at 30 m; a Category 1 at 5 m:', weak.ev.length, 'and', weak.cut );
+ok( shallow.ev.length > deep.ev.length * 1.5 && shallow.cut > deep.cut && shallow.cut > weak.cut, 'more in the shallows, and the bigger it is' );
+ok( shallow.ev.every( ( e ) => e.fate === 'buoy' ? ! e.trap.buoy : e.fate === 'open' && e.trap.buoy ) && shallow.ev.length === shallow.traps.set.filter( ( t ) => t.T !== ofCat[ 3 ] - 90 ).length, 'each said as it was: its buoy gone, or only knocked open' );
+ok( settle( shallow.traps, ofCat[ 3 ] + 300, { depth: seaAt( 5 ), pick: 'hurricane', since: ofCat[ 3 ] } ).length === 0, 'and the same storm\'s not reckoned twice' );
+ok( settle( newTraps(), 600, { depth: seaAt( 5 ), pick: null, since: 0 } ).length === 0, 'no traps, no story' );
 
-	const t = newTraps();
-	for ( let i = 0; i < 300; i ++ ) t.set.push( { x: i, z: 0, T: 0, at: 0, seed: i * 31 + 3, buoy: true, mark: null, seen: 0, q: 1, size: 0 } );
-	return t;
+// (M22) none lost and none moved, whatever blows: many seeds, categories 1 to 4 and depths, and through the save each time
+{
 
-} )(), 600, { depth: ( x, z ) => x === Math.floor( x ) && z === 0 ? 5 : - 1, pick: 'hurricane', since: 100 } );
-ok( ashore && ev.some( ( e ) => e.fate === 'ashore' ) && ! ev.some( ( e ) => e.fate === 'moved' ), 'dragged ashore, it\'s lost' );
-ok( fates( 5, 1 ).ev.length <= 1 && settle( newTraps(), 600, { depth: seaAt( 5 ), pick: null, since: 0 } ).length === 0, 'no traps, no story' );
-const note = trapsTold( [ { fate: 'lost' }, { fate: 'ashore' }, { fate: 'moved', x: 0, z: 0, to: { x: 0, z: - 800 }, m: 800 }, { fate: 'buoy' } ] );
-ok( note.length === 3 && /2 of your traps/.test( note[ 0 ] ) && /north/.test( note[ 1 ] ) && /tie on another/.test( note[ 2 ] ), `Marta's note: ${ note.join( ' ' ) }` );
+	let storms = 0, cut = 0, bad = 0, un = 0;
+	const G = new GameState( null );
+	G.upgrades.traps = 3;
+	const owned = ownedTraps( G.upgrades );
+	for ( const [ cat, since ] of [ ...Object.entries( ofCat ), [ 4, ofCat[ 3 ] ] ] ) for ( const depth of [ 1.5, 5, 12, 25, 36.6 ] ) for ( let k = 0; k < 60; k ++ ) {
+
+		const set = [];
+		for ( let i = 0; i < 1 + k % 8; i ++ ) set.push( { x: 100 * i + k * 0.1, z: - 40 - k, T: since - 200, at: 0, seed: ( k * 7919 + i * 104729 + Number( cat ) * 31 ) >>> 0, buoy: i % 5 !== 4, mark: 10 + i, seen: since - 200, q: 0.8, size: 0.5, ...( i % 2 ? { bait: false } : {} ) } );
+		G.traps = cleanTraps( JSON.parse( JSON.stringify( { set, bait: 3, baited: 1 } ) ) );
+		const was = JSON.parse( JSON.stringify( G.traps.set ) ), aboard = aboardTraps( G.traps, G.upgrades );
+		// (there's no Category 4 here (Weather's HURRICANE.cats): touchedBy's still asked of one, and settle with its worst)
+		settle( G.traps, since + 300, { depth: seaAt( Number( cat ) === 4 ? 0.1 : depth ), pick: 'hurricane', since, now: 5 } );
+		const now = cleanTraps( JSON.parse( JSON.stringify( G.traps ) ) );
+		storms ++;
+		if ( now.set.length !== was.length || now.set.length + aboardTraps( now, G.upgrades ) !== owned || aboardTraps( now, G.upgrades ) !== aboard ) bad ++;
+		now.set.forEach( ( t, i ) => {
+
+			const w = was[ i ];
+			if ( t.x !== w.x || t.z !== w.z || t.mark !== w.mark || t.seed !== w.seed || t.q !== w.q ) bad ++;
+			if ( w.buoy && ! t.buoy ) cut ++;
+			if ( ! w.buoy && t.buoy ) bad ++;
+			if ( ( w.bait === false && t.bait !== false ) || t.T < w.T || t.T > since + 300 ) bad ++;
+			if ( t.bait === false && w.bait !== false ) un ++;
+
+		} );
+
+	}
+
+	ok( touchedBy( 4, 1 ) <= 0.95 && touchedBy( 4, 1 ) > touchedBy( 3, 1 ), 'a Category 4 touches more again' );
+	ok( bad === 0 && cut > 100, `${ storms } hurricanes through the save: as many traps yours after as before, each where it was set, its mark and its bottom kept (${ cut } buoys gone, ${ un } with bait used up before it)` );
+
+}
+
+const T3 = ofCat[ 3 ], old1 = newTraps();
+for ( let i = 0; i < 80; i ++ ) old1.set.push( { x: i, z: 0, T: T3 - 24 * 9, at: 0, seed: i * 1009 + 7, buoy: true, mark: i, seen: T3 - 24 * 9, q: 1, size: 0 }, { x: i, z: 9, T: T3 - 20, at: 0, seed: i * 1009 + 8, buoy: true, mark: i, seen: T3 - 20, q: 1, size: 0 } );
+settle( old1, T3 + 300, { depth: seaAt( 5 ), pick: 'hurricane', since: T3, now: 5 } );
+const hit = old1.set.filter( ( t ) => t.at === 5 );
+ok( hit.length > 40 && hit.every( ( t ) => ( t.z === 0 ) === ( t.bait === false ) ), 'one it knocked open soaks afresh, on the bait it had left: none, if that was used up before' );
+const note = trapsTold( [ { fate: 'buoy' }, { fate: 'buoy' }, { fate: 'open' } ] ), one = trapsTold( [ { fate: 'buoy' } ] ), opened = trapsTold( [ { fate: 'open' } ] );
+ok( note.length === 2 && /2 of your buoys/.test( note[ 0 ] ) && /tie on another/.test( note[ 0 ] ) && /down to one more/.test( note[ 1 ] ) && one.length === 1 && opened.length === 1, `Marta's note: ${ note.join( ' ' ) } | ${ one } | ${ opened }` );
+ok( ! /lost|gone in|drag|moved/.test( [ ...note, ...one, ...opened ].join( ' ' ) ), 'and nothing lost or dragged in it' );
 ok( trapsTold( [] ) === null, 'nothing to say' );
 
 // ---- the save, per player
@@ -144,18 +186,17 @@ const st = new GameState( null );
 st.upgrades.traps = 3;
 ok( aboardTraps( st.traps, st.upgrades ) === 8, 'all 8 aboard' );
 st.traps.set.push( { x: 12.5, z: - 30, T: 40, at: 1000, seed: 9, buoy: false, mark: 3, seen: 41, q: 0.8, size: 0.5 } );
-st.traps.lost = 2;
-ok( aboardTraps( st.traps, st.upgrades ) === 5, 'less those set and those lost' );
+ok( aboardTraps( st.traps, st.upgrades ) === 7, 'less the one set' );
 const back = new GameState( null );
 ok( back.fromJSON( JSON.parse( JSON.stringify( st.toJSON() ) ) ) && JSON.stringify( back.traps ) === JSON.stringify( st.traps ), 'kept in the save' );
 const older = new GameState( null );
 const j = st.toJSON();
 delete j.traps;
 ok( older.fromJSON( JSON.parse( JSON.stringify( j ) ) ) && older.traps.set.length === 0, 'a save from before has none' );
-const junk = cleanTraps( { set: [ null, { x: 'a' }, { x: 1, z: 2, T: 3 }, ...Array( 20 ).fill( { x: 1, z: 2, T: 3 } ) ], lost: - 4 } );
-ok( junk.set.length === 8 && junk.lost === 0 && junk.set[ 0 ].buoy === true, 'and a bad one\'s cleaned' );
+const junk = cleanTraps( { set: [ null, { x: 'a' }, { x: 1, z: 2, T: 3 }, ...Array( 20 ).fill( { x: 1, z: 2, T: 3 } ) ], lost: - 4, back: 'x' } );
+ok( junk.set.length === 8 && junk.lost === undefined && junk.back === 0 && junk.set[ 0 ].buoy === true, 'and a bad one\'s cleaned' );
 st.reset();
-ok( st.traps.set.length === 0 && st.traps.lost === 0, 'a new game has none' );
+ok( st.traps.set.length === 0 && st.traps.back === 0, 'a new game has none' );
 ok( new GameState( null ).chart.mark( 1, 2, 3, true ).trap === true, 'a trap\'s mark says so' );
 const ch = new GameState( null );
 ch.chart.mark( 1, 2, 3, true );
@@ -163,6 +204,10 @@ ch.chart.mark( 4, 5, 6 );
 const ch2 = new GameState( null );
 ch2.chart.fromJSON( JSON.parse( JSON.stringify( ch.chart.toJSON() ) ) );
 ok( ch2.chart.marks[ 0 ].trap === true && ! ch2.chart.marks[ 1 ].trap, 'and it\'s saved with the chart' );
+for ( let i = 0; i < 60; i ++ ) ch.chart.mark( i, i );
+const crowded = ch.chart.mark( 7, 8, 9, true ), ch3 = new GameState( null );
+ch3.chart.fromJSON( JSON.parse( JSON.stringify( ch.chart.toJSON() ) ) );
+ok( ch.chart.own === MAX_MARKS && ch.chart.mark( 1, 1 ) === null && crowded && ch3.chart.marks.length === MAX_MARKS + 2 && ch3.chart.marks.some( ( m ) => m.id === crowded.id ), '(M22) a trap\'s mark has room on a chart full of your own, and is kept' );
 
 // ---- the buoys everyone sees
 const rec = buoyRecord( { name: 'Marisol', traps: { set: [ { x: 1.26, z: 2, buoy: true }, { x: 9, z: 9, buoy: false } ] }, at: 5000 } );
@@ -227,7 +272,7 @@ ok( bb.fromJSON( JSON.parse( JSON.stringify( bs.toJSON() ) ) ) && bb.traps.baite
 
 // ---- a diver at a trap whose buoy's gone ties on another (TrapWork), and only at their own, only there
 const lostBuoy = { x: 10, z: 20, buoy: false };
-const diver = new TrapWork( { app: {}, state: { traps: { set: [ lostBuoy, { x: 40, z: 20, buoy: true } ], lost: 0 }, save() {} }, toast() {} } );
+const diver = new TrapWork( { app: {}, state: { traps: { set: [ lostBuoy, { x: 40, z: 20, buoy: true } ] }, save() {} }, toast() {} } );
 diver.app = { camera: { position: { x: 60, y: - 9, z: 20 } }, terrainData: { heightAt: () => - 10 } };
 const person = { prompt: null };
 diver._offerDiver( person, { hit: () => false } );
@@ -237,6 +282,72 @@ diver._offerDiver( person, { hit: () => false } );
 ok( /new buoy/.test( person.prompt.text ) && lostBuoy.buoy === false, 'at the trap it\'s offered' );
 diver._offerDiver( person, { hit: () => true } );
 ok( lostBuoy.buoy === true && diver._dirty, 'and tied on, for everyone to see' );
+
+// ---- (M22) the whole of it: set, a hurricane, its buoy gone, its mark and Marta's note, a diver at it, and hauled
+{
+
+	const gs = new GameState( null ), said = [], notes = [], sea = 9;
+	gs.upgrades.traps = 1;
+	const since = ofCat[ 3 ], app = { _started: true, settings: { day: 0, timeOfDay: 0, weatherSince: since }, weatherPick: () => 'hurricane', terrainData: { heightAt: () => - sea }, camera: { position: { x: 0, y: 0, z: 0 } }, spray: null, audio: null, together: null };
+	const game = { app, state: gs, tradeDay: 3, toast: ( t ) => said.push( t ), keyName: ( k ) => k, placeAt: () => null, hud: { showAwayNote: ( p, sub ) => notes.push( [ sub, ...p ] ) } };
+	const w = new TrapWork( game ), clock = ( T ) => Object.assign( app.settings, { day: Math.floor( T / 24 ) + 1, timeOfDay: T % 24 } );
+	clock( since - 40 );
+	w._startSet( 100.3, - 50.2, sea, 'edge', 2 );
+	w.job = null; // (it's down)
+	const t = gs.traps.set[ 0 ], id = t.mark;
+	for ( let i = 0; i < 99 && t.buoy; i ++ ) { // (a trap this storm takes the buoy of)
+
+		t.seed = i;
+		Object.assign( t, { buoy: true, seen: since - 40, T: since - 40 } );
+		clock( since + 300 );
+		w._settleT = 0;
+		w._reckon( 1 );
+		if ( t.buoy ) w._told.length = 0;
+
+	}
+
+	ok( ! t.buoy && gs.traps.set.length === 1 && t.x === 100.3 && t.mark === id && gs.chart.marks.some( ( m ) => m.id === id && m.trap ), 'its buoy\'s gone; it\'s down where it was set, at its mark still' );
+	game.awayTold = {};
+	w._note();
+	const held = notes.length;
+	game.awayTold = null;
+	w._note();
+	w._note();
+	ok( held === 0 && notes.length === 1 && notes[ 0 ][ 0 ] === 'After the hurricane' && /tie on another/.test( notes[ 0 ][ 1 ] ), 'Marta\'s note on it, once, and after hers on your boat' );
+	gs.chart.unmark( id );
+	w._remark( t );
+	ok( gs.chart.marks.some( ( m ) => m.id === t.mark && m.trap && m.x === 100 && m.z === - 50 ), 'a mark taken off by hand is put back' );
+	app.camera.position = { x: 100.5, y: - sea + 1, z: - 50 };
+	const me = { prompt: null };
+	w._offerDiver( me, { hit: () => true } );
+	ok( t.buoy && /new buoy/.test( me.prompt.text ) && buoyRecord( { name: '', traps: gs.traps, at: 0 } ).b.length === 1, 'dived on, and another tied on, for everyone to see' );
+	w._startHaul( t );
+	w._landed( w.job );
+	ok( gs.traps.set.length === 0 && aboardTraps( gs.traps, gs.upgrades ) === 2 && ! gs.chart.marks.some( ( m ) => m.trap ) && w.job.soak.nights > 5, 'and hauled: both aboard again, its mark off your chart' );
+
+	// an old save's: two lost, one dragged off its mark
+	const o = new GameState( null );
+	o.upgrades.traps = 2;
+	const mk = o.chart.mark( 10, 10, 2, true ).id;
+	const raw = { ...JSON.parse( JSON.stringify( o.toJSON() ) ), traps: { set: [ { x: 700, z: 20, T: 5, at: null, seed: 1, buoy: true, mark: mk, seen: 5, q: null, size: 0 } ], lost: 2, bait: 1 } };
+	const load = ( d ) => {
+
+		const g = new GameState( null );
+		g.fromJSON( JSON.parse( JSON.stringify( d ) ) );
+		return g;
+
+	};
+	const g1 = load( raw ), g2 = load( g1.toJSON() );
+	ok( aboardTraps( g1.traps, g1.upgrades ) === 3 && g1.traps.back === 2 && g2.traps.back === 2 && aboardTraps( g2.traps, g2.upgrades ) === 3, 'those an older game had lost are back on her deck, and kept to be told of till they are' );
+	const w2 = new TrapWork( { ...game, state: g2, tradeDay: 9 } );
+	notes.length = 0;
+	w2._firstLook();
+	w2._note();
+	const m2 = g2.chart.marks.filter( ( m ) => m.trap );
+	ok( notes.length === 1 && notes[ 0 ][ 1 ] === backTold( 2 )[ 0 ] && load( g2.toJSON() ).traps.back === 0, `told once by Marta: ${ notes[ 0 ].slice( 1 ).join( ' ' ) } | ${ backTold( 1 )[ 0 ] }` );
+	ok( m2.length === 1 && m2[ 0 ].x === 700 && g2.traps.set[ 0 ].mark === m2[ 0 ].id, 'and one dragged off its mark has its mark where it lies' );
+
+}
 
 // ---- no reserved words in the shaders (GLSL): TrapModel's is its own, and nothing's added to a shared one
 const src = readFileSync( new URL( '../src/world/boat/TrapModel.js', import.meta.url ), 'utf8' );

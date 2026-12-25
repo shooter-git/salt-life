@@ -42,7 +42,7 @@ export const SIGHT = { foot: 140, perM: 1, footMax: 650, sea: 320, seaEye: 2.5, 
 // Magnetic Model for the island's spot, October 2026; 0.09° more west a year)
 export const HOME = { x: WORLD.boatDock.position.x, z: WORLD.boatDock.position.z };
 export const VARIATION = - 6.3 * Math.PI / 180; // rad, west negative: magnetic = true - variation
-// your marks: the most kept; the catches kept for the plotter's fish
+// your marks: the most kept ((M22) besides your traps'); the catches kept for the plotter's fish
 export const MAX_MARKS = 40, MAX_SPOTS = 80;
 
 // The names on the chart: x, z where it's written; learned within `r` of (x, z) (about as far as you see it from
@@ -302,14 +302,22 @@ export class ChartLog {
 	}
 
 	// a mark of your own at ( x, z ): -> it, or null with as many as are kept
-	// ((M16) trap: it's where you set a lobster trap, and comes off when you haul it: Traps.js)
+	// ((M16) trap: it's where you set a lobster trap, and comes off when you haul it: Traps.js. (M22) Those have room of their own:
+	// it's how a trap whose buoy's gone is found)
 	mark( x, z, day = null, trap = false ) {
 
-		if ( this.marks.length >= MAX_MARKS ) return null;
+		if ( ! trap && this.own >= MAX_MARKS ) return null;
 		const m = { id: this._nextMark ++, x: Math.round( x ), z: Math.round( z ), day, ...( trap ? { trap: true } : {} ) };
 		this.marks.push( m );
 		this.version ++;
 		return m;
+
+	}
+
+	// how many of the marks are your own, of MAX_MARKS ((M22) not a trap's)
+	get own() {
+
+		return this.marks.filter( ( m ) => ! m.trap ).length;
 
 	}
 
@@ -351,7 +359,9 @@ export class ChartLog {
 		this.far.decode( d.far );
 		for ( const id of Array.isArray( d.names ) ? d.names : [] ) if ( NAME[ id ] ) this.names.add( id );
 		const num = ( v ) => Number.isFinite( v ) ? v : null;
-		this.marks = ( Array.isArray( d.marks ) ? d.marks : [] ).filter( ( m ) => m && Number.isInteger( m.id ) && Number.isFinite( m.x ) && Number.isFinite( m.z ) ).slice( - MAX_MARKS ).map( ( m ) => ( { id: m.id, x: m.x, z: m.z, day: num( m.day ), ...( m.trap === true ? { trap: true } : {} ) } ) );
+		this.marks = ( Array.isArray( d.marks ) ? d.marks : [] ).filter( ( m ) => m && Number.isInteger( m.id ) && Number.isFinite( m.x ) && Number.isFinite( m.z ) ).slice( - 2 * MAX_MARKS ).map( ( m ) => ( { id: m.id, x: m.x, z: m.z, day: num( m.day ), ...( m.trap === true ? { trap: true } : {} ) } ) );
+		let over = this.own - MAX_MARKS; // (the oldest of your own past the most kept)
+		this.marks = this.marks.filter( ( m ) => m.trap || over -- <= 0 );
 		this._nextMark = Math.max( 1, ...this.marks.map( ( m ) => m.id + 1 ) );
 		this.spots = ( Array.isArray( d.spots ) ? d.spots : [] ).filter( ( s ) => s && Number.isFinite( s.x ) && Number.isFinite( s.z ) && typeof s.s === 'string' ).slice( - MAX_SPOTS ).map( ( s ) => ( { x: s.x, z: s.z, s: s.s, p: typeof s.p === 'string' ? s.p : null, d: num( s.d ) } ) );
 		for ( const [ k, v ] of Object.entries( d.firsts && typeof d.firsts === 'object' ? d.firsts : {} ) ) if ( v && Number.isFinite( v.x ) && Number.isFinite( v.z ) ) this.firsts[ k ] = { x: v.x, z: v.z };

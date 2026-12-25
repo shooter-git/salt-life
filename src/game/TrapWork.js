@@ -8,7 +8,7 @@ import { WORLD } from '../world/WorldLayout.js';
 import { SEABED } from '../world/terrain/SeabedModel.js';
 import { SPRAY } from '../fx/Spray.js';
 import { MAX, TrapMeshes, TRAP, STOW, stowMatrix, stowWear, trapColliders } from '../world/boat/TrapModel.js';
-import { BAIT, BOTTOMS, HAUL_SPEED, haulS, TRAP_PRICE, WARP_M, aboardTraps, baitOne, baitSaid, baitedAboard, bottomAt, buoyColours, buoyOffset, buoyRecord, buyBait, cleanBuoys, haulOf, ownedTraps, settle, soakOf, trapsTold, whyNot } from './Traps.js';
+import { BAIT, BOTTOMS, HAUL_SPEED, haulS, WARP_M, aboardTraps, backTold, baitOne, baitSaid, baitedAboard, bottomAt, buoyColours, buoyOffset, buoyRecord, buyBait, cleanBuoys, haulOf, ownedTraps, settle, soakOf, trapsTold, whyNot } from './Traps.js';
 
 // (M16) Lobster traps, at the rail of the boat that has the hauler and davit, and out on the sea (the rules: Traps.js; what's
 // drawn: world/boat/TrapModel.js). Standing by the hauler with one aboard, E sets it over the side where the bottom suits, its warp
@@ -20,7 +20,7 @@ import { BAIT, BOTTOMS, HAUL_SPEED, haulS, TRAP_PRICE, WARP_M, aboardTraps, bait
 // their buoys), so their game does the work at the rail ('trap', from you: set, haul, took one out, stack it; 'trapIs' back:
 // how it went, and what came up in it), and everyone sees it done: her stack on her deck and the work at her rail, out of her
 // owner's poses ('ts', 'tj'), drawn on her copy on every game. Anyone else's buoys are still theirs, not yours to touch.
-//   const w = new TrapWork( game );  w.update( dt, lDown );  w.boatChanged();  w.buyNew()  w.buyBait()
+//   const w = new TrapWork( game );  w.update( dt, lDown );  w.boatChanged();  w.buyBait()
 // (M17) Each set with a trap's worth of bait if you have it (Marta's, (M19) Joe's now: Traps.BAIT), used up in its soak, and said as it comes up.
 // (v2.8.0) Not of itself now: the bait's loaded into a trap on her deck, B at her hauler (or into one hauled, at the rail, before it's
 // stacked), and the baited ones go over first. Her buoys big round floats (TrapModel.buoyGeometry), every one drawn riding the waves
@@ -141,6 +141,8 @@ export class TrapWork {
 		this._nearT = 0;
 		this._settleT = 2;
 		this._said = new Set();
+		this._told = []; // (M22) Marta's notes on them, waiting to be read: { said, sub, then }
+		this._looked = false;
 		this._hailed = new Set();
 		this._dirty = false;
 		this._shareT = 0;
@@ -444,7 +446,9 @@ export class TrapWork {
 			if ( d > LEFT_M ) this._hailed.delete( key );
 			if ( d > FOUND_M || this._hailed.has( key ) ) continue;
 			this._hailed.add( key );
-			if ( n.mine ) this.game.toast( `Your buoy · ${ NIGHT_SAID( soakOf( n.trap, this._T() ).nights ) }${ this.on ? ' · come alongside it, starboard side to' : ' · only the lobster boat can haul it' }`, 3600 );
+			// ((M22) its buoy gone in a hurricane: over it, by its mark)
+			if ( n.mine && ! n.hasBuoy ) this.game.toast( `Your trap's down here, ${ feet( this.depthAt( n.x, n.z ) ) }, its buoy gone · dive on it and tie on another`, 4200 );
+			else if ( n.mine ) this.game.toast( `Your buoy · ${ NIGHT_SAID( soakOf( n.trap, this._T() ).nights ) }${ this.on ? ' · come alongside it, starboard side to' : ' · only the lobster boat can haul it' }`, 3600 );
 			else if ( n.id === skipper ) this.game.toast( `${ n.name || 'Her owner' }'s buoy · alongside it, starboard side to, and you gaff it at her hauler`, 3600 );
 			else this.game.toast( `${ n.name ? `${ n.name }'s` : 'Someone\'s' } buoy · their gear, not yours to touch`, 3000 );
 
@@ -1056,19 +1060,6 @@ export class TrapWork {
 
 	}
 
-	// ---- Marta's: a new trap for one lost
-	buyNew() {
-
-		const st = this.game.state;
-		if ( ! this.traps.lost || st.money < TRAP_PRICE ) return false;
-		st.money -= TRAP_PRICE;
-		this.traps.lost --;
-		st.save();
-		st.emit();
-		return true;
-
-	}
-
 	// ---- the weather on them, and a word as a hurricane comes
 	_reckon( dt ) {
 
@@ -1077,12 +1068,17 @@ export class TrapWork {
 		if ( news && this.traps.set.length && news.stage === 'warning' && ! this._said.has( news.onset ) ) {
 
 			this._said.add( news.onset );
-			game.toast( `You've ${ this.traps.set.length } trap${ this.traps.set.length === 1 ? '' : 's' } out · a hurricane takes or drags them, the shallowest worst · haul them while you can`, 5600 );
+			// ((M22) none's lost or moved now: a buoy can go, and what's in it)
+			const one = this.traps.set.length === 1;
+			game.toast( `You've ${ this.traps.set.length } trap${ one ? '' : 's' } out · ${ one ? 'it\'ll stay where it\'s' : 'they\'ll stay where they\'re' } set, but a hurricane can take ${ one ? 'its buoy' : 'buoys' } and what's in ${ one ? 'it' : 'them' }, the shallowest first`, 5600 );
 
 		}
 
+		this._note();
 		this._settleT -= dt;
-		if ( this._settleT > 0 || ! this.traps.set.length ) return;
+		if ( this._settleT > 0 ) return;
+		if ( ! this._looked ) this._firstLook();
+		if ( ! this.traps.set.length ) return;
 		this._settleT = SETTLE_S;
 		// (not the one coming up: it's in the boat's hands)
 		const hauling = this.job && this.job.trap, kept = hauling && this.traps.set.includes( hauling );
@@ -1090,13 +1086,50 @@ export class TrapWork {
 		const events = settle( this.traps, this._T(), { depth: ( x, z ) => this.depthAt( x, z ), pick: app.weatherPick ? app.weatherPick() : null, since: s.weatherSince } );
 		if ( kept ) this.traps.set.push( hauling );
 		if ( ! events.length ) return;
-		for ( const e of events ) if ( e.fate !== 'moved' && e.fate !== 'buoy' && e.mark !== null ) game.state.chart.unmark( e.mark );
+		for ( const e of events ) if ( e.fate === 'buoy' ) this._remark( e.trap );
 		game.state.save();
 		game.state.emit();
 		this._dirty = true;
-		const told = trapsTold( events );
-		if ( told && game.hud && game.hud.showAwayNote ) game.hud.showAwayNote( told );
-		else if ( told ) game.toast( told.join( ' ' ), 6000 );
+		this._told.push( { said: trapsTold( events ), sub: 'After the hurricane' } );
+
+	}
+
+	// (M22) once, as you're here: the traps an older game's hurricanes had, back on your deck (Traps.cleanTraps), told of; and each
+	// one out marked on your chart where it is (an older game's storms dragged some off their marks, and a full chart had no room)
+	_firstLook() {
+
+		this._looked = true;
+		const st = this.game.state, t = this.traps, back = t.back | 0;
+		for ( const trap of t.set ) this._remark( trap );
+		if ( ! back ) return;
+		this._told.push( { said: backTold( back ), sub: 'Your lobster traps', then: () => {
+
+			t.back = 0;
+			st.save();
+
+		} } );
+
+	}
+
+	// (M22) its mark on your chart, where it lies: it's what a trap with no buoy's found by
+	_remark( trap ) {
+
+		const c = this.game.state.chart, m = c.marks.find( ( x ) => x.trap && x.id === trap.mark );
+		if ( m && Math.hypot( m.x - trap.x, m.z - trap.z ) < 3 ) return;
+		if ( m ) c.unmark( m.id );
+		const is = c.mark( trap.x, trap.z, m ? m.day : null, true );
+		if ( is ) trap.mark = is.id;
+
+	}
+
+	// (M22) Marta's notes on them, one at a time, and never over another of hers (her boat's, as you're back: Game.tellAway) or a panel
+	_note() {
+
+		const game = this.game, hud = game.hud, n = this._told[ 0 ];
+		if ( ! n || ! hud || ! hud.showAwayNote || game.awayTold || hud.noteOpen || hud.standOpen || hud.invOpen || hud.catchOpen || ( game.guide && game.guide.open ) ) return;
+		this._told.shift();
+		hud.showAwayNote( n.said, n.sub );
+		if ( n.then ) n.then();
 
 	}
 

@@ -2,7 +2,7 @@ import { FISH, CARAPACE, fishLengthCm } from './FishTable.js';
 import { UPGRADES, nextLevel, fuelOf, fuelPrice } from './Gear.js';
 import { FRESH_H, iceHeld, boxBars, iceSaid } from './Seaworthy.js';
 import { FLEET_CSS, fleetRows, bindFleet, martaSays } from './fleet/FleetPanel.js';
-import { BAIT, TRAP_PRICE, ownedTraps } from './Traps.js';
+import { BAIT, ownedTraps } from './Traps.js';
 import { BAITS, BAIT_IDS, chunksOf } from './Bait.js';
 import { LOOKS, LOOK_NAMES } from '../together/Avatar.js';
 import { NIGHT_BOX, biteHint, orderTerms, orderPlace } from './Orders.js';
@@ -1155,7 +1155,7 @@ export class GameHUD {
 			const at = aboard && a.boatCtl ? a.boatCtl.position : a.camera.position;
 			const named = NAMES.filter( ( n ) => c.named( n.id ) && ! n.peak ).map( namedAs );
 			// ((M16) and the whole chart to look at: ChartMap)
-			body = `<div class="gm-chartmap-slot"></div><div class="gm-shop-row"><span>Mark where you are<small>${ c.marks.length } of ${ MAX_MARKS } marks · on the map and the boat's plotter</small></span><button class="gm-btn" data-mark>Mark here</button></div>`
+			body = `<div class="gm-chartmap-slot"></div><div class="gm-shop-row"><span>Mark where you are<small>${ c.own } of ${ MAX_MARKS } marks · on the map and the boat's plotter</small></span><button class="gm-btn" data-mark>Mark here</button></div>`
 				+ c.marks.map( ( m ) => {
 
 					const leg = legTo( at.x, at.z, m.x, m.z ), far = leg.m < 1852 * 0.2 ? feet( leg.m ) : `${ ( leg.m / 1852 ).toFixed( 1 ) } NM`;
@@ -1520,12 +1520,12 @@ export class GameHUD {
 
 	}
 
-	// (M15) Marta's note: what happened to your boat while you were away (Away.tellOf)
-	showAwayNote( paragraphs ) {
+	// (M15) Marta's note: what happened to your boat while you were away (Away.tellOf) ((M22) or what else it's about, `sub`)
+	showAwayNote( paragraphs, sub = 'While you were away' ) {
 
 		this.noteOpen = true;
 		this.note.innerHTML = `
-			<div class="gm-head"><h2>A note from Marta</h2><p class="gm-sub">While you were away</p></div>
+			<div class="gm-head"><h2>A note from Marta</h2><p class="gm-sub">${ sub }</p></div>
 			<div class="gm-list">${ paragraphs.map( ( p ) => `<p class="gm-note-text">${ escape( p ) }</p>` ).join( '' ) }<p class="gm-note-text">${ EM_DASH } Marta</p></div>
 			<div class="gm-foot"><span></span><button class="gm-btn is-ghost" data-close>${ this.keyed( 'Close', 'E', 'B' ) }</button></div>`;
 		this.note.querySelector( '[data-close]' ).onclick = () => this.closeNote();
@@ -1629,8 +1629,6 @@ GameHUD.prototype.renderShop = function () {
 	const tracks = Object.entries( UPGRADES ), mine = tracks.filter( ( [ , t ] ) => ! t.on ), hers = tracks.filter( ( [ , t ] ) => t.on === s.boat );
 	const rows = `<span class="gm-boat-section">Your gear</span>${ mine.map( track ).join( '' ) }${ hers.length ? `<span class="gm-boat-section">For ${ escape( s.boatName() ) }</span>${ hers.map( track ).join( '' ) }` : '' }`;
 	// ((M19) bait by the trip's lot is Joe's now, and Pearl's: lures are still hers, the Lures track)
-	// ((M16) traps a hurricane's had: Traps.js)
-	const lostTraps = s.traps.lost, trapRow = lostTraps ? `<div class="gm-shop-row"><span>A new lobster trap<small>${ lostTraps } lost to the weather</small></span><button class="gm-btn" data-newtrap ${ TRAP_PRICE > s.money ? 'disabled' : '' }>$${ TRAP_PRICE }</button></div>` : '';
 	// ((M19) trap bait's Joe's now, with the rest of the bait)
 	const greeting = this.closingSoon( v ) ? `I'm shutting at ${ this.at( v.hours[ 1 ] ) }` : martaSays( s ) || v.greeting;
 	const boats = this._shopTab === 'boats';
@@ -1640,7 +1638,7 @@ GameHUD.prototype.renderShop = function () {
 		<div class="gm-head"><h2>${ v.name }</h2>
 		<p class="gm-sub">${ greeting } · You have $${ s.money.toLocaleString() }</p></div>
 		${ tabs }
-		<div class="gm-list">${ boats ? fleetRows( this ) : `${ this.wantedBlock( 'marta', 'Marta\'s after' ) }${ this.findsBlock( 'marta', 'From the beach: she\'ll buy' ) }${ shellShopRow( s ) }${ haulRow }${ towRow }${ repairRow }${ fuelRow }${ trapRow }${ g.daysOut.shopRows() }${ rows }` }</div>
+		<div class="gm-list">${ boats ? fleetRows( this ) : `${ this.wantedBlock( 'marta', 'Marta\'s after' ) }${ this.findsBlock( 'marta', 'From the beach: she\'ll buy' ) }${ shellShopRow( s ) }${ haulRow }${ towRow }${ repairRow }${ fuelRow }${ g.daysOut.shopRows() }${ rows }` }</div>
 		<div class="gm-foot"><span class="gm-sub">${ boats ? 'Boats stay at their berths till you take one out' : 'Upgrades take effect at once' }</span><button class="gm-btn is-ghost" data-close>${ this.keyed( 'Leave', 'E', 'B' ) }</button></div>` );
 	bindFuel();
 	g.daysOut.bindShop( this.stand, () => this.renderShop() );
@@ -1684,13 +1682,6 @@ GameHUD.prototype.renderShop = function () {
 	if ( tb ) tb.onclick = () => {
 
 		this.game.traps.buyBait();
-		this.renderShop();
-
-	};
-	const nt = this.stand.querySelector( '[data-newtrap]' );
-	if ( nt ) nt.onclick = () => {
-
-		this.game.traps.buyNew();
 		this.renderShop();
 
 	};
