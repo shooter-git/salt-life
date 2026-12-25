@@ -7,6 +7,7 @@ import { edgeAt } from './Weather.js';
 import { LEFT, RIGHT, UP, DOWN } from '../core/Glyphs.js';
 import { fuelOf } from './Gear.js';
 import { FLEET } from './fleet/Fleet.js';
+import { BAIT, ownedTraps } from './Traps.js';
 import { iconSvg } from '../ui/ActionIcons.js';
 
 // First-play guide:
@@ -217,6 +218,8 @@ const IN_KAYAK = {
 		kayak: 'Your <b>kayak</b>. <kbd>B</kbd> to shove her off and sit in her. The left stick paddles, further for harder. <kbd>X</kbd> in the seat takes out the rod.',
 		caught: 'Into the cooler (<kbd>Back</kbd>). Her cooler\'s small, so sell to <b>Joe</b> at the fish stand by the pier: he is on the map. Run her up on the sand and step out with <kbd>B</kbd>.',
 	},
+	// (M22) with traps and no bait for them
+	trapBait: 'Your <b>lobster traps</b> bring up about three times as many <b>baited</b>. <b>Joe</b> sells trap bait at his stand, $' + BAIT.price + ' for ' + BAIT.per + ' traps, and from his ice chest when he\'s shut. Load each one at her <b>hauler</b> before you set it.',
 	full: 'Your cooler is <b>full</b>. Sell to Joe, and Marta sells a <b>crate cooler</b> that holds twice as much.',
 	stand: 'A kayak\'s <b>low to the water</b>. A breeze she can take, but past 3 ft of sea or 20 knots of wind she goes over. Paddle for the lee of the island or the nearest beach. If she does go, swim to her: <b>the same key that gets you in rights her</b>, then climbs you back on.',
 	camp: '<b>Pearl\'s fish camp</b>: she buys your catch at ' + Math.round( CAMP.rate * 100 ) + '% of Joe\'s price (she takes it round to market herself). Run the kayak up on her beach.',
@@ -676,6 +679,7 @@ export class Guide {
 		prev.baitN = baitN;
 
 		if ( s.holdKg >= s.stats.holdKg * 0.92 ) this.tip( 'full' );
+		if ( ! s.traps.bait && ! s.traps.baited && ownedTraps( s.upgrades ) ) this.tip( 'trapBait' );
 		// ((M16) what you could have next: Marta's list as your money and your gear come on. Those who started before it get it all at once)
 		// (a lobster boat with no price paid came with the game: someone who was playing before there was a list)
 		const mine = s.owns( 'console' ) || s.owns( 'lobster' ) || s.owns( 'sportfisher' ), kept = s.owns( 'lobster' ) && ! s.fleet.lobster.paid;

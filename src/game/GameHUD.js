@@ -2,7 +2,7 @@ import { FISH, CARAPACE, fishLengthCm } from './FishTable.js';
 import { UPGRADES, nextLevel, fuelOf, fuelPrice } from './Gear.js';
 import { FRESH_H, iceHeld, boxBars, iceSaid } from './Seaworthy.js';
 import { FLEET_CSS, fleetRows, bindFleet, martaSays } from './fleet/FleetPanel.js';
-import { BAIT, ownedTraps } from './Traps.js';
+import { BAIT, baitCovers, baitedAboard, ownedTraps } from './Traps.js';
 import { BAITS, BAIT_IDS, chunksOf } from './Bait.js';
 import { LOOKS, LOOK_NAMES } from '../together/Avatar.js';
 import { NIGHT_BOX, biteHint, orderTerms, orderPlace } from './Orders.js';
@@ -1159,7 +1159,9 @@ export class GameHUD {
 				+ c.marks.map( ( m ) => {
 
 					const leg = legTo( at.x, at.z, m.x, m.z ), far = leg.m < 1852 * 0.2 ? feet( leg.m ) : `${ ( leg.m / 1852 ).toFixed( 1 ) } NM`;
-					return item( `${ m.trap ? 'Trap' : 'Mark' } ${ m.id }`, `${ far } · ${ String( magnetic( leg.bearing ) ).padStart( 3, '0' ) }°${ Number.isFinite( m.day ) ? ` · day ${ m.day + 1 }` : '' }`, '<span class="gm-btns">' + `<button class="gm-mini" data-unmark="${ m.id }">Remove</button></span>` );
+					// ((M22) a trap's: how it is, and no taking off a mark with a trap at it: it's how one with no buoy's found, and it goes as it's hauled)
+					const trap = m.trap ? this.game.traps.markSaid( m.id ) : null;
+					return item( `${ m.trap ? 'Trap' : 'Mark' } ${ m.id }`, `${ far } · ${ String( magnetic( leg.bearing ) ).padStart( 3, '0' ) }°${ trap ? ` · ${ trap }` : Number.isFinite( m.day ) ? ` · day ${ m.day + 1 }` : '' }`, trap ? '' : '<span class="gm-btns">' + `<button class="gm-mini" data-unmark="${ m.id }">Remove</button></span>` );
 
 				} ).join( '' );
 			if ( ! c.marks.length ) body += empty( 'Your chart\'s drawn in where you go: the coast as you see it, the far grounds\' depths as you run over them, each place\'s name as you come to it. Mark a good spot to find it again.' );
@@ -1398,16 +1400,26 @@ export class GameHUD {
 
 	// (M19) Joe's bait and ice (stream STALLS: docs/m19/stalls.md): the bucket's live bait fish for his bait tank's order, ice for
 	// her box, the frozen bait by the lot (and his live shrimp and sardines), trap bait once you've traps. Out of hours, ice from the
-	// chest by his night box, on trust
+	// chest by his night box, on trust ((M22) and trap bait: traps are worked at first light, before he's there)
 	joeBait( box ) {
 
-		const g = this.game, s = g.state;
-		if ( box ) return `<div class="gm-wanted"><span class="gm-wanted-h">His ice chest</span>${ g.daysOut.iceRow( true ) }</div>`;
+		const g = this.game, s = g.state, trap = this.trapBait( box );
+		if ( box ) return `${ trap }<div class="gm-wanted"><span class="gm-wanted-h">His ice chest</span>${ g.daysOut.iceRow( true ) }</div>`;
 		const bq = s.quoteBait( g.saleTerms( this.vendor ) );
 		const bucket = bq && bq.n ? item( `${ FISH[ bq.species ].name }<small class="is-wanted">wanted</small>`, `${ bq.n } live from your bait bucket · $${ bq.each } each`, `<span class="gm-item-val">$${ bq.total }</span>`, `<button class="gm-mini" data-sellbait>Sell ${ bq.n }</button>` ) : '';
 		const lots = BAIT_IDS.filter( ( k ) => BAITS[ k ].price && ! BAITS[ k ].lure && ( ! BAITS[ k ].seller || BAITS[ k ].seller === 'joe' ) ).map( ( k ) => lotRow( s, k ) ).join( '' );
-		const trap = ownedTraps( s.upgrades ) ? `<div class="gm-shop-row"><span>Trap bait · fish heads and cowhide<small>For ${ BAIT.per } traps · bait each at her hauler before it's set · it draws them about ${ BAIT.nights } nights · you have bait for ${ s.traps.bait | 0 }</small></span><button class="gm-btn" data-trapbait ${ BAIT.price > s.money ? 'disabled' : '' }>$${ BAIT.price }</button></div>` : '';
-		return `<div class="gm-wanted"><span class="gm-wanted-h">Bait and ice</span>${ bucket }${ g.daysOut.iceRow() }${ lots }${ trap }</div>`;
+		return `${ trap }<div class="gm-wanted"><span class="gm-wanted-h">Bait and ice</span>${ bucket }${ g.daysOut.iceRow() }${ lots }</div>`;
+
+	}
+
+	// (M17) trap bait, for whoever has traps ((M22) first of what he sells, under a heading of its own, and how far what you've got goes)
+	trapBait( trust ) {
+
+		const s = this.game.state, own = ownedTraps( s.upgrades );
+		if ( ! own ) return '';
+		const has = baitCovers( s.traps, s.upgrades ), loaded = baitedAboard( s.traps, s.upgrades );
+		const you = `${ has ? `You've ${ has }` : 'You\'ve none: a trap with no bait fishes about a third as well' }${ loaded ? ` · ${ loaded } aboard ${ loaded === 1 ? 'is' : 'are' } baited already` : '' }`;
+		return `<div class="gm-wanted"><span class="gm-wanted-h">For your lobster traps</span><div class="gm-shop-row"><span>Trap bait for ${ BAIT.per } traps${ trust ? ' · from his ice chest, on trust' : '' }<small>${ you }</small><small>Fish heads and cowhide, good for about ${ BAIT.nights } nights · load it at her hauler before you set each one</small></span><button class="gm-btn" data-trapbait ${ BAIT.price > s.money ? 'disabled' : '' }>$${ BAIT.price }</button></div></div>`;
 
 	}
 
@@ -1622,14 +1634,14 @@ GameHUD.prototype.renderShop = function () {
 			? `<button class="gm-btn" data-buy="${ key }" ${ next.cost > s.money || needs ? 'disabled' : '' }>$${ next.cost }</button>`
 			: '<span class="gm-have">Top of the line</span>';
 		const needed = needs ? track.needsName || ( /^[A-Z][a-z]/.test( needs.name ) ? needs.name[ 0 ].toLowerCase() + needs.name.slice( 1 ) : needs.name ) : '';
-		return `<div class="gm-shop-row"><span>${ track.name }: ${ next ? next.label : cur.label }<small>${ needs ? `Needs the ${ needed } first` : `Now: ${ cur.label }` }</small></span>${ btn }</div>`;
+		return `<div class="gm-shop-row"><span>${ track.name }: ${ next ? next.label : cur.label }<small>${ needs ? `Needs the ${ needed } first` : `Now: ${ cur.label }` }${ track.note ? ` · ${ track.note }` : '' }</small></span>${ btn }</div>`;
 
 	};
 
 	const tracks = Object.entries( UPGRADES ), mine = tracks.filter( ( [ , t ] ) => ! t.on ), hers = tracks.filter( ( [ , t ] ) => t.on === s.boat );
 	const rows = `<span class="gm-boat-section">Your gear</span>${ mine.map( track ).join( '' ) }${ hers.length ? `<span class="gm-boat-section">For ${ escape( s.boatName() ) }</span>${ hers.map( track ).join( '' ) }` : '' }`;
 	// ((M19) bait by the trip's lot is Joe's now, and Pearl's: lures are still hers, the Lures track)
-	// ((M19) trap bait's Joe's now, with the rest of the bait)
+	// ((M19) trap bait's Joe's now, with the rest of the bait: (M22) said with her traps, Gear's note)
 	const greeting = this.closingSoon( v ) ? `I'm shutting at ${ this.at( v.hours[ 1 ] ) }` : martaSays( s ) || v.greeting;
 	const boats = this._shopTab === 'boats';
 	const tabs = `<div class="gm-tabs" role="tablist">${ [ [ 'gear', 'Gear' ], [ 'boats', 'Boats' ] ].map( ( [ id, label ] ) => `<button class="gm-tab${ boats === ( id === 'boats' ) ? ' is-on' : '' }" role="tab" aria-selected="${ boats === ( id === 'boats' ) }" data-shoptab="${ id }">${ label }</button>` ).join( '' ) }</div>`;
@@ -1675,13 +1687,6 @@ GameHUD.prototype.renderShop = function () {
 	if ( rp ) rp.onclick = () => {
 
 		this.game.repair();
-		this.renderShop();
-
-	};
-	const tb = this.stand.querySelector( '[data-trapbait]' );
-	if ( tb ) tb.onclick = () => {
-
-		this.game.traps.buyBait();
 		this.renderShop();
 
 	};

@@ -7,7 +7,8 @@ import { GameState } from '../src/game/GameState.js';
 import { FISH, CARAPACE } from '../src/game/FishTable.js';
 import { lastHurricane } from '../src/game/Weather.js';
 import { MAX_MARKS } from '../src/game/Chart.js';
-import { BOTTOMS, SOAK, STORM, WARP_M, HAULER_MS, FLOAT, grown, aboardTraps, backTold, baitOne, baitedAboard, bottomAt, buoyColours, buoyOffset, buoyRecord, cleanBuoys, cleanTraps, haulOf, meanCatch, newTraps, nightsIn, ownedTraps, settle, soakOf, touchedBy, trapsTold, whyNot } from '../src/game/Traps.js';
+import { BOTTOMS, SOAK, STORM, WARP_M, HAULER_MS, FLOAT, grown, SEEN, aboardTraps, backTold, baitCovers, baitOne, baitedAboard, bottomAt, buoyColours, buoyGrown, buoyOffset, buoyRecord, cleanBuoys, cleanTraps, haulOf, meanCatch, newTraps, nightsIn, ownedTraps, settle, soakOf, soakSaid, touchedBy, trapsTold, whyNot } from '../src/game/Traps.js';
+import { TrapWork } from '../src/game/TrapWork.js';
 import { MAX, STOW, TRAP, trapColliders, trapGeometry, buoyGeometry, lobsterInTrap } from '../src/world/boat/TrapModel.js';
 import { triangleCount } from '../src/world/boat/GeoKit.js';
 import { HullLines } from '../src/world/boat/HullLines.js';
@@ -235,6 +236,41 @@ ok( [ ...pal ].every( ( c ) => [ FLOAT.orange, FLOAT.yellow ].includes( Number( 
 
 }
 
+// ---- (M22) made out from the helm: drawn bigger with the distance (docs/m22/traps.md: a pixel and lost by 150 m before)
+{
+
+	const k = 360 / Math.tan( 35 * Math.PI / 180 ), phone = 195 / Math.tan( 35 * Math.PI / 180 ), px = ( d, kk = k, mine = true ) => SEEN.across * buoyGrown( d, kk, mine ) / d * kk;
+	ok( buoyGrown( 5, k ) < 1.001 && buoyGrown( 20, k ) < 1.02 && buoyGrown( 40, k ) < 1.2, 'near by, its own size, its band as it was' );
+	let least = Infinity, was = 0, on = true;
+	for ( let d = 5; d <= 300; d += 5 ) {
+
+		const g = buoyGrown( d, k );
+		least = Math.min( least, px( d ) );
+		if ( g < was ) on = false;
+		was = g;
+
+	}
+
+	ok( least >= 4.9 && on && buoyGrown( 5000, k ) === SEEN.most, `never under ${ least.toFixed( 1 ) } px across to 300 m at 1280 x 720, growing smoothly to ${ SEEN.most } times and no more (it was ${ ( SEEN.across / 150 * k ).toFixed( 1 ) } px at 150 m)` );
+	ok( px( 150, phone ) > 4.9 && px( 150, k, false ) > 3.9 && px( 150, k, false ) < px( 150 ), 'on a phone too; someone else\'s a little less than yours' );
+	const crowd = new TrapWork( { app: { tier: 'high', camera: { position: { x: 0, y: 2, z: 0 } }, terrainData: { heightAt: () => - 8 }, settings: { day: 1, timeOfDay: 1 }, together: null }, state: { traps: { set: Array.from( { length: 8 }, ( _, i ) => ( { x: 400 + i, z: 0, T: 0, seed: 1, buoy: true } ) ) } } } );
+	crowd.others = Object.fromEntries( [ 'a', 'b', 'c' ].map( ( id, j ) => [ id, { n: id, b: Array.from( { length: 8 }, ( _, i ) => [ 50 + i * 9, j * 20 ] ) } ] ) );
+	crowd._gather();
+	ok( crowd._near.length === MAX.buoy && crowd._near.filter( ( n ) => n.mine ).length === 8 && crowd._near[ 0 ].d < crowd._near[ 9 ].d, 'with more about than are drawn, all of yours are' );
+
+}
+
+// ---- (M22) its bait, and how long it's soaked, said of one that's down; and how far the bait you have goes
+ok( soakSaid( { bait: false }, { nights: 0.2 } ) === 'not a night down yet · no bait in it' && soakSaid( {}, { nights: 1 } ) === 'a night down · baited' && soakSaid( {}, { nights: 6.2 } ) === '6 nights down · its bait\'s used up', 'baited or not, and how long it\'s been down' );
+{
+
+	const has = ( bait, level ) => baitCovers( { bait }, { traps: level } );
+	ok( has( 0, 3 ) === null && has( 4, 0 ) === null && has( 4, 3 ) === 'bait for 4 traps of your 8' && has( 12, 3 ) === 'bait for 12 traps: all 8 once, and 4 over' && has( 8, 2 ) === 'bait for 8 traps: all 4 twice' && has( 2, 1 ) === 'bait for 2 traps: both once', `how far it goes: ${ has( 12, 3 ) }` );
+	const m = new TrapWork( { app: { settings: { day: 3, timeOfDay: 12 } }, state: { traps: { set: [ { mark: 7, T: 12, buoy: false, bait: false }, { mark: 8, T: 36, buoy: true } ] } } } );
+	ok( m.markSaid( 7 ) === '2 nights down · no bait in it · its buoy\'s gone: dive on it' && m.markSaid( 8 ) === 'a night down · baited' && m.markSaid( 9 ) === null, `said at its mark on the chart: ${ m.markSaid( 7 ) }` );
+
+}
+
 // ---- what's drawn: its budget (6,000 triangles, 3 draw calls), the stow in her hull, walkable colliders
 const L = new HullLines();
 const tris = { trap: triangleCount( trapGeometry() ), buoy: triangleCount( buoyGeometry() ), lobster: triangleCount( lobsterInTrap() ) };
@@ -255,7 +291,6 @@ bs.upgrades.traps = 3;
 ok( baitedAboard( bs.traps, bs.upgrades ) === 0 && ! baitOne( bs.traps, bs.upgrades ), 'with no bait, none baited and none to bait' );
 bs.traps.bait = 3;
 ok( baitOne( bs.traps, bs.upgrades ) && baitOne( bs.traps, bs.upgrades ) && bs.traps.bait === 1 && baitedAboard( bs.traps, bs.upgrades ) === 2, 'two baited, from the bait aboard' );
-const { TrapWork } = await import( '../src/game/TrapWork.js' );
 const toasts = [];
 const bw = new TrapWork( { app: { settings: { day: 3, timeOfDay: 10 }, terrainData: { heightAt: () => - 8 } }, state: bs, tradeDay: 3, toast: ( t ) => toasts.push( t ), keyName: ( k ) => k } );
 for ( let i = 0; i < 3; i ++ ) bw._startSet( 10 + i * 5, 20, 8, 'hard', aboardTraps( bs.traps, bs.upgrades ) );

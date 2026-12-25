@@ -11,9 +11,10 @@ import { lastHurricane } from './Weather.js';
 //   (M17) BAIT, baitSaid( trap, soak ), buyBait( traps, money ) -> what it cost: trap bait, ((M19) Joe's,) used up in a soak
 //   settle( traps, T, env ) -> [ what the hurricanes did ]    trapsTold( events ) -> Marta's paragraphs    ((M22) backTold( n ))
 //   newTraps()  cleanTraps( raw )  ownedTraps( upgrades )  aboardTraps( traps, upgrades )
+//   (M22) soakSaid( trap, soak ), baitCovers( traps, upgrades ): how one that's down is, and how far your bait goes, said
 //   (v2.8.0) baitedAboard( traps, upgrades ), baitOne( traps, upgrades ) -> whether one was: bait loaded into a trap on her deck
 //   (M19) haulS( m, haulerMs ) -> s a trap takes to come up
-//   buoyRecord( ... )  cleanBuoys( raw, now )  buoyOffset( x, z, depth )  buoyColours( id )
+//   buoyRecord( ... )  cleanBuoys( raw, now )  buoyOffset( x, z, depth )  buoyColours( id )  (M22) buoyGrown( d, k, mine )
 
 // 120 ft of warp (the most on a trap: over that the buoy's pulled under); the shallowest it's worth setting in (m); the
 // fastest she can be going and set one, or stay on the hauler (m/s: a walking pace, 3 knots)
@@ -128,6 +129,10 @@ export function meanCatch( q, { days, nights }, baited = true ) {
 
 // (M17) what's said of its bait as it comes up: none in it, or used up, or nothing
 export const baitSaid = ( trap, soak ) => trap.bait === false ? 'no bait in it' : soak.nights >= BAIT.nights ? 'the bait\'s long gone' : '';
+// (M22) and of one still down, wherever it's told of (its mark on your chart, its buoy as you come up to it, the prompt to gaff it):
+// how long it's soaked, and its bait
+export const nightsSaid = ( n ) => n < 0.5 ? 'not a night down yet' : n < 1.5 ? 'a night down' : `${ Math.round( n ) } nights down`;
+export const soakSaid = ( trap, soak ) => `${ nightsSaid( soak.nights ) } · ${ trap.bait === false ? 'no bait in it' : soak.nights >= BAIT.nights ? 'its bait\'s used up' : 'baited' }`;
 
 // (M17) a bag of bait from Marta ((M19) Joe), for BAIT.per traps (traps: the save's): -> what it cost, or 0 if you couldn't
 export function buyBait( traps, money ) {
@@ -348,6 +353,17 @@ export function baitOne( traps, upgrades ) {
 
 }
 
+// (M22) how far the bait you have goes, for whoever's selling it or loading it: 'bait for 12 traps: all 8 once, and 4 over'. A trap's
+// worth is one soak's. None: null
+export function baitCovers( traps, upgrades ) {
+
+	const n = traps.bait | 0, own = ownedTraps( upgrades );
+	if ( n < 1 || own < 1 ) return null;
+	const times = Math.floor( n / own ), over = n % own, all = own === 2 ? 'both' : `all ${ own }`;
+	return `bait for ${ n } trap${ n === 1 ? '' : 's' }${ times ? `: ${ all } ${ times === 1 ? 'once' : times === 2 ? 'twice' : `${ times } times` }${ over ? `, and ${ over } over` : '' }` : ` of your ${ own }` }`;
+
+}
+
 // ---- the buoys everyone sees: portal.save.shared 'buoys', { [ owner's id ]: { v: 1, n: their name, b: [ [ x, z ] ], at:
 // ms } }. Only written by their owner. As in Florida, each owner's buoys are their own colours; no one else's to haul.
 // (v2.8.0) Each a big round float now, bright orange or yellow to be seen far off and among whitecaps (TrapModel.buoyGeometry), and
@@ -372,6 +388,19 @@ export function cleanBuoys( raw, now = Date.now() ) {
 	}
 
 	return out;
+
+}
+
+// (M22) How much bigger than it is a buoy's drawn, `d` m off, so it's still made out: a real 43 cm float's 5 minutes of arc across at
+// 300 m, five times what an eye needs, but on a screen it's under a pixel (at 1280 x 720 one was lost by 150 m: docs/m22/traps.md). So
+// it's never drawn smaller than `least` CSS pixels across (yours, and someone else's a little less), as the flares are (DaysOut), and never
+// over `most` times its size. k: CSS px a radian in the middle of the view (half its height over the tangent of half its angle, so a
+// phone's grow from nearer and a glass's zoom less). True to a few percent inside 30 m at 720 px, and it comes on smoothly
+export const SEEN = { across: 0.43, least: { mine: 5, theirs: 4 }, most: 7 };
+export function buoyGrown( d, k, mine = true ) {
+
+	const px = SEEN.across / Math.max( 0.1, d ) * k, want = ( mine ? SEEN.least.mine : SEEN.least.theirs ) / Math.max( 1e-6, px );
+	return Math.min( SEEN.most, Math.pow( 1 + Math.pow( want, 4 ), 0.25 ) );
 
 }
 
