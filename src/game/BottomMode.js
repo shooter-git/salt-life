@@ -14,7 +14,7 @@ const CSS = /* css */`
 .bm-screen canvas { width: 100%; height: 100%; display: block; }
 .tw-root[data-panel='open'] .bm-screen, html.is-touch .tw-root:has(.bm-screen.is-on) .do-screen { display: none; }
 /* (a phone: up in the left corner, clear of the thumbs, where the deep finder's goes, and big enough to read) */
-html.is-touch .bm-screen { bottom: auto; top: calc(var(--tw-edge) + 64px); width: calc(204 * var(--tw-u)); height: calc(126 * var(--tw-u)); }
+html.is-touch .bm-screen { left: var(--gm-l); bottom: auto; top: calc(var(--tw-edge) + 64px + var(--portal-safe-top, 0px)); width: calc(204 * var(--tw-u)); height: calc(126 * var(--tw-u)); }
 @media (orientation: portrait) { html.is-touch .bm-screen { top: auto; bottom: 30vh; } }
 html.is-touch .tw-root:has(.gm-panel.is-open, .gm-coach.is-on) .bm-screen { display: none; }
 `;
