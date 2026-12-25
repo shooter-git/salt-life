@@ -1,5 +1,5 @@
 import { ELLIPSIS } from '../core/Glyphs.js';
-import { Matrix4, Quaternion, Vector3 } from '../engine/index.js';
+import { Matrix4, Quaternion, Vector2, Vector3 } from '../engine/index.js';
 import { G } from '../core/Globals.js';
 import { FISH, CARAPACE } from './FishTable.js';
 import { feet } from './Units.js';
@@ -8,7 +8,7 @@ import { WORLD } from '../world/WorldLayout.js';
 import { SEABED } from '../world/terrain/SeabedModel.js';
 import { SPRAY } from '../fx/Spray.js';
 import { MAX, TrapMeshes, TRAP, STOW, stowMatrix, stowWear, trapColliders } from '../world/boat/TrapModel.js';
-import { BAIT, BOTTOMS, HAUL_SPEED, haulS, TRAP_PRICE, WARP_M, aboardTraps, baitOne, baitSaid, baitedAboard, bottomAt, buoyColours, buoyOffset, buoyRecord, buyBait, cleanBuoys, haulOf, ownedTraps, settle, soakOf, trapsTold, whyNot } from './Traps.js';
+import { BAIT, BOTTOMS, HAUL_SPEED, haulS, WARP_M, aboardTraps, backTold, baitOne, baitSaid, baitedAboard, bottomAt, buoyColours, buoyGrown, buoyOffset, buoyRecord, buyBait, cleanBuoys, haulOf, nightsSaid, ownedTraps, settle, soakOf, soakSaid, trapsTold, whyNot } from './Traps.js';
 
 // (M16) Lobster traps, at the rail of the boat that has the hauler and davit, and out on the sea (the rules: Traps.js; what's
 // drawn: world/boat/TrapModel.js). Standing by the hauler with one aboard, E sets it over the side where the bottom suits, its warp
@@ -20,28 +20,33 @@ import { BAIT, BOTTOMS, HAUL_SPEED, haulS, TRAP_PRICE, WARP_M, aboardTraps, bait
 // their buoys), so their game does the work at the rail ('trap', from you: set, haul, took one out, stack it; 'trapIs' back:
 // how it went, and what came up in it), and everyone sees it done: her stack on her deck and the work at her rail, out of her
 // owner's poses ('ts', 'tj'), drawn on her copy on every game. Anyone else's buoys are still theirs, not yours to touch.
-//   const w = new TrapWork( game );  w.update( dt, lDown );  w.boatChanged();  w.buyNew()  w.buyBait()
+//   const w = new TrapWork( game );  w.update( dt, lDown );  w.boatChanged();  w.buyBait()
 // (M17) Each set with a trap's worth of bait if you have it (Marta's, (M19) Joe's now: Traps.BAIT), used up in its soak, and said as it comes up.
 // (v2.8.0) Not of itself now: the bait's loaded into a trap on her deck, B at her hauler (or into one hauled, at the rail, before it's
 // stacked), and the baited ones go over first. Her buoys big round floats (TrapModel.buoyGeometry), every one drawn riding the waves
 //   w.asked( body, from, them )  w.told( body, from )  (Together's messages)   w.wire() -> what her owner's poses carry
 
-const NIGHT_SAID = ( n ) => n < 0.5 ? 'not a night down yet' : n < 1.5 ? 'a night down' : `${ Math.round( n ) } nights down`;
 // (v2.8.0) how many of those on her deck are baited, said
 const baitedSaid = ( n, aboard ) => n <= 0 ? 'none baited' : n >= aboard ? ( aboard === 1 ? 'baited' : 'all baited' ) : `${ n } of ${ aboard } baited`;
+// (M22) what the prompt to set one says besides the ground: the ones aboard and baited (which it is that goes over's said first), and
+// the bait there is for the rest, B's to load, or where it's sold
+const aboardSaid = ( n, aboard ) => n <= 0 ? `${ aboard } aboard` : n >= aboard ? ( aboard === 1 ? 'the last aboard' : `${ aboard } aboard, all baited` ) : `${ n } of ${ aboard } baited`;
 const STAND_M = 2.1; // how near the hauler you work it (m, on her deck)
 const GAFF_M = 5.5; // how far off the rail a buoy's reached, with a long gaff (m)
 const FOUND_M = 35; // you're told of your buoy this near (m)
 const LEFT_M = 90; // and again once you've been this far off
-const REACH = { low: [ 240, 45 ], mid: [ 360, 60 ], high: [ 460, 70 ] }; // how far buoys, and traps on the bottom, are drawn (m)
+// how far buoys, and traps on the bottom, are drawn (m) ((M22) the buoys further, 240, 360 and 460 m before: grown with the distance
+// (Traps.buoyGrown), they're made out there now)
+const REACH = { low: [ 450, 45 ], mid: [ 550, 60 ], high: [ 650, 70 ] };
 const ABOARD_M = 90; // and those on her deck
 const BOB_N = 8; // the nearest this many ride the waves each frame ((v2.8.0) the rest too, each looked up every FAR_EVERY frames)
 const FAR_EVERY = 4;
 // (M19) a trap's set only with a crawfish trap permit, a Bahamian's (Gear's trapPermit): what you're told without one
 const NO_PERMIT = 'A trap needs a crawfish trap permit · $50 at Marta\'s';
+const hailKey = ( t ) => `${ t.x },${ t.z }`; // which trap you've been told of
 const SETTLE_S = 15; // how often the weather's reckoned
 
-const _m = new Matrix4(), _n = new Matrix4(), _p = new Vector3(), _q = new Quaternion(), _s = new Vector3( 1, 1, 1 ), _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _y = new Vector3( 0, 1, 0 ), _qi = new Quaternion(), _e = new Vector3();
+const _m = new Matrix4(), _n = new Matrix4(), _p = new Vector3(), _q = new Quaternion(), _s = new Vector3( 1, 1, 1 ), _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _y = new Vector3( 0, 1, 0 ), _qi = new Quaternion(), _e = new Vector3(), _size = new Vector2();
 // a trap's wire, the same on the bottom, on the hauler and for everyone: from where it was set
 const wearAt = ( x, z ) => Math.abs( x * 12.9898 + z * 78.233 ) % 1;
 const ease = ( t ) => t * t * ( 3 - 2 * t );
@@ -141,6 +146,8 @@ export class TrapWork {
 		this._nearT = 0;
 		this._settleT = 2;
 		this._said = new Set();
+		this._told = []; // (M22) Marta's notes on them, waiting to be read: { said, sub, then }
+		this._looked = false;
 		this._hailed = new Set();
 		this._dirty = false;
 		this._shareT = 0;
@@ -156,6 +163,9 @@ export class TrapWork {
 		this._frames = new Map(); // owner's id -> her frame, as a matrix
 		this.baitOffer = null; // (v2.8.0) what B does at her hauler this frame, for the on-screen controls (Actions.offers), or null
 		this._tick = 0;
+		this._frame = 0; // (M22) which frame it is, and what's under her rail in it (under)
+		this._rail = new Vector3();
+		this._under = { frame: - 1, x: 0, z: 0, depth: 0, id: 'sand' };
 
 	}
 
@@ -191,6 +201,7 @@ export class TrapWork {
 
 		const app = this.app, game = this.game;
 		if ( ! app._started || ! app.boat ) return;
+		this._frame ++;
 		this._fit();
 		this._shared( dt );
 		this._reckon( dt );
@@ -233,7 +244,7 @@ export class TrapWork {
 
 		const b = this._boat;
 		if ( this.on ) b.colliders = b.colliders.filter( ( c ) => c.tag !== 'trap' ).concat( trapColliders( b.lines, n ) );
-		if ( n > this._aboard && this._aboard >= 0 && ! this.job ) this.game.toast( `${ n } trap${ n === 1 ? '' : 's' } aboard, on her stern · by the hauler, starboard side, ${ this.game.keyName( 'E' ) } sets one over${ this.traps.bait | 0 ? `, ${ this.game.keyName( 'B' ) } baits one first` : '' }`, 5200 );
+		if ( n > this._aboard && this._aboard >= 0 && ! this.job ) this.game.toast( `${ n } trap${ n === 1 ? '' : 's' } aboard, on her stern · by the hauler, starboard side, ${ this.game.keyName( 'E' ) } sets one over${ this.traps.bait | 0 ? `, ${ this.game.keyName( 'B' ) } baits one first` : baitedAboard( this.traps, this.game.state.upgrades ) ? '' : ' · Joe sells bait for them' }`, 5200 );
 		this._aboard = n;
 
 	}
@@ -242,6 +253,21 @@ export class TrapWork {
 
 		const s = this.app.settings;
 		return islandTime( s.day, s.timeOfDay );
+
+	}
+
+	// (M22) how one that's down is, said: how long it's soaked, and its bait
+	_soaked( trap ) {
+
+		return soakSaid( trap, soakOf( trap, this._T() ) );
+
+	}
+
+	// (M22) what your chart says of a trap's mark (GameHUD's Chart): the same, and its buoy if it's gone; null with no trap of yours there
+	markSaid( id ) {
+
+		const t = this.traps.set.find( ( x ) => x.mark === id );
+		return t ? `${ this._soaked( t ) }${ t.buoy ? '' : ' · its buoy\'s gone: dive on it' }` : null;
 
 	}
 
@@ -270,6 +296,33 @@ export class TrapWork {
 
 	}
 
+	// (M22) where a trap goes over: off the rail by the hauler of the lobster boat you're aboard, yours or (guest work) her owner's; null
+	// aboard neither. And what's under there, { x, z, depth, id }, looked up once a frame: the prompt to set one and her sounder's bottom
+	// mode (BottomMode.js) read this one answer
+	rail() {
+
+		const p = this.app.player;
+		if ( p.mode !== 'boat' && p.mode !== 'deck' ) return null;
+		if ( p.riding ) {
+
+			const crew = this._crewOn();
+			return crew ? p.boat.toWorld( stationsFor( crew.L ).over, this._rail ) : null;
+
+		}
+
+		return this.on && this._boat === this.app.boat ? this._rail.copy( this.at.over ).applyMatrix4( this._boat.group.matrixWorld ) : null;
+
+	}
+
+	under() {
+
+		const at = this.rail(), U = this._under;
+		if ( ! at ) return null;
+		if ( U.frame === this._frame && U.x === at.x && U.z === at.z ) return U;
+		return Object.assign( U, { frame: this._frame, x: at.x, z: at.z, depth: this.depthAt( at.x, at.z ), id: this.bottom( at.x, at.z ) } );
+
+	}
+
 	// ---- what the rail offers
 	_offer( aboard, crew ) {
 
@@ -286,7 +339,8 @@ export class TrapWork {
 
 				if ( Math.hypot( p.deckPos.x - a.stand.x, p.deckPos.z - a.stand.z ) <= STAND_M * 1.5 ) p.prompt = { key: ELLIPSIS, text: `${ j.byName } has the hauler` };
 
-			} else if ( j.kind === 'haul' && j.phase === 'rail' ) this._offerRail( j, p, inp );
+			} else if ( j.kind === 'set' ) p.prompt = { key: ELLIPSIS, text: `Going down, ${ j.bag ? 'baited' : 'no bait in it' }` };
+			else if ( j.kind === 'haul' && j.phase === 'rail' ) this._offerRail( j, p, inp );
 			else if ( j.kind === 'haul' && j.phase === 'up' ) p.prompt = { key: ELLIPSIS, text: 'The hauler\'s bringing it up' };
 			return;
 
@@ -315,7 +369,7 @@ export class TrapWork {
 			if ( c.speed > HAUL_SPEED ) p.prompt = { key: ELLIPSIS, text: 'Your buoy · slow her down to gaff it' };
 			else {
 
-				p.prompt = { key: 'E', text: `Gaff the buoy   ·   ${ NIGHT_SAID( soakOf( best, this._T() ).nights ) }` };
+				p.prompt = { key: 'E', text: `Gaff the buoy   ·   ${ this._soaked( best ) }` };
 				if ( inp.hit( 'KeyE' ) ) this._startHaul( best );
 
 			}
@@ -333,18 +387,18 @@ export class TrapWork {
 
 		// ((v2.8.0) bait into one on her deck: here, at the dock or out, whether or not one can be set)
 		const st = game.state, baited = baitedAboard( this.traps, st.upgrades ), canBait = ( this.traps.bait | 0 ) > 0 && baited < aboard;
-		const baitKey = canBait ? '   ·   B  bait a trap' : '';
+		// ((M22) how many traps' worth is left, and with none for one that wants it, where it's sold)
+		const baitKey = canBait ? `   ·   B  bait a trap (${ this.traps.bait | 0 } left)` : '', none = canBait || baited ? '' : '   ·   no bait: Joe sells it';
 		if ( canBait ) {
 
-			this.baitOffer = 'Bait a trap';
+			this.baitOffer = `Bait a trap (${ this.traps.bait | 0 } left)`;
 			if ( this._baitHit( inp ) ) return this._bait();
 
 		}
 
-		_b.copy( a.over ).applyMatrix4( boat );
-		const depth = this.depthAt( _b.x, _b.z ), id = this.bottom( _b.x, _b.z ), dock = WORLD.boatDock.position;
+		const { x, z, depth, id } = this.under(), dock = WORLD.boatDock.position;
 		// ((M19) a trap's set only with a crawfish trap permit: a Bahamian's, $50 at Marta's)
-		const why = ! game.state.stats.trapPermit ? NO_PERMIT : c.moored || c.hauled ? 'Not at the dock: take her out' : whyNot( { depth, bottom: id, speed: c.speed, dock: Math.hypot( _b.x - dock.x, _b.z - dock.z ) } );
+		const why = ! game.state.stats.trapPermit ? NO_PERMIT : c.moored || c.hauled ? 'Not at the dock: take her out' + none : whyNot( { depth, bottom: id, speed: c.speed, dock: Math.hypot( x - dock.x, z - dock.z ) } );
 		if ( why ) {
 
 			p.prompt = { key: ELLIPSIS, text: why + baitKey };
@@ -352,10 +406,10 @@ export class TrapWork {
 
 		}
 
-		// (the bottom's seen in clear shallow water, and past that on the fish finder)
-		const known = depth < 12 || game.state.stats.finder, B = BOTTOMS[ id ];
-		p.prompt = { key: 'E', text: `Set a trap   ·   ${ known ? `${ feet( depth ) }, ${ B.name }: ${ B.say }` : 'can\'t see the bottom' }   ·   ${ baitedSaid( baited, aboard ) }${ baitKey }` };
-		if ( inp.hit( 'KeyE' ) ) this._startSet( _b.x, _b.z, depth, id, aboard );
+		// (the bottom's seen in clear shallow water, and past that on the fish finder, (M22) or her sounder's bottom mode)
+		const known = depth < 12 || game.state.stats.finder || game.bottom?.on, B = BOTTOMS[ id ];
+		p.prompt = { key: 'E', text: `${ baited ? 'Set a baited trap' : 'Set a trap unbaited' }   ·   ${ known ? `${ feet( depth ) }, ${ B.name }: ${ B.say }` : 'can\'t see the bottom: her sounder\'s bottom mode shows it' }   ·   ${ aboardSaid( baited, aboard ) }${ baitKey }${ none }` };
+		if ( inp.hit( 'KeyE' ) ) this._startSet( x, z, depth, id, aboard );
 
 	}
 
@@ -369,8 +423,8 @@ export class TrapWork {
 
 			const c = crew.o.cur, A = stationsFor( crew.L ), stacked = c.ts | 0;
 			if ( this.helping || this._askT > 0 || c.tj || ! ( c.tk > 0 ) || ( c.tv | 0 ) >= stacked || Math.hypot( p.deckPos.x - A.stand.x, p.deckPos.z - A.stand.z ) > STAND_M ) return;
-			this.baitOffer = 'Bait a trap';
-			p.prompt = { ...pr, text: pr.text + '   ·   B  bait one' };
+			this.baitOffer = `Bait a trap (${ c.tk } left)`;
+			p.prompt = { ...pr, text: pr.text + `   ·   B  bait one (${ c.tk } left)` };
 			if ( this._baitHit( inp ) ) this._ask( crew.o, { k: 'bait' } );
 			return;
 
@@ -379,8 +433,8 @@ export class TrapWork {
 		const a = this.at;
 		if ( ! this.on || p.riding || this.job || ! aboard || ! ( ( this.traps.bait | 0 ) > 0 ) || baitedAboard( this.traps, game.state.upgrades ) >= aboard ) return;
 		if ( Math.hypot( p.deckPos.x - a.stand.x, p.deckPos.z - a.stand.z ) > STAND_M ) return;
-		this.baitOffer = 'Bait a trap';
-		p.prompt = { ...pr, text: pr.text + '   ·   B  bait a trap' };
+		this.baitOffer = `Bait a trap (${ this.traps.bait | 0 } left)`;
+		p.prompt = { ...pr, text: pr.text + `   ·   B  bait a trap (${ this.traps.bait | 0 } left)` };
 		if ( this._baitHit( inp ) ) this._bait();
 
 	}
@@ -440,11 +494,14 @@ export class TrapWork {
 		const b = p.riding ? p.boat.position : this.app.boatCtl.position, skipper = crew ? crew.o.person.id : null;
 		for ( const n of this._near ) {
 
-			const d = Math.hypot( n.bx - b.x, n.bz - b.z ), key = `${ n.bx },${ n.bz }`;
+			// (by where the trap is: its buoy's place shifts with the tide, (M22) and told of it again each time, it hid all else that was said)
+			const d = Math.hypot( n.bx - b.x, n.bz - b.z ), key = hailKey( n );
 			if ( d > LEFT_M ) this._hailed.delete( key );
 			if ( d > FOUND_M || this._hailed.has( key ) ) continue;
 			this._hailed.add( key );
-			if ( n.mine ) this.game.toast( `Your buoy · ${ NIGHT_SAID( soakOf( n.trap, this._T() ).nights ) }${ this.on ? ' · come alongside it, starboard side to' : ' · only the lobster boat can haul it' }`, 3600 );
+			// ((M22) its buoy gone in a hurricane: over it, by its mark)
+			if ( n.mine && ! n.hasBuoy ) this.game.toast( `Your trap's down here, ${ feet( this.depthAt( n.x, n.z ) ) }, its buoy gone · dive on it and tie on another`, 4200 );
+			else if ( n.mine ) this.game.toast( `Your buoy · ${ this._soaked( n.trap ) }${ this.on ? ' · come alongside it, starboard side to' : ' · only the lobster boat can haul it' }`, 3600 );
 			else if ( n.id === skipper ) this.game.toast( `${ n.name || 'Her owner' }'s buoy · alongside it, starboard side to, and you gaff it at her hauler`, 3600 );
 			else this.game.toast( `${ n.name ? `${ n.name }'s` : 'Someone\'s' } buoy · their gear, not yours to touch`, 3000 );
 
@@ -512,17 +569,16 @@ export class TrapWork {
 		}
 
 		// ((v2.8.0) her bait, into one of hers on her deck: her owner's game says if there is any: the pose's tk, tv)
-		const baited = Math.min( stacked, c.tv | 0 ), baitKey = c.tk > 0 && baited < stacked ? '   ·   B  bait one' : '';
+		const baited = Math.min( stacked, c.tv | 0 ), baitKey = c.tk > 0 && baited < stacked ? `   ·   B  bait one (${ c.tk } left)` : '';
 		if ( baitKey ) {
 
-			this.baitOffer = 'Bait a trap';
+			this.baitOffer = `Bait a trap (${ c.tk } left)`;
 			if ( this._baitHit( inp ) ) return this._ask( o, { k: 'bait' } );
 
 		}
 
-		boat.toWorld( A.over, _b );
-		const depth = this.depthAt( _b.x, _b.z ), id = this.bottom( _b.x, _b.z ), dock = WORLD.boatDock.position;
-		const why = whyNot( { depth, bottom: id, speed: way, dock: Math.hypot( _b.x - dock.x, _b.z - dock.z ) } );
+		const { x, z, depth, id } = this.under(), dock = WORLD.boatDock.position;
+		const why = whyNot( { depth, bottom: id, speed: way, dock: Math.hypot( x - dock.x, z - dock.z ) } );
 		if ( why ) {
 
 			p.prompt = { key: ELLIPSIS, text: why.replace( 'Slow her down', 'She\'s to slow down' ).replace( 'take her clear', 'she\'s to be clear' ) + baitKey };
@@ -531,8 +587,8 @@ export class TrapWork {
 		}
 
 		// (the bottom's seen in clear shallow water, and past that on her fish finder)
-		const known = depth < 12 || ( c.dash && c.dash.finder ), B = BOTTOMS[ id ];
-		p.prompt = { key: 'E', text: `Set one of ${ name }'s traps   ·   ${ known ? `${ feet( depth ) }, ${ B.name }: ${ B.say }` : 'can\'t see the bottom' }   ·   ${ stacked } aboard${ baited ? `, ${ baited === stacked ? 'baited' : `${ baited } baited` }` : ', none baited' }${ baitKey }` };
+		const known = depth < 12 || ( c.dash && c.dash.finder ) || this.game.bottom?.on, B = BOTTOMS[ id ];
+		p.prompt = { key: 'E', text: `Set one of ${ name }'s traps${ baited ? ', baited' : ', unbaited' }   ·   ${ known ? `${ feet( depth ) }, ${ B.name }: ${ B.say }` : 'can\'t see the bottom' }   ·   ${ stacked } aboard${ baited ? `, ${ baited === stacked ? 'baited' : `${ baited } baited` }` : ', none baited' }${ baitKey }` };
 		if ( inp.hit( 'KeyE' ) ) this._ask( o, { k: 'set' } );
 
 	}
@@ -699,7 +755,7 @@ export class TrapWork {
 			if ( c.speed > HAUL_SPEED ) return no( 'She\'s going too fast to gaff it' );
 			this._startHaul( t, from, name );
 			game.toast( `${ name } gaffed your buoy`, 2400 );
-			this._tell( from, { k: 'haul', ok: true, t: `Gaffed · ${ NIGHT_SAID( soakOf( t, this._T() ).nights ) } · the hauler's bringing it up` } );
+			this._tell( from, { k: 'haul', ok: true, t: `Gaffed · ${ this._soaked( t ) } · the hauler's bringing it up` } );
 
 		}
 
@@ -779,6 +835,7 @@ export class TrapWork {
 		c.baited = Math.max( 0, n - 1 );
 		const trap = { x: Math.round( x * 10 ) / 10, z: Math.round( z * 10 ) / 10, T: this._T(), at: Date.now(), seed: Math.floor( Math.random() * 2147483647 ), buoy: true, mark: mark ? mark.id : null, seen: this._T(), q: BOTTOMS[ id ].q, size: BOTTOMS[ id ].sizeCm, ...( baited ? {} : { bait: false } ) };
 		c.set.push( trap );
+		this._hailed.add( hailKey( trap ) ); // ((M22) you know that one: told of its buoy, whether it's baited went by unread)
 		st.save();
 		st.emit();
 		this._dirty = true;
@@ -787,16 +844,18 @@ export class TrapWork {
 		this.job = { kind: 'set', t: 0, trap, stow: aboard - 1, bottom: this.app.terrainData.heightAt( x, z ), splashed: false, thrown: false, yaw: trap.seed % 6.28, by, byName: who, bag: baited };
 		const a = this.app.audio;
 		if ( a && a.netReady ) a.netReady();
+		// ((M22) whether it's baited said first, either way)
+		const said = baited ? 'baited' : 'no bait in it: it\'ll fish about a third as well', no = mark ? mark.id : c.set.length;
 		if ( who ) {
 
-			game.toast( `${ who } set one of your traps · ${ mark ? `trap ${ mark.id } on your chart` : 'your chart has no room for its mark' }${ baited ? '' : ' · no bait in it' }`, 3600 );
-			return `${ mark ? `Trap ${ mark.id } on her chart · ${ this.traps.set.length } set` : 'Set · her chart has no room for its mark' }${ baited ? '' : ' · no bait in it: it\'ll fish about a third as well' }`;
+			game.toast( `${ who } set one of your traps, ${ baited ? 'baited' : 'no bait in it' } · trap ${ no } on your chart`, 3600 );
+			return `Trap ${ no } set, ${ said } · ${ this.traps.set.length } out, on her chart`;
 
 		}
 
 		// ((M19) Joe's now. (v2.8.0) And if there's bait aboard, it wanted loading first)
-		const unbaited = trap.bait === false ? ` · no bait in it: it'll fish about a third as well. ${ c.bait | 0 ? `${ game.keyName( 'B' ) } baits the next one first` : 'Joe sells bait' }` : '';
-		game.toast( `${ mark ? `Trap ${ mark.id } on your chart · ${ this.traps.set.length } set, leave it overnight: the first night brings most of it` : 'Your chart has no room for its mark: note where it is' }${ unbaited }`, 3600 + ( unbaited ? 1400 : 0 ) );
+		const next = baited ? 'leave it overnight: the first night brings most of it' : c.bait | 0 ? `${ game.keyName( 'B' ) } baits the next one first` : 'Joe sells bait';
+		game.toast( `Trap ${ no } set, ${ said } · ${ this.traps.set.length } out, on your chart · ${ next }`, baited ? 3600 : 5000 );
 
 	}
 
@@ -947,13 +1006,13 @@ export class TrapWork {
 		// ((guest work) your deckhand's: theirs to take out, into their own hold)
 		if ( j.by ) {
 
-			this._tell( j.by, { k: 'rail', q: j.queue, x: t.x, z: t.z, t: empty || `${ NIGHT_SAID( r.soak.nights ) } · ${ j.queue.filter( ( x ) => x.lobster ).length } lobster${ j.queue.filter( ( x ) => x.lobster ).length === 1 ? '' : 's' } in it${ bait ? ` · ${ bait }` : '' }` } );
+			this._tell( j.by, { k: 'rail', q: j.queue, x: t.x, z: t.z, t: empty || `${ nightsSaid( r.soak.nights ) } · ${ j.queue.filter( ( x ) => x.lobster ).length } lobster${ j.queue.filter( ( x ) => x.lobster ).length === 1 ? '' : 's' } in it${ bait ? ` · ${ bait }` : '' }` } );
 			return;
 
 		}
 
 		if ( empty ) game.toast( empty, 3000 );
-		else if ( bait ) game.toast( `${ NIGHT_SAID( r.soak.nights ) } · ${ bait }`, 2600 ); // ((M17) why it's few)
+		else if ( bait ) game.toast( `${ nightsSaid( r.soak.nights ) } · ${ bait }`, 2600 ); // ((M17) why it's few)
 
 	}
 
@@ -1056,19 +1115,6 @@ export class TrapWork {
 
 	}
 
-	// ---- Marta's: a new trap for one lost
-	buyNew() {
-
-		const st = this.game.state;
-		if ( ! this.traps.lost || st.money < TRAP_PRICE ) return false;
-		st.money -= TRAP_PRICE;
-		this.traps.lost --;
-		st.save();
-		st.emit();
-		return true;
-
-	}
-
 	// ---- the weather on them, and a word as a hurricane comes
 	_reckon( dt ) {
 
@@ -1077,12 +1123,17 @@ export class TrapWork {
 		if ( news && this.traps.set.length && news.stage === 'warning' && ! this._said.has( news.onset ) ) {
 
 			this._said.add( news.onset );
-			game.toast( `You've ${ this.traps.set.length } trap${ this.traps.set.length === 1 ? '' : 's' } out · a hurricane takes or drags them, the shallowest worst · haul them while you can`, 5600 );
+			// ((M22) none's lost or moved now: a buoy can go, and what's in it)
+			const one = this.traps.set.length === 1;
+			game.toast( `You've ${ this.traps.set.length } trap${ one ? '' : 's' } out · ${ one ? 'it\'ll stay where it\'s' : 'they\'ll stay where they\'re' } set, but a hurricane can take ${ one ? 'its buoy' : 'buoys' } and what's in ${ one ? 'it' : 'them' }, the shallowest first`, 5600 );
 
 		}
 
+		this._note();
 		this._settleT -= dt;
-		if ( this._settleT > 0 || ! this.traps.set.length ) return;
+		if ( this._settleT > 0 ) return;
+		if ( ! this._looked ) this._firstLook();
+		if ( ! this.traps.set.length ) return;
 		this._settleT = SETTLE_S;
 		// (not the one coming up: it's in the boat's hands)
 		const hauling = this.job && this.job.trap, kept = hauling && this.traps.set.includes( hauling );
@@ -1090,13 +1141,50 @@ export class TrapWork {
 		const events = settle( this.traps, this._T(), { depth: ( x, z ) => this.depthAt( x, z ), pick: app.weatherPick ? app.weatherPick() : null, since: s.weatherSince } );
 		if ( kept ) this.traps.set.push( hauling );
 		if ( ! events.length ) return;
-		for ( const e of events ) if ( e.fate !== 'moved' && e.fate !== 'buoy' && e.mark !== null ) game.state.chart.unmark( e.mark );
+		for ( const e of events ) if ( e.fate === 'buoy' ) this._remark( e.trap );
 		game.state.save();
 		game.state.emit();
 		this._dirty = true;
-		const told = trapsTold( events );
-		if ( told && game.hud && game.hud.showAwayNote ) game.hud.showAwayNote( told );
-		else if ( told ) game.toast( told.join( ' ' ), 6000 );
+		this._told.push( { said: trapsTold( events ), sub: 'After the hurricane' } );
+
+	}
+
+	// (M22) once, as you're here: the traps an older game's hurricanes had, back on your deck (Traps.cleanTraps), told of; and each
+	// one out marked on your chart where it is (an older game's storms dragged some off their marks, and a full chart had no room)
+	_firstLook() {
+
+		this._looked = true;
+		const st = this.game.state, t = this.traps, back = t.back | 0;
+		for ( const trap of t.set ) this._remark( trap );
+		if ( ! back ) return;
+		this._told.push( { said: backTold( back ), sub: 'Your lobster traps', then: () => {
+
+			t.back = 0;
+			st.save();
+
+		} } );
+
+	}
+
+	// (M22) its mark on your chart, where it lies: it's what a trap with no buoy's found by
+	_remark( trap ) {
+
+		const c = this.game.state.chart, m = c.marks.find( ( x ) => x.trap && x.id === trap.mark );
+		if ( m && Math.hypot( m.x - trap.x, m.z - trap.z ) < 3 ) return;
+		if ( m ) c.unmark( m.id );
+		const is = c.mark( trap.x, trap.z, m ? m.day : null, true );
+		if ( is ) trap.mark = is.id;
+
+	}
+
+	// (M22) Marta's notes on them, one at a time, and never over another of hers (her boat's, as you're back: Game.tellAway) or a panel
+	_note() {
+
+		const game = this.game, hud = game.hud, n = this._told[ 0 ];
+		if ( ! n || ! hud || ! hud.showAwayNote || game.awayTold || hud.noteOpen || hud.standOpen || hud.invOpen || hud.catchOpen || ( game.guide && game.guide.open ) ) return;
+		this._told.shift();
+		hud.showAwayNote( n.said, n.sub );
+		if ( n.then ) n.then();
 
 	}
 
@@ -1170,6 +1258,13 @@ export class TrapWork {
 		}
 
 		list.sort( ( a, b ) => a.d - b.d );
+		// ((M22) with more about than are drawn, yours before the others' furthest)
+		if ( list.length > MAX.buoy ) {
+
+			let room = MAX.buoy - list.filter( ( n ) => n.mine ).length;
+			this._near = list.filter( ( n ) => n.mine || room -- > 0 );
+
+		}
 
 	}
 
@@ -1211,6 +1306,7 @@ export class TrapWork {
 		let bobbing = 0;
 		const time = G.time.value, q = app.query, tq = q ? q.resultTime : 0;
 		this._tick = ( this._tick + 1 ) % FAR_EVERY;
+		const k = app.renderer.getSize( _size ).y / 2 / Math.tan( app.camera.fov * Math.PI / 360 );
 		for ( const n of this._near ) {
 
 			const t = n.trap, theirs = t ? null : this._theirJob( n );
@@ -1224,7 +1320,7 @@ export class TrapWork {
 			const rides = bobbing < BOB_N;
 			if ( ! rides && q && bobbing < MAX.buoy && ( n.h === null || ( bobbing + this._tick ) % FAR_EVERY === 0 ) ) n.h = q.heightAt( n.bx, n.bz, tq );
 			bobbing ++;
-			this._drawBuoy( M, n.bx, n.bz, n.x, n.bottom + TRAP.H, n.z, n.colours, n.yaw, rides, time, q, tq, sea, rides ? null : n.h );
+			this._drawBuoy( M, n.bx, n.bz, n.x, n.bottom + TRAP.H, n.z, n.colours, n.yaw, rides, time, q, tq, sea, rides ? null : n.h, buoyGrown( Math.hypot( n.bx - cam.x, sea - cam.y, n.bz - cam.z ), k, n.mine ) );
 
 		}
 
@@ -1317,16 +1413,16 @@ export class TrapWork {
 
 	}
 
-	// (h: its height on the waves, if it's been looked up)
-	_drawBuoy( M, x, z, tx, ty, tz, colours, yaw, rides, time, q, tq, sea, h = null ) {
+	// (h: its height on the waves, if it's been looked up; (M22) grown: how much bigger than it is, far off: Traps.buoyGrown)
+	_drawBuoy( M, x, z, tx, ty, tz, colours, yaw, rides, time, q, tq, sea, h = null, grown = 1 ) {
 
 		if ( h === null ) h = rides && q ? q.heightAt( x, z, tq ) : sea + Math.sin( time * 0.9 + x ) * 0.12;
 		const lean = 0.09;
 		_q.setFromAxisAngle( _a.set( Math.cos( time * 0.7 + x ), 0, Math.sin( time * 0.53 + z ) ).normalize(), lean * Math.sin( time * 1.1 + z ) );
 		_q.multiply( _qi.setFromAxisAngle( _y, yaw ) );
 		_p.set( x, h, z );
-		_m.compose( _p, _q, _s );
-		_e.set( tx - x, ty - h, tz - z ).applyQuaternion( _qi.copy( _q ).invert() );
+		_m.compose( _p, _q, _c.setScalar( grown ) );
+		_e.set( tx - x, ty - h, tz - z ).applyQuaternion( _qi.copy( _q ).invert() ).divideScalar( grown );
 		M.buoy( _m, colours, _e );
 
 	}

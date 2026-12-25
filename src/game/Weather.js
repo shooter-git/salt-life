@@ -1064,7 +1064,7 @@ export function lastHurricane( T, back = 0, pick = null, since = 0 ) {
 
 		const half = tsHalf( h ), onset = h.tc - half, ends = h.tc + half;
 		if ( onset > T || ends < T - back || ( best && h.tc < best.tc ) ) continue;
-		best = { tc: h.tc, onset, ends, vmax: h.vmax, rmax: h.rmax, d: h.d, key: pick === 'hurricane' ? `picked:${ since }` : `h:${ h.i }` };
+		best = { tc: h.tc, onset, ends, vmax: h.vmax, rmax: h.rmax, d: h.d, cat: h.cat, key: pick === 'hurricane' ? `picked:${ since }` : `h:${ h.i }` };
 
 	}
 

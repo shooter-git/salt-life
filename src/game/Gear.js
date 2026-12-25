@@ -233,7 +233,8 @@ export const UPGRADES = {
 	// (M16) lobster traps, each with its warp and buoy (Traps.js): for the hauler and davit only she has, so they're hers.
 	// About $70 each, as a wire trap, 120 ft of warp and a buoy cost. unlock: false, what the sportfisher's unlock doesn't
 	// ask for
-	traps: { name: 'Lobster traps', on: 'lobster', unlock: false, levels: [
+	// ((M22) note: said with the track at Marta's)
+	traps: { name: 'Lobster traps', on: 'lobster', unlock: false, note: 'Joe sells the bait for them', levels: [
 		{ cost: 0, label: 'None', traps: 0 },
 		{ cost: 140, label: '2 wire traps, warp and buoys', traps: 2 },
 		{ cost: 140, label: '4 wire traps, warp and buoys', traps: 4 },

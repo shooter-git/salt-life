@@ -1,6 +1,6 @@
 import { FISH, fishWeightKg } from './FishTable.js';
 import { UPGRADES } from './Gear.js';
-import { lastHurricane, categoryOf, weatherAt, towardOf } from './Weather.js';
+import { lastHurricane } from './Weather.js';
 
 // (M16) Lobster traps, as the rules have them: where one may be set and how the bottom suits it, what's in it after
 // its soak, what a hurricane does to it, and what the save and the group's save keep. Pure (no three.js), for the tests
@@ -9,11 +9,12 @@ import { lastHurricane, categoryOf, weatherAt, towardOf } from './Weather.js';
 //   whyNot( { depth, bottom, speed, dock } ) -> null, or why one can't be set here
 //   soakOf( trap, T, now ) -> { hours, days, nights }    grown( nights )    meanCatch( q, soak, baited )    haulOf( trap, q, sizeCm, T, now ) -> what comes up
 //   (M17) BAIT, baitSaid( trap, soak ), buyBait( traps, money ) -> what it cost: trap bait, ((M19) Joe's,) used up in a soak
-//   settle( traps, T, env ) -> [ what the hurricanes did ]    trapsTold( events ) -> Marta's paragraphs
+//   settle( traps, T, env ) -> [ what the hurricanes did ]    trapsTold( events ) -> Marta's paragraphs    ((M22) backTold( n ))
 //   newTraps()  cleanTraps( raw )  ownedTraps( upgrades )  aboardTraps( traps, upgrades )
+//   (M22) soakSaid( trap, soak ), baitCovers( traps, upgrades ): how one that's down is, and how far your bait goes, said
 //   (v2.8.0) baitedAboard( traps, upgrades ), baitOne( traps, upgrades ) -> whether one was: bait loaded into a trap on her deck
 //   (M19) haulS( m, haulerMs ) -> s a trap takes to come up
-//   buoyRecord( ... )  cleanBuoys( raw, now )  buoyOffset( x, z, depth )  buoyColours( id )
+//   buoyRecord( ... )  cleanBuoys( raw, now )  buoyOffset( x, z, depth )  buoyColours( id )  (M22) buoyGrown( d, k, mine )
 
 // 120 ft of warp (the most on a trap: over that the buoy's pulled under); the shallowest it's worth setting in (m); the
 // fastest she can be going and set one, or stay on the hauler (m/s: a walking pace, 3 knots)
@@ -28,8 +29,6 @@ export const HAULER_MS = 1.2;
 // (M19) how long a trap takes to come up from `m` below her block (s), on her hauler (m/s: Gear's haulerMs, the bigger head and
 // pump's 1.9: a Hydro-Slave 12 in head on an 11 gpm pump, 380 ft a minute, derived: docs/m19/sources-boats-bait.md, section 6)
 export const haulS = ( m, ms = HAULER_MS ) => Math.max( 1, m / ( ms > 0 ? ms : HAULER_MS ) );
-// what Marta asks for a trap to replace one lost, with its warp and buoy
-export const TRAP_PRICE = 70;
 
 // The bottoms: how well each fishes (q: of the best's), and how its lobsters run in length against the reef's (cm):
 // the grass and the mangroves are the nurseries, full of shorts (NOAA Fisheries' species page: nearshore nurseries)
@@ -130,6 +129,10 @@ export function meanCatch( q, { days, nights }, baited = true ) {
 
 // (M17) what's said of its bait as it comes up: none in it, or used up, or nothing
 export const baitSaid = ( trap, soak ) => trap.bait === false ? 'no bait in it' : soak.nights >= BAIT.nights ? 'the bait\'s long gone' : '';
+// (M22) and of one still down, wherever it's told of (its mark on your chart, its buoy as you come up to it, the prompt to gaff it):
+// how long it's soaked, and its bait
+export const nightsSaid = ( n ) => n < 0.5 ? 'not a night down yet' : n < 1.5 ? 'a night down' : `${ Math.round( n ) } nights down`;
+export const soakSaid = ( trap, soak ) => `${ nightsSaid( soak.nights ) } · ${ trap.bait === false ? 'no bait in it' : soak.nights >= BAIT.nights ? 'its bait\'s used up' : 'baited' }`;
 
 // (M17) a bag of bait from Marta ((M19) Joe), for BAIT.per traps (traps: the save's): -> what it cost, or 0 if you couldn't
 export function buyBait( traps, money ) {
@@ -223,12 +226,13 @@ export function haulOf( trap, q, sizeCm, depth, T, now = Date.now() ) {
 
 }
 
-// ---- what a hurricane does. Irma (Category 4) took or moved about 43% of the Keys' traps, those it moved 3.5 to 8 miles
-// and some 18; some men lost up to 90%. Waves reach down less the deeper it is. How many of those at a depth it
-// touches, by its category: moved far less than a Category 4's by the island's Category 1s and 2s, and of them about half
-// lost, the others found moved, or with the buoy gone (warp chafed through) and the trap where it was. A moved one
-// that fetches up ashore, or past its warp's reach, is lost too
-export const STORM = { touched: [ 0.35, 0.15, 0.1 ], reach: [ 10, 6 ], lost: 0.45, moved: 0.4, m: [ 250, 900 ], perCat: [ 0.6, 0.4 ] };
+// ---- what a hurricane does. (M22) A pot stays where it was set, whatever the storm (docs/M22.md, the user's: what's been paid for is
+// kept), so what M16 took from Irma's traps, lost, dragged off or ashore, is gone. What it still does: its waves reach down to some, the
+// fewer the deeper they're set (`touched`, `reach`: their share at a depth, by its category), and one they reach has its door knocked
+// open, so what was in it gets out and it's fishing from new; and of those, `buoy` have the warp chafed through and the buoy gone. That
+// trap's down at its mark still, and a diver ties on another (TrapWork). The share's judgement: a big one on the shallows has about two
+// buoys in five, as Irma (Category 4) had two traps in five of the Keys'
+export const STORM = { touched: [ 0.35, 0.15, 0.1 ], reach: [ 10, 6 ], buoy: 0.5 };
 
 export function touchedBy( cat, depth ) {
 
@@ -237,13 +241,13 @@ export function touchedBy( cat, depth ) {
 
 }
 
-// Each trap on the sea, from when it was last reckoned to T, for every hurricane whose eye has passed: its fate, the same
-// for everyone (its seed and the storm's). traps: the save's. env: { depth( x, z ) -> m (< 0 ashore), pick, since, now }.
-// -> [ { fate: 'lost' | 'ashore' | 'deep' | 'moved' | 'buoy', x, z, to: { x, z }, m, mark } ]
+// Each trap on the sea, from when it was last reckoned to T, for every hurricane whose eye has passed: what it did, the same for
+// everyone (the trap's seed and the storm's). traps: the save's. env: { depth( x, z ) -> m, pick, since, now }.
+// -> [ { fate: 'buoy' (gone) | 'open' (only knocked open), trap, mark } ]. None's ever lost or moved ((M22))
 export function settle( traps, T, env ) {
 
 	const { depth, pick = null, since = 0, now = Date.now() } = env, events = [];
-	for ( const t of [ ...traps.set ] ) {
+	for ( const t of traps.set ) {
 
 		const from = Number.isFinite( t.seen ) ? t.seen : t.T;
 		t.seen = Math.max( from, T );
@@ -258,40 +262,16 @@ export function settle( traps, T, env ) {
 
 		for ( const h of storms ) {
 
-			if ( ! traps.set.includes( t ) ) break;
-			const cat = Math.max( 1, categoryOf( h ) || 1 ), d = depth( t.x, t.z ), r = randoms( t.seed ^ stringHash( String( h.key ) ) );
-			if ( r() >= touchedBy( cat, Math.max( 0, d ) ) ) continue;
+			const r = randoms( t.seed ^ stringHash( String( h.key ) ) );
+			if ( r() >= touchedBy( Math.max( 1, h.cat || 1 ), Math.max( 0, depth( t.x, t.z ) ) ) ) continue;
+			// (bait used up before it came isn't bait again for the soak starting over)
+			if ( t.bait !== false && nightsIn( t.T, h.tc ) >= BAIT.nights ) t.bait = false;
 			t.T = h.tc;
 			t.at = now;
-			const f = r(), ev = { fate: 'buoy', x: t.x, z: t.z, to: { x: t.x, z: t.z }, m: 0, mark: t.mark ?? null };
-			events.push( ev );
-			if ( f < STORM.lost ) {
-
-				ev.fate = 'lost';
-				lose( traps, t );
-
-			} else if ( f < STORM.lost + STORM.moved ) {
-
-				const toward = towardOf( weatherAt( h.tc, pick, since ).windAngle || 0, { x: 0, y: 0 } );
-				const m = ( STORM.m[ 0 ] + r() * STORM.m[ 1 ] ) * ( STORM.perCat[ 0 ] + STORM.perCat[ 1 ] * cat ), a = ( r() - 0.5 ) * 1.4, c = Math.cos( a ), s = Math.sin( a );
-				const x = t.x + ( toward.x * c - toward.y * s ) * m, z = t.z + ( toward.x * s + toward.y * c ) * m, there = depth( x, z );
-				ev.to = { x, z };
-				ev.m = m;
-				if ( there < 0.5 || there > WARP_M ) {
-
-					ev.fate = there < 0.5 ? 'ashore' : 'deep';
-					lose( traps, t );
-
-				} else {
-
-					ev.fate = 'moved';
-					t.x = round( x );
-					t.z = round( z );
-					t.q = null; // (on another bottom now: TrapWork reads it again)
-
-				}
-
-			} else t.buoy = false;
+			const cut = t.buoy && r() < STORM.buoy, was = events.find( ( e ) => e.trap === t );
+			if ( cut ) t.buoy = false;
+			if ( was ) was.fate = cut ? 'buoy' : was.fate;
+			else events.push( { fate: cut ? 'buoy' : 'open', trap: t, mark: t.mark ?? null } );
 
 		}
 
@@ -301,13 +281,6 @@ export function settle( traps, T, env ) {
 
 }
 
-const lose = ( traps, t ) => {
-
-	traps.set.splice( traps.set.indexOf( t ), 1 );
-	traps.lost ++;
-
-};
-
 const stringHash = ( s ) => {
 
 	let h = 0x811c9dc5;
@@ -316,35 +289,28 @@ const stringHash = ( s ) => {
 
 };
 
-const WINDS = [ 'north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west' ];
-const farOff = ( m ) => m < 500 ? `${ Math.round( m / 0.3048 / 100 ) * 100 } ft` : m < 1400 ? 'half a mile' : m < 2300 ? 'a mile' : `${ Math.round( m / 1852 ) } miles`;
 const said = ( n, one, more ) => n === 1 ? one : more.replace( '#', n );
 
 // Marta's words on what a hurricane did to your traps: her note's paragraphs, or null with nothing to say
 export function trapsTold( events ) {
 
 	if ( ! events.length ) return null;
-	const out = [];
-	const of = ( ...fates ) => events.filter( ( e ) => fates.includes( e.fate ) );
-	const lost = of( 'lost', 'ashore', 'deep' ).length;
-	if ( lost ) out.push( `${ said( lost, 'One of your traps is', '# of your traps are' ) } gone in the hurricane${ of( 'ashore' ).length ? ', and I saw what was left of one up on the rocks' : '' }. I've new ones at $${ TRAP_PRICE }.` );
-	for ( const e of of( 'moved' ) ) {
-
-		const dir = WINDS[ ( ( Math.round( Math.atan2( e.to.x - e.x, e.z - e.to.z ) / ( Math.PI / 4 ) ) % 8 ) + 8 ) % 8 ];
-		out.push( `One of your buoys came up ${ farOff( e.m ) } ${ dir } of your mark. It dragged its trap there.` );
-
-	}
-
-	const cut = of( 'buoy' ).length;
-	if ( cut ) out.push( `${ said( cut, 'One of your buoys', '# of your buoys' ) } went with the warp chafed through. The trap${ cut > 1 ? 's are' : '\'s' } still down at your mark${ cut > 1 ? 's' : '' }: dive on ${ cut > 1 ? 'them' : 'it' } and tie on another.` );
+	const out = [], cut = events.filter( ( e ) => e.fate === 'buoy' ).length, open = events.length - cut;
+	if ( cut ) out.push( `${ said( cut, 'One of your buoys', '# of your buoys' ) } went in the hurricane, the warp chafed through. The trap${ cut > 1 ? 's are' : '\'s' } still down where you set ${ cut > 1 ? 'them, at their marks on your chart: dive on them' : 'it, at its mark on your chart: dive on it' } and tie on another.` );
+	if ( open ) out.push( `The sea got down to ${ said( open, 'one', '#' ) } ${ cut ? 'more' : 'of your traps' } and knocked ${ open > 1 ? 'them' : 'it' } open. ${ open > 1 ? 'They haven\'t' : 'It hasn\'t' } shifted, but what was in ${ open > 1 ? 'them' : 'it' } got out, and ${ open > 1 ? 'they\'ve' : 'it\'s' } been fishing afresh since.` );
 	return out;
 
 }
 
+// (M22) and on those an older game's hurricanes had, `n` of them, back on your deck: told once
+export const backTold = ( n ) => [ n === 1 ? 'The trap a hurricane took off you has turned up, and it\'s back aboard the lobster boat with a new warp and buoy, nothing to pay.' : `The ${ n } traps the hurricanes took off you have turned up, and they're back aboard the lobster boat with new warps and buoys, nothing to pay.`,
+	'And from here on a trap stays where you set it, whatever blows through.' ];
+
 // ---- the save, per player: { set: [ { x, z, T: the island's time set, at: ms set, seed, buoy, mark: chart mark's id,
-// seen: reckoned to, q, size: its bottom's, (M17) bait: false if it was set with none } ], lost: how many a storm's had that you've
-// not replaced, (M17) bait: how many traps' worth of bait you have, (v2.8.0) baited: how many of those on her deck have theirs in }
-export const newTraps = () => ( { set: [], lost: 0, bait: 0, baited: 0 } );
+// seen: reckoned to, q, size: its bottom's, (M17) bait: false if it was set with none } ], (M17) bait: how many traps' worth of bait you
+// have, (v2.8.0) baited: how many of those on her deck have theirs in, (M22) back: how many an older game's storms had lost (its
+// `lost`), back on her deck and not told of yet }
+export const newTraps = () => ( { set: [], bait: 0, baited: 0, back: 0 } );
 
 const round = ( v ) => Math.round( v * 10 ) / 10;
 
@@ -352,9 +318,11 @@ export function cleanTraps( raw ) {
 
 	const out = newTraps();
 	if ( ! raw || typeof raw !== 'object' ) return out;
-	out.lost = Number.isInteger( raw.lost ) && raw.lost > 0 ? raw.lost : 0;
-	out.bait = Number.isInteger( raw.bait ) && raw.bait > 0 ? Math.min( raw.bait, 999 ) : 0;
-	out.baited = Number.isInteger( raw.baited ) && raw.baited > 0 ? Math.min( raw.baited, UPGRADES.traps.levels.at( - 1 ).traps ) : 0;
+	const most = UPGRADES.traps.levels.at( - 1 ).traps, count = ( n, max ) => Number.isInteger( n ) && n > 0 ? Math.min( n, max ) : 0;
+	out.bait = count( raw.bait, 999 );
+	out.baited = count( raw.baited, most );
+	// ((M22) a storm's losses are the player's again: only the telling of it's kept)
+	out.back = Math.min( most, count( raw.back, most ) + count( raw.lost, most ) );
 	for ( const t of Array.isArray( raw.set ) ? raw.set : [] ) {
 
 		if ( ! t || ! Number.isFinite( t.x ) || ! Number.isFinite( t.z ) || ! Number.isFinite( t.T ) ) continue;
@@ -363,14 +331,14 @@ export function cleanTraps( raw ) {
 
 	}
 
-	out.set = out.set.slice( 0, UPGRADES.traps.levels.at( - 1 ).traps );
+	out.set = out.set.slice( 0, most );
 	return out;
 
 }
 
 // how many you've bought (whichever boat you're in: they're the lobster boat's), and how many are on her deck
 export const ownedTraps = ( upgrades ) => UPGRADES.traps.levels[ Math.max( 0, Math.min( UPGRADES.traps.levels.length - 1, upgrades.traps | 0 ) ) ].traps;
-export const aboardTraps = ( traps, upgrades ) => Math.max( 0, ownedTraps( upgrades ) - traps.set.length - traps.lost );
+export const aboardTraps = ( traps, upgrades ) => Math.max( 0, ownedTraps( upgrades ) - traps.set.length );
 
 // (v2.8.0) Bait's loaded into a trap on her deck, one at a time, as a trapper baits his before he sets them or as he re-baits one
 // hauled at the rail (TrapWork, B at her hauler): a trap's set baited only if it was, the baited ones first. How many of those
@@ -382,6 +350,17 @@ export function baitOne( traps, upgrades ) {
 	traps.bait = ( traps.bait | 0 ) - 1;
 	traps.baited = baitedAboard( traps, upgrades ) + 1;
 	return true;
+
+}
+
+// (M22) how far the bait you have goes, for whoever's selling it or loading it: 'bait for 12 traps: all 8 once, and 4 over'. A trap's
+// worth is one soak's. None: null
+export function baitCovers( traps, upgrades ) {
+
+	const n = traps.bait | 0, own = ownedTraps( upgrades );
+	if ( n < 1 || own < 1 ) return null;
+	const times = Math.floor( n / own ), over = n % own, all = own === 2 ? 'both' : `all ${ own }`;
+	return `bait for ${ n } trap${ n === 1 ? '' : 's' }${ times ? `: ${ all } ${ times === 1 ? 'once' : times === 2 ? 'twice' : `${ times } times` }${ over ? `, and ${ over } over` : '' }` : ` of your ${ own }` }`;
 
 }
 
@@ -409,6 +388,19 @@ export function cleanBuoys( raw, now = Date.now() ) {
 	}
 
 	return out;
+
+}
+
+// (M22) How much bigger than it is a buoy's drawn, `d` m off, so it's still made out: a real 43 cm float's 5 minutes of arc across at
+// 300 m, five times what an eye needs, but on a screen it's under a pixel (at 1280 x 720 one was lost by 150 m: docs/m22/traps.md). So
+// it's never drawn smaller than `least` CSS pixels across (yours, and someone else's a little less), as the flares are (DaysOut), and never
+// over `most` times its size. k: CSS px a radian in the middle of the view (half its height over the tangent of half its angle, so a
+// phone's grow from nearer and a glass's zoom less). True to a few percent inside 30 m at 720 px, and it comes on smoothly
+export const SEEN = { across: 0.43, least: { mine: 5, theirs: 4 }, most: 7 };
+export function buoyGrown( d, k, mine = true ) {
+
+	const px = SEEN.across / Math.max( 0.1, d ) * k, want = ( mine ? SEEN.least.mine : SEEN.least.theirs ) / Math.max( 1e-6, px );
+	return Math.min( SEEN.most, Math.pow( 1 + Math.pow( want, 4 ), 0.25 ) );
 
 }
 

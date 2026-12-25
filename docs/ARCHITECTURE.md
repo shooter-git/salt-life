@@ -972,12 +972,14 @@ The rest of it:
 
 (M16) The lobster boat's, with her hauler and davit. [traps.md](m16/traps.md).
 
-- `game/Traps.js` (pure) is the rules: where one may be set and how the bottom suits it (`bottomAt`, `whyNot`), what's in it after its soak (`soakOf`, `haulOf`; (M17) `grown`, Austin's (n/14)^0.1 of the two weeks' catch), what a hurricane does (`settle`), and what the save keeps (`cleanTraps`, `buoyRecord`). Soaking goes by the island's clock, so a real day away is a day's soak.
+- `game/Traps.js` (pure) is the rules: where one may be set and how the bottom suits it (`bottomAt`, `whyNot`), what's in it after its soak (`soakOf`, `haulOf`; (M17) `grown`, Austin's (n/14)^0.1 of the two weeks' catch), what a hurricane does (`settle`: (M22) it takes a buoy, or knocks one open so its soak starts again; none's lost or moved), and what the save keeps (`cleanTraps`, `buoyRecord`). Soaking goes by the island's clock, so a real day away is a day's soak.
 - `game/TrapWork.js` (`game.traps`) is the rail: setting one over the side where the bottom suits, the warp paying out and the buoy thrown after it, a mark on your chart; and hauling, alongside the buoy, starboard side to, the hauler bringing the warp in over the davit's block and the trap swinging in. Nothing is built until there's a trap to draw.
 - `world/boat/TrapModel.js` (`TrapMeshes`): the traps, buoys and warps, and the lobsters on the rail, each its own instanced mesh in one material; three draws at most.
 - (M17) **Trap bait**, Marta's (`Traps.BAIT`: $8 for 4 traps), one trap's worth used as each is set (`traps.bait`; a trap set with none is saved `bait: false`). A baited trap draws them for `BAIT.nights` (5) of its soak, then fishes as an unbaited one, `BAIT.bare` (0.35) of it (`meanCatch`); said as it comes up (`baitSaid`). A trap from before bait was sold is reckoned baited.
+- (M22, [traps.md](m22/traps.md)) **A buoy far off** is drawn bigger than it is, never under 5 CSS px across nor over 7 times its size (`Traps.buoyGrown`), to 450 m on low, 550 on mid and 650 on high. **A trap's mark** has room of its own on the chart, is where the trap lies (`TrapWork._remark`), and says how long it's soaked and if it's baited (`markSaid`).
+- (M22) **The bottom mode** (`game/BottomMode.js`, `game.bottom`; U, or the wheel's `bottom`): the lobster boat's sounder showing what the ground is (`world/boat/BottomScan.js`, pure: the log, a column each 1.5 m run, and the drawing), on the dash (`reading.scan`) and on `.bm-screen` over the view. What the ground is comes from `TrapWork.under()`, looked up once a frame where a trap goes over her rail, and the prompt to set one reads the same.
 - Your traps are in your save (`GameState.traps`). Everyone's buoys are in the group's shared save under `buoys`, each owner's colours, told to whoever's here as they change; someone else's you can see but not haul.
-- Tests: `test/traps.mjs`, and `tools/two-players/buoys.mjs` for the buoys on two games.
+- Tests: `test/traps.mjs`, `test/bottom-scan.mjs`, and `tools/two-players/buoys.mjs` for the buoys on two games.
 
 ## Pearl, the chart and the rest of the north side
 

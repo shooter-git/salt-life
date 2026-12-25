@@ -27,6 +27,7 @@ export const ACTIONS = {
 	camera: { key: 'KeyV' },
 	horn: { key: 'Horn', hold: true },
 	plotter: { key: 'KeyZ' },
+	bottom: { key: 'KeyU' }, // ((M22) the lobster boat's sounder to its bottom mode and back, aboard her: game/BottomMode.js)
 	motor: { key: 'KeyM' }, // ((M19) the console's trolling motor, at her helm: Game.updateFittings)
 	stake: { key: 'KeyK' }, // ((M19) the console's Power-Poles, the kayak's stake-out pole)
 	guide: {},
@@ -81,6 +82,7 @@ export function offers( player, game = null, o = {} ) {
 	else o.torch = lights && ( torchOn || G.night.value > 0.35 ) ? ( torchOn ? 'Torch off' : 'Torch' ) : null;
 	o.horn = helm ? 'Horn' : null;
 	o.plotter = helm && ! player.riding && game && game.state && game.state.stats && game.state.stats.plotter ? 'Plotter range' : null;
+	o.bottom = game && game.bottom ? game.bottom.offer : null;
 	// ((M16) with lines out she's held at the baits' speed: this runs her flat out, as Shift does)
 	o.run = helm && ! player.riding && game?.rigs?.linesOut ? 'Run' : null;
 	// ((M15) the rod's button is the radio's at the helm: R)
