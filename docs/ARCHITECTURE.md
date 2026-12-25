@@ -1077,6 +1077,17 @@ Marta sells one (`anchor` in `Gear.js`: a Danforth on 200 ft of rode, `anchorM` 
 - Redrawn while you're aboard her (every 0.15 s; 0.25 on low), the sounder filled with the bottom under her as you come aboard. Ashore her screens are dark and her needles rest. Every other player's boat's dash is on standby (`ins.standby`: the same program, a dark glass for its map). (M12) Riding along in someone else's, their dash shows its skipper's readings (`App.riddenReading`, `dashOn`), and yours is on standby until you're back: the revs and the starter from their pose, the fuel, the fish finder and its fish as they send them while they're aboard (the pose's `F`: none, and it reads empty, with no finder), the speed and heading as she goes, and the depth under her and the chart where she is, worked out here. On the low tier others' boats have no dash.
 - The instruments are made with the boat, so the display's program is made with the rest of the load's.
 
+## The screen's edges
+
+In All the Spaces' iPhone home-screen app the game fills the whole screen, behind the clock too: `main.js` asks for it (`connect( { underStatusBar: true } )`, SDK 0.3.0). The picture goes to every edge; nothing that's read or tapped does.
+
+- **The edges are `--portal-safe-top`, `-right`, `-bottom` and `-left`**, which the SDK sets on `<html>` and keeps up to date as the phone turns. `env( safe-area-inset-* )` is 0 in the app's frame, so allowances written with it do nothing there (`test/screen-edges.mjs` looks for them). On its own the SDK gives them the browser's `env()`.
+- **Everything at the top hangs off the purse:** its `top` has the edge in it, and `GameHUD` measures where it ends (`--gm-band`), again when the app says the edges have moved (`portal.onViewport`: that comes after the resize, and moves the purse without changing its size).
+- **The app's menu button** is in the top-left 56 × 56 px inside those edges.
+- **`.status-band`**, the dark strip under Safari's status bar, is for the game on its own: `main.js` takes it out inside the app.
+
+`EDGES=1 node tools/ui-fit.mjs` measures the panels, the catch card and the HUD against an iPhone's edges.
+
 ## Device tiers
 
 `portal.tier` sizes everything. On its own (`pnpm dev`), `?tier=low|mid|high` tries another tier.

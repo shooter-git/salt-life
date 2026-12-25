@@ -12,6 +12,11 @@ html, body {
 	color: #f4f1ea;
 }
 
+/* The screen's edges (the clock, the notch, the home indicator) are --portal-safe-top, -right, -bottom and -left, which
+   All the Spaces' SDK (0.3.0) sets on <html>: what the app says, in its frame (env( safe-area-inset-* ) is 0 there), and the
+   browser's own env() on a page of its own. They're there from connect() on, which is before anything that uses them is
+   built. The picture fills the screen; nothing that's read or tapped goes above --portal-safe-top */
+
 /* ---- heads-up display */
 
 /* (over the touch controls' zones: a tap on a hint or a toast is for it, and puts it away: Hud) */
@@ -46,13 +51,13 @@ html, body {
 	text-overflow: ellipsis;
 }
 
-.hud-prompt { bottom: calc(28px + env(safe-area-inset-bottom)); }
-.hud-toast { top: calc(16px + env(safe-area-inset-top)); }
+.hud-prompt { bottom: calc(28px + var(--portal-safe-bottom, 0px)); }
+.hud-toast { top: calc(16px + var(--portal-safe-top, 0px)); }
 
 /* the first hint about the controls: at the top (clear of the app's menu button), wrapping on phones; under the purse
    where it would run under it (a boat's gauges make it taller) */
 .hud-hint {
-	top: max(calc(64px + env(safe-area-inset-top)), calc(var(--gm-band, 56px) + 8px));
+	top: max(calc(64px + var(--portal-safe-top, 0px)), calc(var(--gm-band, 56px) + 8px));
 	opacity: 0.9;
 	white-space: normal;
 	text-align: center;
@@ -94,7 +99,7 @@ html.is-touch .hud-toast { width: max-content; white-space: normal; text-wrap: b
 }
 
 @media (orientation: landscape) {
-	html.is-touch .hud-toast { left: calc((72px + var(--gm-purse-l, 100vw)) / 2 - 6px); max-width: calc(var(--gm-purse-l, 100vw) - 84px); }
+	html.is-touch .hud-toast { left: calc((72px + var(--portal-safe-left, 0px) + var(--gm-purse-l, 100vw)) / 2 - 6px); max-width: calc(var(--gm-purse-l, 100vw) - 84px - var(--portal-safe-left, 0px)); }
 	/* (the first hint right of where a tip comes, at the left under the corner menu: game-ui.css) */
 	html.is-touch .hud-hint { left: calc(var(--gm-l) + min(calc(300 * var(--tw-u)), 42vw) + 12px); transform: none;
 		max-width: calc(100vw - var(--gm-l) - min(calc(300 * var(--tw-u)), 42vw) - 28px - var(--gm-r) - var(--gm-map)); }
@@ -123,7 +128,7 @@ html:not(.is-touch) .hud:has(.hud-toast.is-low:not([hidden])) .hud-hint { top: c
 
 .touch-zone {
 	position: absolute;
-	top: 64px;
+	top: calc(64px + var(--portal-safe-top, 0px));
 	bottom: 0;
 	pointer-events: auto;
 	touch-action: none;
@@ -159,7 +164,8 @@ html:not(.is-touch) .hud:has(.hud-toast.is-low:not([hidden])) .hud-hint { top: c
 .touch-stick.is-run .touch-knob { background: rgba(242, 198, 109, 0.95); box-shadow: 0 0 14px rgba(242, 198, 109, 0.6); }
 
 /* (v2.1.1) the strip under an iPhone's status bar, solid as Safari's own dark bar was: with the purse at the top, Safari took
-   its frost for the bar. As tall as the bar, so nothing where there isn't one */
+   its frost for the bar. As tall as the bar, so nothing where there isn't one. For the page on its own alone (main.js takes
+   it out inside the app), so it's the browser's env(), right from the first paint, before connect() */
 .status-band {
 	position: fixed;
 	top: 0;
@@ -179,8 +185,8 @@ html:not(.is-touch) .hud:has(.hud-toast.is-low:not([hidden])) .hud-hint { top: c
 	--big: 76px;
 	--small: 56px;
 	position: absolute;
-	right: calc(16px + env(safe-area-inset-right));
-	bottom: calc(20px + env(safe-area-inset-bottom));
+	right: calc(16px + var(--portal-safe-right, 0px));
+	bottom: calc(20px + var(--portal-safe-bottom, 0px));
 	width: var(--big);
 	height: var(--big);
 	pointer-events: none;
@@ -255,7 +261,9 @@ html:not(.is-touch) .hud:has(.hud-toast.is-low:not([hidden])) .hud-hint { top: c
 
 /* phone on its side: the gold button beside them, not over them, out of the way of the view */
 @media (orientation: landscape) and (max-height: 500px) {
-	.touch-zone { top: 48px; }
+	.touch-zone { top: calc(48px + var(--portal-safe-top, 0px)); }
+	/* (just clear of the home indicator, not 20 px over it: the height's needed, or the map's over the wheel's button) */
+	.touch-buttons { bottom: max(20px, var(--portal-safe-bottom, 0px)); }
 	.touch-buttons[data-top] .touch-btn.touch-action { bottom: 12px; right: calc(var(--big) + 12px); max-width: min(40vw, 320px); }
 	.touch-buttons[data-top][data-side="p1"] .touch-btn.touch-action { right: calc(102px + var(--small) + 12px); }
 }

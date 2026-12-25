@@ -176,15 +176,15 @@
 html.is-touch {
 	--tw-u: clamp(1px, calc(0.95px + 0.05vmin), 1.25px);
 	--gm-map: calc(112 * var(--tw-u));
-	--gm-l: calc(var(--tw-edge) + env(safe-area-inset-left));
-	--gm-r: calc(var(--tw-edge) + env(safe-area-inset-right));
+	--gm-l: calc(var(--tw-edge) + var(--portal-safe-left, 0px));
+	--gm-r: calc(var(--tw-edge) + var(--portal-safe-right, 0px));
 	--gm-top: calc(var(--gm-band, 56px) + var(--tw-2));
 }
 
-html.is-touch .gm-purse { top: calc(var(--tw-edge) + env(safe-area-inset-top)); right: var(--gm-r);
-	max-width: calc(100vw - 56px - 2 * var(--tw-edge) - env(safe-area-inset-right)); }
+html.is-touch .gm-purse { top: calc(var(--tw-edge) + var(--portal-safe-top, 0px)); right: var(--gm-r);
+	max-width: calc(100vw - 56px - 2 * var(--tw-edge) - var(--portal-safe-left, 0px) - var(--portal-safe-right, 0px)); }
 html.is-touch .gm-map { top: var(--gm-top); bottom: auto; right: var(--gm-r); width: var(--gm-map); height: var(--gm-map); }
-html.is-touch .gm-panel { width: min(calc(420 * var(--tw-u)), calc(100vw - 2 * var(--tw-edge) - env(safe-area-inset-left) - env(safe-area-inset-right))); }
+html.is-touch .gm-panel { width: min(calc(420 * var(--tw-u)), calc(100vw - 2 * var(--tw-edge) - var(--portal-safe-left, 0px) - var(--portal-safe-right, 0px))); }
 html.is-touch .gm-btn,
 html.is-touch .gm-mini,
 html.is-touch .gm-tab { min-height: 44px; }
@@ -193,7 +193,6 @@ html.is-touch .gm-tab { min-width: 44px; }
 /* the tabs are tapped here: the keys that also switch them would crowd them */
 html.is-touch .gm-tabs-keys { display: none; }
 html.is-touch .gm-look { min-height: 60px; }
-html.is-touch .gm-guide-card { max-height: calc(100% - 2 * var(--tw-edge) - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
 html.is-touch .gm-guide-row { grid-template-columns: calc(100 * var(--tw-u)) 1fr; }
 html.is-touch:has(.gm-panel.is-open, .gm-catch.is-on, .gm-guide.is-on) .touch-buttons,
 html.is-touch .tw-root:has(.gm-panel.is-open) :is(.gm-map, .gm-coach) { visibility: hidden; }
@@ -201,19 +200,21 @@ html.is-touch .tw-root:has(.gm-panel.is-open) :is(.gm-map, .gm-coach) { visibili
 @media (orientation: portrait) {
 	/* upright, the purse is at the top beside the corner menu (its 44 px button 6 px in: 56 px kept clear), as wide as
 	   the rest of the screen, its bars shorter; wrapping to a second line where it has to */
-	html.is-touch { --gm-menu: calc(56px + env(safe-area-inset-left)); }
-	html.is-touch .gm-purse { top: calc(6px + env(safe-area-inset-top)); left: var(--gm-menu); right: var(--gm-r); max-width: none; min-height: 44px; justify-content: center; }
+	html.is-touch { --gm-menu: calc(56px + var(--portal-safe-left, 0px)); }
+	html.is-touch .gm-purse { top: calc(6px + var(--portal-safe-top, 0px)); left: var(--gm-menu); right: var(--gm-r); max-width: none; min-height: 44px; justify-content: center; }
 	html.is-touch .gm-purse { padding-inline: var(--tw-3); }
 	html.is-touch .gm-purse :is(.gm-cooler-bar) { width: calc(30 * var(--tw-u)); }
 	html.is-touch .gm-purse :is(.gm-cooler, .gm-gauge) { font-size: var(--tw-fs-sm); gap: var(--tw-1); }
 	html.is-touch :is(.gm-purse-top, .gm-purse-box, .gm-purse-boat) { column-gap: var(--tw-2); }
 	html.is-touch :is(.gm-purse-top, .gm-purse-box, .gm-purse-boat) { justify-content: space-between; max-width: none; }
 	/* a panel hangs under the purse (its top stays put as its tabs change) */
-	html.is-touch .gm-panel { top: var(--gm-top); max-height: calc(100% - var(--gm-top) - var(--tw-edge) - env(safe-area-inset-bottom)); transform: translate(-50%, 2%); }
+	html.is-touch .gm-panel { top: var(--gm-top); max-height: calc(100% - var(--gm-top) - var(--tw-edge) - var(--portal-safe-bottom, 0px)); transform: translate(-50%, 2%); }
 	html.is-touch .gm-panel.is-open { transform: translate(-50%, 0); }
 	html.is-touch .gm-coach { top: var(--gm-top); bottom: auto; left: var(--gm-l); right: auto;
-		width: min(calc(320 * var(--tw-u)), calc(100vw - 3 * var(--tw-edge) - var(--gm-map) - env(safe-area-inset-left) - env(safe-area-inset-right))); }
+		width: min(calc(320 * var(--tw-u)), calc(100vw - 3 * var(--tw-edge) - var(--gm-map) - var(--portal-safe-left, 0px) - var(--portal-safe-right, 0px))); }
 	html.is-touch .gm-fight { top: var(--gm-top); bottom: auto; width: min(calc(360 * var(--tw-u)), calc(100vw - 2 * var(--tw-edge))); }
+	/* (with the clock over it, the card that's making room for its fish starts under the purse: it's nearly the screen's height) */
+	html.is-touch .gm-catch.has-room.is-gl { padding-top: max(calc(var(--tw-6) + var(--portal-safe-top, 0px)), min(var(--gm-top), calc(10 * var(--portal-safe-top, 0px)))); }
 	/* fighting: the fight panel takes the minimap's place, and a tip goes under it */
 	html.is-touch .tw-root:has(.gm-fight.is-on) .gm-map { opacity: 0; }
 	html.is-touch .tw-root:has(.gm-fight.is-on) .gm-coach { top: calc(var(--gm-top) + var(--gm-fight-h, 100px) + var(--tw-2));
@@ -222,18 +223,20 @@ html.is-touch .tw-root:has(.gm-panel.is-open) :is(.gm-map, .gm-coach) { visibili
 
 @media (orientation: landscape) {
 	html.is-touch { --gm-map: calc(96 * var(--tw-u)); }
+	/* the fight's panel is under the corner menu, beside the purse; where a notch brings the two together, under the purse */
+	html.is-touch { --gm-fight-t: max(calc(64px + var(--portal-safe-top, 0px)), min(calc(var(--gm-band, 56px) + var(--tw-2)), calc(10 * var(--portal-safe-left, 0px)))); }
 	/* a tip under the corner menu, at the left (under the map it covered the thumb's buttons), and under the purse when
 	   that reaches lower (a boat's gauges); in a fight, under its panel */
-	html.is-touch .gm-coach { top: max(calc(64px + env(safe-area-inset-top)), calc(var(--gm-band, 56px) + var(--tw-2))); bottom: auto; left: var(--gm-l); right: auto;
+	html.is-touch .gm-coach { top: max(calc(64px + var(--portal-safe-top, 0px)), calc(var(--gm-band, 56px) + var(--tw-2))); bottom: auto; left: var(--gm-l); right: auto;
 		width: min(calc(300 * var(--tw-u)), 42vw); }
-	html.is-touch .tw-root:has(.gm-fight.is-on) .gm-coach { top: calc(64px + var(--gm-fight-h, 100px) + var(--tw-2) + env(safe-area-inset-top)); }
-	html.is-touch .gm-fight { top: calc(64px + env(safe-area-inset-top)); bottom: auto; left: var(--gm-l); transform: none; width: min(calc(340 * var(--tw-u)), 46vw); }
+	html.is-touch .tw-root:has(.gm-fight.is-on) .gm-coach { top: calc(var(--gm-fight-t) + var(--gm-fight-h, 100px) + var(--tw-2)); }
+	html.is-touch .gm-fight { top: var(--gm-fight-t); bottom: auto; left: var(--gm-l); transform: none; width: min(calc(340 * var(--tw-u)), 46vw); }
 	/* a panel sits between the corner menu (top left, 56 px) and the purse, full height, instead of
 	   under the purse. --gm-purse-l: where the purse starts (GameHUD measures it) */
-	html.is-touch { --gm-menu: calc(56px + var(--tw-2) + env(safe-area-inset-left)); }
-	html.is-touch .gm-panel { top: calc(var(--tw-edge) + env(safe-area-inset-top)); left: calc((var(--gm-menu) + var(--gm-purse-l, 100vw)) / 2);
+	html.is-touch { --gm-menu: calc(56px + var(--tw-2) + var(--portal-safe-left, 0px)); }
+	html.is-touch .gm-panel { top: calc(var(--tw-edge) + var(--portal-safe-top, 0px)); left: calc((var(--gm-menu) + var(--gm-purse-l, 100vw)) / 2);
 		width: min(calc(440 * var(--tw-u)), calc(var(--gm-purse-l, 100vw) - var(--gm-menu) - var(--tw-2)));
-		max-height: calc(100% - 2 * var(--tw-edge) - env(safe-area-inset-top) - env(safe-area-inset-bottom)); transform: translate(-50%, 2%); }
+		max-height: calc(100% - 2 * var(--tw-edge) - var(--portal-safe-top, 0px) - var(--portal-safe-bottom, 0px)); transform: translate(-50%, 2%); }
 	html.is-touch .gm-panel.is-open { transform: translate(-50%, 0); }
 	/* with a panel up, the purse is only your money (the cooler's load is in the panel), so a phone
 	   on its side has room for both */
