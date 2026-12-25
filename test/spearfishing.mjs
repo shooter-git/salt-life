@@ -14,6 +14,7 @@ import { Group } from 'three';
 import { Game } from '../src/game/Game.js';
 import { FISH, spearRule } from '../src/game/FishTable.js';
 import { shotAt, glances, sightState, sightText, missText } from '../src/game/SpearSights.js';
+import { DiveLight } from '../src/game/DiveLight.js';
 import { TerrainData } from '../src/world/TerrainData.js';
 import { decodeIsland } from '../src/world/terrain/IslandDecode.js';
 import { WORLD } from '../src/world/WorldLayout.js';
@@ -186,6 +187,23 @@ const run = ( gun, s, env = {} ) => {
 	check( wariness( 0.3, 0 ) === slow && wariness( 2.5, 0 ) === fast && slow < fast, 'in clear water, as before: a slow approach gets closer than a sprint' );
 	check( Math.abs( wariness( 0.3, 1 ) - slow * 0.6 ) < 1e-9 && Math.abs( wariness( 2.5, 1 ) - fast * 0.6 ) < 1e-9, 'at the murkiest, they notice you at 60% of the distance' );
 	check( wariness( 1.5, 0.5 ) < wariness( 1.5, 0 ) && wariness( 1.5, 0.5 ) > wariness( 1.5, 1 ), 'the murkier, the closer you get' );
+
+}
+
+// ---- (M22) a diver's light after dark
+{
+
+	const L = { on: false, primed: false, intensity: 55, color: { r: 1, g: 0.71, b: 0.49 }, cosInner: 0.98, cosOuter: 0.82 }, d = new DiveLight( L );
+	const go = ( s, o ) => { const did = []; for ( let t = 0; t < s; t += 0.1 ) { const q = d.update( 0.1, o ); if ( q ) did.push( q ); } return did.join(); };
+	const day = go( 5, { under: true, night: 0 } ), dive = go( 5, { under: true, night: 1 } ), white = L.color.b;
+	check( day === '' && dive === 'on' && L.on && white > 0.7 && L.intensity > 60, 'a dive by day needs no light; one after dark has it on, whiter' );
+	check( go( 3, { under: false, night: 1 } ) === '' && L.on && go( 5, { under: false, night: 1 } ) === 'off' && ! L.on && Math.abs( L.intensity - 55 ) < 0.5, 'a breath at the surface leaves it on, out of the water puts it out, a flashlight again' );
+	go( 1, { under: true, night: 1 } );
+	L.on = false;
+	check( go( 20, { under: true, night: 1 } ) === '' && ! L.on && go( 8, { under: false, night: 1 } ) === '' && go( 3, { under: true, night: 1 } ) === '' && ! L.on, 'turned off under water, it stays off, the next dive too' );
+	L.on = true;
+	go( 1, { under: true, night: 1 } );
+	check( go( 9, { under: false, night: 1 } ) === '' && L.on, 'and one you turned on yourself is yours to turn off' );
 
 }
 

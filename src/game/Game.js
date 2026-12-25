@@ -44,6 +44,7 @@ import { sightOf, MAX_MARKS, NAME, namedAs } from './Chart.js';
 import { Guide } from './Guide.js';
 import { Speargun, groundHit, spearTerms } from './Speargun.js';
 import { shotAt, glances, missText } from './SpearSights.js';
+import { DiveLight } from './DiveLight.js';
 import { classOf } from './LineClass.js';
 import { CastNet, sweetWindow } from './CastNet.js';
 import { BAITS, BAIT_IDS } from './Bait.js';
@@ -709,6 +710,7 @@ export class Game {
 		rod.update( dt, { visible: can, fight: this.fight } );
 		// (Salt Life) the cast net; the speargun; the lobster tools
 		this.updateNet( dt, { lmb: ( lmb || rmb ) && ! panelOpen, lDown: lDown && ! panelOpen, lUp, panelOpen, visible: can } );
+		this.updateDiveLight( dt );
 		this.updateSpear( dt, { lmb: lmb && ! panelOpen, lDown: lDown && ! panelOpen, canSpear } );
 		this.updateLobster( dt, { lmb: lmb && ! panelOpen, lDown: lDown && ! panelOpen, canSpear } );
 		// the landed fish hangs on the end of the line, turned to face you, then goes in the cooler. With
@@ -2650,6 +2652,23 @@ export class Game {
 	}
 
 	// ---- (Salt Life) the speargun
+
+	// (M22) a diver's light after dark (DiveLight.js), and the glow sticks tied on the wreck to go by at night, told of once
+	updateDiveLight( dt ) {
+
+		const app = this.app, p = app.player, L = app.localLights;
+		if ( ! L ) return;
+		if ( ! this.diveLight ) this.diveLight = new DiveLight( L.flashlight );
+		const under = p.mode === 'swim' && p.under, did = this.diveLight.update( dt, { under, night: G.night.value } );
+		if ( did === 'on' ) this.toast( app.input && app.input.touchActive ? 'Dive light on' : `Dive light on · ${ this.keyName( 'L' ) } turns it off`, 2600 );
+		if ( ! this._sticksTold && under && G.night.value > 0.5 && app.steel && app.steel.nearest( p.position.x, p.position.y, p.position.z, 14, {} ) ) {
+
+			this._sticksTold = true;
+			this.say( 'Glow sticks on the wreck: one at her bow, two at the break, three at her stern' );
+
+		}
+
+	}
 
 	updateSpear( dt, { lmb, lDown, canSpear } ) {
 

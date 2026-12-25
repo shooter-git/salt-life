@@ -1684,6 +1684,10 @@ export class App {
 				reef.shadowsFrom( this.sky.sun );
 				this.northReef = reef;
 				this.reefs.list.push( reef );
+				// ((M22) and what lies about the wreck, on it)
+				if ( this.wreck && reef.debris ) this.wreck.setDebris( reef.debris );
+				reef.debris = null;
+				if ( this.wreck ) releaseGeometries( this.wreck.group );
 
 			}, ( e ) => {
 
@@ -1698,6 +1702,7 @@ export class App {
 			this.reefs.list = this.reefs.list.filter( ( r ) => r !== this.northReef );
 			this.northReef.dispose();
 			this.northReef = null;
+			if ( this.wreck ) this.wreck.setDebris( null );
 
 		}
 

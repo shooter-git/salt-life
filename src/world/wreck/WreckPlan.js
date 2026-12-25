@@ -9,6 +9,7 @@ import { WORLD } from '../WorldLayout.js';
 //     along the reef's seaward line, its keel's depth at each end, its list, a turn)
 //   toWorld( section, x, y, z ) -> [ wx, wy, wz ]   (ship frame: x aft to fore, y up from the keel, z to starboard)
 //   toShip( section, wx, wy, wz ) -> [ x, y, z ]   (M22: and back)
+//   openAt( section, x, y, side )   (M22) how far inside one of the OPENINGS torn in her sides
 //   inWreck( x, z, pad ) -> whether ( x, z ) is under the hull (pad m round it)
 
 export const WRECK = {
@@ -34,14 +35,17 @@ export const sstep = ( a, b, x ) => {
 
 };
 
-// ---- her hull's form (moved here from Wreck.js, M22): the keel's rise aft, the deck's height (its sheer, and the forecastle), the stem's rake
-export const keelAt = ( x ) => x < 7 ? 1.4 * Math.pow( 1 - x / 7, 1.6 ) : 0;
+// ---- her hull's form (moved here from Wreck.js, M22): the keel's line (cut up under her counter aft, over her propeller and
+// rudder), the deck's height (its sheer, and the forecastle), the stem's rake
+export const keelAt = ( x ) => x < 5.5 ? 2.6 * ( 1 - ( x / 5.5 ) * ( x / 5.5 ) ) : 0;
 export const deckAt = ( x ) => D + 0.55 * Math.pow( Math.abs( x / L - 0.42 ) / 0.58, 2 ) + 1.3 * sstep( L - 7.3, L - 7, x );
-const stemX = ( y ) => L - 2.2 * Math.pow( 1 - Math.min( 1, Math.max( 0, y / D ) ), 1.3 );
+export const stemX = ( y ) => L - 3.4 * Math.pow( 1 - Math.min( 1, Math.max( 0, y / ( D + 2.4 ) ) ), 1.15 );
 
 export function halfBreadth( x, y ) {
 
-	const base = y < BILGE ? ( B / 2 - BILGE ) + Math.sqrt( Math.max( 0, BILGE * BILGE - ( BILGE - y ) * ( BILGE - y ) ) ) : B / 2 + 0.04 * ( y - BILGE );
+	// (its bilge follows the keel up aft, rounder there)
+	const yb = y - ( x < 5.5 ? keelAt( x ) : 0 ), r = BILGE + 0.5 * sstep( 6, 1, x );
+	const base = yb < r ? ( B / 2 - r ) + Math.sqrt( Math.max( 0, r * r - ( r - yb ) * ( r - yb ) ) ) : B / 2 + 0.04 * ( yb - r );
 	let s = 1;
 	const xf = 0.6 * L, xs = stemX( y );
 	if ( x > xf ) {
@@ -51,16 +55,48 @@ export function halfBreadth( x, y ) {
 
 	}
 
-	if ( x < 6 ) {
-
-		const k = 1 - x / 6;
-		s *= 1 - 0.28 * k * k * ( 1 - Math.min( 1, y / D ) );
-
-	}
-
+	// (drawn in to her counter)
+	if ( x < 4.5 ) s *= Math.sqrt( 1 - 0.55 * Math.pow( 1 - x / 4.5, 2 ) );
 	return Math.max( 0, base * s );
 
 }
+
+// (M22) openings torn in her sides, big enough to swim through and to see the light through: which piece, which side (1
+// starboard), where along her and how high, how far across and up (half, m). In her plating (Wreck.js: aMeta.z, ragged by the
+// shader's noise: WreckHoles.js); her frames are gone across them
+export const OPENINGS = [
+	{ piece: 'stern', side: - 1, x: 12.6, y: 2.35, rx: 1.25, ry: 0.95 }, { piece: 'stern', side: - 1, x: 7, y: 2.6, rx: 1.05, ry: 0.8 },
+	{ piece: 'stern', side: 1, x: 7.2, y: 3, rx: 1.05, ry: 0.8 },
+	{ piece: 'bow', side: - 1, x: 21.2, y: 2, rx: 1.3, ry: 0.9 }, { piece: 'bow', side: 1, x: 22.4, y: 1.8, rx: 1.4, ry: 0.95 },
+];
+
+// how far inside an opening a place on her side is: 1 well in, 0 clear of it, 0.5 at its edge
+export function openAt( piece, x, y, side ) {
+
+	let k = 0;
+	for ( const o of OPENINGS ) if ( o.piece === piece && o.side === side ) k = Math.max( k, 1.5 - Math.hypot( ( x - o.x ) / o.rx, ( y - o.y ) / o.ry ) );
+	return Math.min( 1, Math.max( 0, k ) );
+
+}
+
+// (M22) her hatches (one aft now too, over the hold her break opens): [ along from, to ]; and the bulkhead between that hold and
+// her engine room, with a doorway in it ( z from, to, y from, to )
+export const HATCHES = [ [ 10.6, 14.6 ], [ 0.43 * L, 0.54 * L ], [ 0.65 * L, 0.75 * L ] ];
+export const BULKHEAD = { x: 9.3, door: [ - 1.9, - 0.7, 0.35, 2.5 ] };
+
+// (M22) what lies about her: between the pieces, down her port side and off her stern, so there's something of hers in sight all
+// the way from one end to the other (WreckDebris.js builds each on the ground as it is there; the reef's corals keep off them).
+// [ what, whose frame, along her, off her middle (+ to starboard), its turn (rad), the ground it takes (m) ]
+export const DEBRIS = [
+	[ 'boom', 'stern', 18.8, - 4.7, 0.2, 1 ], [ 'cover', 'stern', 20.6, 1.6, 0.4, 1.3 ], [ 'winch', 'stern', 19.4, - 1.4, 1.1, 1.3 ], [ 'plate', 'stern', 18.6, 3.9, 0.9, 1.3 ],
+	[ 'plate', 'stern', 22.4, - 2, 2.2, 1.2 ], [ 'rib', 'stern', 21.4, 3.6, 0.3, 1 ], [ 'rib', 'stern', 17.6, - 6.6, 1.3, 1 ], [ 'cover', 'stern', 15.4, - 6.2, - 0.3, 1.3 ],
+	[ 'pipes', 'stern', 12.4, - 5.9, 0.2, 1.4 ], [ 'port', 'stern', 11, - 5.4, 0, 0.5 ], [ 'plate', 'stern', 9.4, - 6.3, 0.5, 1.3 ], [ 'boiler', 'stern', 4.4, - 6.6, 0.35, 1.7 ],
+	[ 'cover', 'stern', 0.6, - 5.2, 1.2, 1.3 ], [ 'plate', 'stern', - 1.6, - 3.6, 0.1, 1.2 ], [ 'port', 'stern', - 2.6, - 4.7, 0, 0.5 ], [ 'pipes', 'bow', 21, 5.8, 0.4, 1.4 ],
+	[ 'plate', 'bow', 26.6, 5.7, 1.9, 1.2 ], [ 'rib', 'bow', 18.2, - 5.4, 0.7, 1 ],
+];
+// her port anchor's chain: from under her bow, down her port side to where the anchor was let go, off her stern (its last point):
+// follow it up to her bow or down to her stern
+export const CHAIN = [ [ 'bow', 34, - 4.3 ], [ 'bow', 31, - 5.5 ], [ 'bow', 26, - 6.5 ], [ 'bow', 20, - 7 ], [ 'stern', 19.6, - 7.8 ], [ 'stern', 14, - 7.9 ], [ 'stern', 8.4, - 8.9 ], [ 'stern', 2.4, - 8.9 ], [ 'stern', - 3, - 7.6 ], [ 'stern', - 6.4, - 6.2 ] ];
 
 // each piece: its span along the ship (x0..x1), where its forward end and its aft end lie along the reef's
 // seaward line (m out from its middle), its keel's height at each (m, the sea level 0), its list (rad, + to
@@ -142,6 +178,41 @@ export function inWreck( x, z, pad = 1 ) {
 
 	}
 
+	return false;
+
+}
+
+// (M22) does the reef leave ( x, z ) clear for her (r m about it)? Under her and close in, under what's lain about her, along the
+// chain, and a way open off her stern, where her propeller's seen
+let _lain = null;
+export function clearOfWreck( x, z, r ) {
+
+	if ( inWreck( x, z, r + 0.3 ) ) return true;
+	if ( ! _lain ) {
+
+		_lain = DEBRIS.map( ( [ , piece, sx, sz, , size ] ) => {
+
+			const p = toWorld( piece, sx, 0, sz );
+			return [ p[ 0 ], p[ 2 ], size ];
+
+		} );
+		for ( let k = 0; k + 1 < CHAIN.length; k ++ ) for ( let t = 0; t < 1; t += 0.1 ) {
+
+			const a = toWorld( CHAIN[ k ][ 0 ], CHAIN[ k ][ 1 ], 0, CHAIN[ k ][ 2 ] ), b = toWorld( CHAIN[ k + 1 ][ 0 ], CHAIN[ k + 1 ][ 1 ], 0, CHAIN[ k + 1 ][ 2 ] );
+			_lain.push( [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * t, a[ 2 ] + ( b[ 2 ] - a[ 2 ] ) * t, 0.35 ] );
+
+		}
+
+		for ( const [ sx, sz, size ] of [ [ - 1.5, 0, 2.2 ], [ - 2.5, - 3, 2.4 ], [ - 6.4, - 6.2, 1.3 ], [ 1.5, - 4.6, 1.8 ] ] ) {
+
+			const p = toWorld( 'stern', sx, 0, sz );
+			_lain.push( [ p[ 0 ], p[ 2 ], size ] );
+
+		}
+
+	}
+
+	for ( const q of _lain ) if ( Math.hypot( x - q[ 0 ], z - q[ 1 ] ) < q[ 2 ] + r ) return true;
 	return false;
 
 }

@@ -4,10 +4,11 @@ import { mulberry32, Noise2D, smoothstep } from '../../util/Noise.js';
 import * as Geo from './ReefGeometry.js';
 import { SURFACE, packColor } from './ReefSurfaces.js';
 import { ROW } from './KindBatch.js';
-import { inWreck, outward } from '../wreck/WreckPlan.js';
+import { clearOfWreck, outward } from '../wreck/WreckPlan.js';
 import { holeAt } from '../wreck/WreckHoles.js';
 import { wreckGeometries } from '../Wreck.js';
 import { packSteel } from '../wreck/WreckSteel.js';
+import { wreckDebris } from '../wreck/WreckDebris.js';
 
 // Caribbean fringing reef around WORLD.reef, 1.5 - 12 m deep.
 //
@@ -39,7 +40,7 @@ export const REEF_SITES = {
 	bay: { center: WORLD.reef.center, radius: WORLD.reef.radius, swell: [ WORLD.swellDir.x, WORLD.swellDir.y ], seed: 20260923, noise: [ 4242, 977 ], heads: 42, bay: true },
 	north: { center: WORLD.northReef.center, radius: WORLD.northReef.radius, swell: [ 0.35, 0.94 ], seed: 20261029, noise: [ 5151, 1303 ], heads: 60, bay: false,
 		// (nothing grows through the wreck's hull: wreck/WreckPlan.js)
-		clear: ( x, z, r ) => inWreck( x, z, r + 0.3 ), wreck: true },
+		clear: clearOfWreck, wreck: true },
 };
 export const CELL = 8; // culling cell (m)
 export const RANGE = 45; // underwater draw distance (m): beyond ~40 m the water leaves < 10% contrast
@@ -1119,6 +1120,8 @@ export class ReefLayout {
 	placeWreck( rng, stats ) {
 
 		const parts = Object.values( wreckGeometries() ).map( ( g ) => ( { position: g.attributes.position.array, index: g.index.array, uv: g.attributes.uv.array, meta: g.attributes.aMeta.array } ) );
+		const debris = this.debris = wreckDebris( ( x, z ) => this.groundAt( x, z ) );
+		parts.push( debris );
 		this.steel = packSteel( parts );
 		// a pick by depth and by which way it faces (the shallow, surged parts sparser, in tougher kinds)
 		const deep = [ [ 'tube', 3 ], [ 'rope', 2.5 ], [ 'vase', 1.4 ], [ 'barrel', 0.5 ], [ 'fan', 2.4 ], [ 'rod', 1.6 ], [ 'whip', 0.8 ], [ 'starlet', 1.4 ], [ 'brain', 0.6 ], [ 'urchin', 1 ], [ 'anemone', 0.6 ], [ 'ear', 1 ] ];
@@ -1400,7 +1403,7 @@ export class ReefLayout {
 			batches, cells: this.cellList, extent: this.extent, anchors: this.anchors,
 			hf: { data: this.hf, x0: this.hx0, z0: this.hz0, w: this.hfW, h: this.hfH },
 			counts: this.counts, timings: this.timings,
-			steel: this.steel || null, // ((M22) the wreck's: wreck/WreckSteel.js)
+			steel: this.steel || null, debris: this.debris || null, // ((M22) the wreck's: wreck/WreckSteel.js, WreckDebris.js)
 		};
 
 	}
@@ -1419,7 +1422,7 @@ export function reefTransferables( data ) {
 	}
 
 	for ( const c of data.cells ) list.add( c.hard.buffer ).add( c.soft.buffer );
-	if ( data.steel ) for ( const a of Object.values( data.steel ) ) list.add( a.buffer );
+	for ( const q of [ data.steel, data.debris ] ) if ( q ) for ( const a of Object.values( q ) ) list.add( a.buffer );
 	return [ ...list ];
 
 }

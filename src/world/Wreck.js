@@ -1,7 +1,8 @@
 import * as THREE from '../engine/index.js';
 import { G } from '../core/Globals.js';
-import { WRECK, SECTIONS, toWorld, yawOf, keelAt, deckAt, halfBreadth, sstep } from './wreck/WreckPlan.js';
+import { WRECK, SECTIONS, HATCHES, BULKHEAD, HOUSE, toWorld, yawOf, keelAt, deckAt, halfBreadth, stemX, openAt, sstep } from './wreck/WreckPlan.js';
 import { FRAME, WRECK_HOLES_GLSL } from './wreck/WreckHoles.js';
+import { Builder, KIND, PAINT, hash, noise2, lettering, anchor, chain, toWorldGeometry } from './wreck/WreckBuilder.js';
 
 // (M15) The wreck on the windward reef (wreck/WreckPlan.js says where it lies): a small steel coaster broken in
 // two, decades on, shaped after photographs of steel wrecks in the surf (the Maheno on Fraser Island; the
@@ -24,150 +25,8 @@ import { FRAME, WRECK_HOLES_GLSL } from './wreck/WreckHoles.js';
 
 const L = WRECK.length, B = WRECK.beam, D = WRECK.depth;
 const FILL = 8; // its faces out of the sun: the scene's environment light, this many times over
-const KIND = { HULL: 0, DECK: 1, PLATE: 2, SOLID: 3 };
-// what's left of its paint: black topsides, red-brown below its old waterline, the house once white; its steel
-const PAINT = { bottom: 0x4a2318, side: 0x231d1a, house: 0x8a7d6a, deck: 0x4a3a2c, steel: 0x4a3426 };
-
-const hash = ( i, j ) => {
-
-	const h = Math.sin( i * 127.1 + j * 311.7 ) * 43758.5453;
-	return h - Math.floor( h );
-
-};
-const noise2 = ( x, y ) => {
-
-	const i = Math.floor( x ), j = Math.floor( y ), fx = x - i, fy = y - j, u = fx * fx * ( 3 - 2 * fx ), v = fy * fy * ( 3 - 2 * fy );
-	const a = hash( i, j ), b = hash( i + 1, j ), c = hash( i, j + 1 ), d = hash( i + 1, j + 1 );
-	return ( a + ( b - a ) * u ) * ( 1 - v ) + ( c + ( d - c ) * u ) * v;
-
-};
-
-// ---- a geometry builder: shared-vertex grids (smooth) and loose faces; each vertex its colour, uv (m) and
-// meta ( kind, a value for the shader )
-class Builder {
-
-	constructor() {
-
-		this.p = [];
-		this.c = [];
-		this.uv = [];
-		this.m = [];
-		this.i = [];
-
-	}
-
-	vert( p, col, uv, meta ) {
-
-		this.p.push( p[ 0 ], p[ 1 ], p[ 2 ] );
-		const k = typeof col === 'number' ? new THREE.Color( col ) : col;
-		this.c.push( k.r, k.g, k.b );
-		this.uv.push( uv[ 0 ], uv[ 1 ] );
-		this.m.push( meta[ 0 ], meta[ 1 ], meta[ 2 ] || 0 );
-		return this.p.length / 3 - 1;
-
-	}
-
-	// a grid of points: rows[ r ][ c ] = { p, col, uv, meta }; skip( r, c ): leave its quad out
-	grid( rows, skip = null ) {
-
-		const ids = rows.map( ( row ) => row.map( ( q ) => this.vert( q.p, q.col, q.uv, q.meta ) ) );
-		for ( let r = 0; r < rows.length - 1; r ++ ) for ( let c = 0; c < rows[ r ].length - 1; c ++ ) {
-
-			if ( skip && skip( r, c ) ) continue;
-			const a = ids[ r ][ c ], b = ids[ r ][ c + 1 ], d = ids[ r + 1 ][ c ], e = ids[ r + 1 ][ c + 1 ];
-			this.i.push( a, d, e, a, e, b );
-
-		}
-
-	}
-
-	// a box ( centre, half sizes, turned by rot: Euler x y z ), solid steel
-	box( cx, cy, cz, hx, hy, hz, col, kind = KIND.SOLID, rot = [ 0, 0, 0 ] ) {
-
-		const e = new THREE.Euler( rot[ 0 ], rot[ 1 ], rot[ 2 ] ), v = new THREE.Vector3();
-		const at = ( sx, sy, sz ) => {
-
-			v.set( sx * hx, sy * hy, sz * hz ).applyEuler( e );
-			return [ cx + v.x, cy + v.y, cz + v.z ];
-
-		};
-
-		const faces = [
-			[ [ - 1, 1, - 1 ], [ - 1, 1, 1 ], [ 1, 1, 1 ], [ 1, 1, - 1 ] ], [ [ - 1, - 1, - 1 ], [ 1, - 1, - 1 ], [ 1, - 1, 1 ], [ - 1, - 1, 1 ] ],
-			[ [ 1, - 1, - 1 ], [ 1, 1, - 1 ], [ 1, 1, 1 ], [ 1, - 1, 1 ] ], [ [ - 1, - 1, - 1 ], [ - 1, - 1, 1 ], [ - 1, 1, 1 ], [ - 1, 1, - 1 ] ],
-			[ [ - 1, - 1, - 1 ], [ - 1, 1, - 1 ], [ 1, 1, - 1 ], [ 1, - 1, - 1 ] ], [ [ - 1, - 1, 1 ], [ 1, - 1, 1 ], [ 1, 1, 1 ], [ - 1, 1, 1 ] ],
-		];
-		for ( const f of faces ) {
-
-			const ids = f.map( ( s ) => this.vert( at( ...s ), col, [ cx + s[ 0 ] * hx + s[ 2 ] * hz, cy + s[ 1 ] * hy ], [ kind, 0 ] ) );
-			this.i.push( ids[ 0 ], ids[ 1 ], ids[ 2 ], ids[ 0 ], ids[ 2 ], ids[ 3 ] );
-
-		}
-
-	}
-
-	// a tube along points [ [ x, y, z ], … ], radius r, n sides, solid steel
-	tube( pts, r, col, n = 6 ) {
-
-		const rows = [], up = new THREE.Vector3( 0, 1, 0 );
-		for ( let k = 0; k < pts.length; k ++ ) {
-
-			const a = new THREE.Vector3( ...pts[ Math.max( 0, k - 1 ) ] ), b = new THREE.Vector3( ...pts[ Math.min( pts.length - 1, k + 1 ) ] );
-			const t = b.sub( a ).normalize(), s = new THREE.Vector3().crossVectors( t, Math.abs( t.y ) > 0.9 ? new THREE.Vector3( 1, 0, 0 ) : up ).normalize(), q = new THREE.Vector3().crossVectors( s, t );
-			const row = [];
-			for ( let j = 0; j <= n; j ++ ) {
-
-				const ang = j / n * Math.PI * 2, o = s.clone().multiplyScalar( Math.cos( ang ) * r ).addScaledVector( q, Math.sin( ang ) * r );
-				row.push( { p: [ pts[ k ][ 0 ] + o.x, pts[ k ][ 1 ] + o.y, pts[ k ][ 2 ] + o.z ], col, uv: [ k * 0.5, j / n ], meta: [ KIND.SOLID, 0 ] } );
-
-			}
-
-			rows.push( row );
-
-		}
-
-		this.grid( rows );
-
-	}
-
-	// a flat plate: corner o, sides a and b (vectors), nu x nv cells; kind PLATE (holed); skip( i, j )
-	plate( o, a, b, nu, nv, col, skip = null, kind = KIND.PLATE ) {
-
-		const la = Math.hypot( ...a ), lb = Math.hypot( ...b ), rows = [];
-		for ( let j = 0; j <= nv; j ++ ) {
-
-			const row = [];
-			for ( let i = 0; i <= nu; i ++ ) {
-
-				const s = i / nu, t = j / nv;
-				row.push( { p: [ o[ 0 ] + a[ 0 ] * s + b[ 0 ] * t, o[ 1 ] + a[ 1 ] * s + b[ 1 ] * t, o[ 2 ] + a[ 2 ] * s + b[ 2 ] * t ], col, uv: [ s * la + o[ 0 ] + o[ 2 ], t * lb + o[ 1 ] ], meta: [ kind, lb * ( 1 - t ) ] } );
-
-			}
-
-			rows.push( row );
-
-		}
-
-		this.grid( rows, skip ? ( r, c ) => skip( c, r ) : null );
-
-	}
-
-	geometry() {
-
-		const g = new THREE.BufferGeometry();
-		g.setAttribute( 'position', new THREE.Float32BufferAttribute( this.p, 3 ) );
-		g.setAttribute( 'color', new THREE.Float32BufferAttribute( this.c, 3 ) );
-		g.setAttribute( 'uv', new THREE.Float32BufferAttribute( this.uv, 2 ) );
-		g.setAttribute( 'aMeta', new THREE.Float32BufferAttribute( this.m, 3 ) );
-		g.setIndex( this.p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute( this.i, 1 ) : new THREE.Uint16BufferAttribute( this.i, 1 ) );
-		return g;
-
-	}
-
-}
-
 // ---- the hull: a piece of it, x0..x1 along the ship, torn at its broken end (`torn`: 'fore' or 'aft' of it)
-function hullPiece( b, x0, x1, torn, seed ) {
+function hullPiece( b, name, x0, x1, torn, seed ) {
 
 	const NJ = 22, xs = [];
 	for ( let x = x0; x < x1 - 1e-6; x += 0.3 ) xs.push( x );
@@ -212,8 +71,8 @@ function hullPiece( b, x0, x1, torn, seed ) {
 
 		const port = side( x, - 1 ), stbd = side( x, 1 ), top = port[ 0 ].girth;
 		const row = [];
-		for ( const q of port ) row.push( { p: q.p, col: colOf( q.y ), uv: [ q.p[ 0 ], q.girth ], meta: [ KIND.HULL, top ] } );
-		for ( let j = NJ; j >= 0; j -- ) row.push( { p: stbd[ j ].p, col: colOf( stbd[ j ].y ), uv: [ stbd[ j ].p[ 0 ] + 0.37, stbd[ j ].girth ], meta: [ KIND.HULL, top ] } );
+		for ( const q of port ) row.push( { p: q.p, col: colOf( q.y ), uv: [ q.p[ 0 ], q.girth ], meta: [ KIND.HULL, top, openAt( name, q.p[ 0 ], q.y, - 1 ) ] } );
+		for ( let j = NJ; j >= 0; j -- ) row.push( { p: stbd[ j ].p, col: colOf( stbd[ j ].y ), uv: [ stbd[ j ].p[ 0 ] + 41 * FRAME, stbd[ j ].girth ], meta: [ KIND.HULL, top, openAt( name, stbd[ j ].p[ 0 ], stbd[ j ].y, 1 ) ] } );
 		return row;
 
 	} );
@@ -233,18 +92,18 @@ function hullPiece( b, x0, x1, torn, seed ) {
 
 			}
 
-			b.grid( ring );
+			b.grid( ring, ( r ) => openAt( name, x, keel + ( top - keel ) * ( r + 0.5 ) / 8, s ) > 0.3 ); // ((M22) gone across an opening)
 
 		}
 
-		// its deck beam
+		// its deck beam ((M22) none across a hatch: it's cut away there, as a hatch's are)
 		const y = deckAt( x ) - 0.12, w = halfBreadth( x, y );
-		if ( w > 0.5 ) b.box( x, y, 0, 0.06, 0.1, w - 0.1, PAINT.steel );
+		if ( w > 0.5 && ! HATCHES.some( ( [ h0, h1 ] ) => x > h0 + 0.1 && x < h1 - 0.1 ) ) b.box( x, y, 0, 0.06, 0.1, w - 0.1, PAINT.steel );
 
 	}
 
 	// the deck: rows along it, across in 10; its holds' hatches open; its plating holed, torn near the break
-	const holds = [ [ 0.43 * L, 0.54 * L ], [ 0.65 * L, 0.75 * L ] ];
+	const holds = HATCHES;
 	const deckRows = xs.map( ( x ) => {
 
 		const y = deckAt( x ), w = halfBreadth( x, y ), row = [];
@@ -252,6 +111,14 @@ function hullPiece( b, x0, x1, torn, seed ) {
 
 			const z = ( c / 10 * 2 - 1 ) * w, k = nearTear( x );
 			row.push( { p: [ x, y - k * 0.6 * ( 1 - Math.abs( z ) / ( w + 0.01 ) ) * noise2( z, x ), z ], col: PAINT.deck, uv: [ x, z ], meta: [ KIND.DECK, k ] } );
+
+		}
+
+		// ((M22) torn back raggedly at the break, and hanging)
+		if ( x === edgeX && torn ) for ( const [ c, q ] of row.entries() ) {
+
+			q.p[ 0 ] += dir * 1.5 * noise2( c * 0.8 + seed, 4.4 );
+			q.p[ 1 ] -= 0.5 * noise2( c * 0.7, seed + 2 );
 
 		}
 
@@ -268,17 +135,32 @@ function hullPiece( b, x0, x1, torn, seed ) {
 	// the hatches' coamings (holed plates round them), their beams across (one fallen into the hold)
 	for ( const [ h0, h1 ] of holds ) {
 
-		if ( h1 < x0 || h0 > x1 ) continue;
+		if ( h0 < x0 || h0 > x1 ) continue;
 		const y = deckAt( ( h0 + h1 ) / 2 ), w = 0.6 * halfBreadth( ( h0 + h1 ) / 2, y );
 		for ( const s of [ - 1, 1 ] ) b.plate( [ h0, y, s * w ], [ h1 - h0, 0, 0 ], [ 0, 0.75, 0 ], 12, 2, PAINT.steel );
 		for ( const xx of [ h0, h1 ] ) b.plate( [ xx, y, - w ], [ 0, 0, 2 * w ], [ 0, 0.75, 0 ], 8, 2, PAINT.steel );
 		for ( let k = 1; k < 3; k ++ ) {
 
 			const xx = h0 + ( h1 - h0 ) * k / 3;
-			if ( k === 2 && h0 < 0.6 * L ) b.box( xx - 0.6, y - 1.6, 0.3, 0.09, 0.14, w, PAINT.steel, KIND.SOLID, [ 0.5, 0.4, 0.2 ] );
-			else b.box( xx, y + 0.78, 0, 0.09, 0.14, w + 0.05, PAINT.steel );
+			if ( k === 2 && h0 > 0.4 * L && h0 < 0.6 * L ) b.box( xx - 0.6, y - 1.6, 0.3, 0.09, 0.14, w, PAINT.steel, KIND.SOLID, [ 0.5, 0.4, 0.2 ] );
+			else if ( h0 > 0.4 * L ) b.box( xx, y + 0.78, 0, 0.09, 0.14, w + 0.05, PAINT.steel );
 
 		}
+
+	}
+
+	// ((M22) her ribs standing out past the torn plating at the break, bent, some of them short: what says "the break" from off)
+	if ( torn ) for ( let k = 1; k <= 3; k ++ ) for ( const s of [ - 1, 1 ] ) {
+
+		const x = edgeX - dir * ( 0.12 + 0.55 * k ), tall = ( 0.95 - 0.2 * k ) * ( 0.75 + 0.35 * hash( k + seed, s ) ), pts = [];
+		for ( let j = 0; j <= 7; j ++ ) {
+
+			const y = 0.12 + tall * D * j / 7, u = j / 7, out = ( hash( k, s + seed ) - 0.35 ) * 0.7 * u * u;
+			pts.push( [ x - dir * 0.5 * u * u * hash( k + 3, s + seed ), y, s * ( halfBreadth( edgeX, y ) - 0.12 + out ) ] );
+
+		}
+
+		b.tube( pts, 0.075, PAINT.steel, 5 );
 
 	}
 
@@ -294,6 +176,29 @@ function hullPiece( b, x0, x1, torn, seed ) {
 			b.tube( [ [ xx, yy, s * ww ], [ xx, yy + 0.5, s * ( ww + 0.05 ) ], [ xx + bend * 0.3, yy + 0.95, s * ( ww + bend * 0.4 ) ] ], 0.025, PAINT.steel, 4 );
 
 		}
+
+	}
+
+}
+
+// (M22) a place on her side: its point, and the ways along her (forward), up her plating and out of it (unit)
+function onSide( x, y, s ) {
+
+	const w = halfBreadth( x, y ), ax = [ 0.1, 0, s * ( halfBreadth( x + 0.05, y ) - halfBreadth( x - 0.05, y ) ) ], up = [ 0, 0.1, s * ( halfBreadth( x, y + 0.05 ) - halfBreadth( x, y - 0.05 ) ) ];
+	const unit = ( v ) => v.map( ( q ) => q / ( Math.hypot( ...v ) || 1 ) ), a = unit( ax ), u = unit( up );
+	const out = unit( [ a[ 1 ] * u[ 2 ] - a[ 2 ] * u[ 1 ], a[ 2 ] * u[ 0 ] - a[ 0 ] * u[ 2 ], a[ 0 ] * u[ 1 ] - a[ 1 ] * u[ 0 ] ] );
+	return { p: [ x, y, s * w ], along: a, up: u, out: out[ 2 ] * s < 0 ? out.map( ( q ) => - q ) : out };
+
+}
+
+// glow sticks, each a hand long, tied upright at its place
+function glow( b, at ) {
+
+	for ( const [ x, y, z ] of at ) {
+
+		const from = b.count;
+		b.tube( [ [ x, y, z ], [ x, y + 0.2, z ] ], 0.022, 0x9ff06a, 6 );
+		for ( let i = from; i < b.count; i ++ ) b.m[ i * 3 ] = KIND.GLOW;
 
 	}
 
@@ -327,6 +232,39 @@ function bowGear( b ) {
 
 	}
 
+	// ((M22) her stem: a forged bar down its raked edge, the bow's line from any side)
+	b.tube( Array.from( { length: 12 }, ( _, k ) => { const y = 0.02 + ( D + 2.6 ) * k / 11; return [ stemX( y ) + 0.04, y, 0 ]; } ), 0.11, PAINT.steel, 6 );
+	// (her hawse pipes, one each bow, low on the flare: a heavy lipped ring round a dark mouth; the starboard anchor still housed in
+	// its own, the port one's chain run out: down her side here, and on over the reef to where it was let go (WreckDebris.js))
+	const HX = L - 5.6, HY = D - 0.2;
+	for ( const s of [ - 1, 1 ] ) {
+
+		const at = onSide( HX, HY, s );
+		b.ring( at.p, at.along, at.up, 0.36, 0.12, PAINT.steel, { n: 14, m: 6 } );
+		b.disc( at.p.map( ( v, k ) => v - at.out[ k ] * 0.02 ), at.along, at.up, 0.34, 0x050403, { n: 12, rings: 1, kind: KIND.SOLID } );
+
+	}
+
+	anchor( b, ( ( q ) => q.p.map( ( v, k ) => v + q.out[ k ] * 0.3 ) )( onSide( HX, HY - 0.75, 1 ) ), onSide( HX, HY, 1 ), 0.95 );
+	const lead = [];
+	for ( let k = 0; k <= 9; k ++ ) {
+
+		const y = HY - ( HY + 0.25 ) * k / 9, q = onSide( HX - k * 0.06, Math.max( 0.4, y ), - 1 );
+		lead.push( [ q.p[ 0 ], y, q.p[ 2 ] - 0.14 - 0.03 * k ] );
+
+	}
+
+	chain( b, lead );
+	// (her name, in weld bead, on each bow, and the paint in it still pale: which end this is, close to)
+	for ( const s of [ - 1, 1 ] ) lettering( b, 'MARY JOSEPH', 0.52, ( u, v ) => {
+
+		const x = s < 0 ? L - 3.2 - u : L - 8.6 + u, q = onSide( Math.min( x, L - 0.9 ), D + 0.8 + v, s );
+		return [ q.p, q.out ];
+
+	}, PAINT.letters, 0.045 );
+	// (a glow stick tied to her stem's foot, for a dive after dark: one here, two at the break, three at her stern)
+	glow( b, [ [ L - 2.9, 0.75, - 0.42 ] ] );
+
 	// the mast, bent over to port, its crosstree, its boom fallen across the hatch
 	const h = 8, lean = 0.5, pts = [];
 	for ( let k = 0; k <= 8; k ++ ) {
@@ -347,24 +285,72 @@ function bowGear( b ) {
 // plates, the wheelhouse's empty windows and sagging roof, a funnel stump, the davits, a ladder, bollards
 function sternGear( b ) {
 
-	// the transom, holed as the rest
+	// the transom, holed as the rest ((M22) narrower now, her sides drawn in to it, and her name and port across it in weld bead)
 	const NJ = 12, rows = [];
 	for ( let j = 0; j <= NJ; j ++ ) {
 
-		const y = keelAt( 0 ) + ( deckAt( 0 ) + 1 - keelAt( 0 ) ) * j / NJ, w = halfBreadth( 0.05, y );
+		const y = keelAt( 0 ) + ( deckAt( 0 ) + 1 - keelAt( 0 ) ) * j / NJ, w = halfBreadth( 0.02, y );
 		const row = [];
-		for ( let c = 0; c <= 8; c ++ ) row.push( { p: [ 0.02, y, ( c / 8 * 2 - 1 ) * w ], col: y < 2.3 ? PAINT.bottom : PAINT.side, uv: [ ( c / 8 * 2 - 1 ) * w + 40, y ], meta: [ KIND.HULL, deckAt( 0 ) + 1.5 ] } );
+		for ( let c = 0; c <= 8; c ++ ) row.push( { p: [ 0.02, y, ( c / 8 * 2 - 1 ) * w ], col: PAINT.side, uv: [ ( c / 8 * 2 - 1 ) * w + 40, y ], meta: [ KIND.HULL, deckAt( 0 ) + 3.8 ] } );
 		rows.push( row );
 
 	}
 
 	b.grid( rows );
-	const y0 = deckAt( 5 ), X0 = 1.6, X1 = 8.6, W = 3.0, H = 2.4;
+	const across = ( z0, y0 ) => ( u, v ) => [ [ 0, y0 + v, z0 + u ], [ - 1, 0, 0 ] ];
+	lettering( b, 'MARY JOSEPH', 0.42, across( - 2.08, 4.1 ), PAINT.letters, 0.04 );
+	// ((M22) under her counter: the propeller, bronze and bare in patches still, on its shaft out of the bossing; the sternpost and
+	// the sole piece under it; the rudder hard over behind: her stern, from any side)
+	b.tube( [ [ 5.4, 1.15, 0 ], [ 3.4, 1.15, 0 ], [ 2.35, 1.15, 0 ] ], 0.24, PAINT.steel, 8 );
+	b.tube( [ [ 2.4, 1.15, 0 ], [ 1.55, 1.15, 0 ] ], 0.13, PAINT.steel, 8 );
+	b.tube( [ [ 6, 0.06, 0 ], [ 3, 0.05, 0 ], [ 0.35, 0.08, 0 ] ], 0.1, PAINT.steel, 6 );
+	b.tube( [ [ 0.75, 0.08, 0 ], [ 0.75, 1.4, 0 ], [ 0.75, keelAt( 0.75 ) + 0.1, 0 ] ], 0.09, PAINT.steel, 6 );
+	const BRONZE = 0xb08a4a;
+	b.tube( [ [ 2.14, 1.15, 0 ], [ 1.95, 1.15, 0 ], [ 1.6, 1.15, 0 ], [ 1.45, 1.15, 0 ] ], 0.19, BRONZE, 10 );
+	for ( let q = 0; q < 4; q ++ ) {
+
+		// (a blade: broad and rounded, pitched, dished a little; one of them bent by the reef)
+		const a = q / 4 * Math.PI * 2 + 0.5, ca = Math.cos( a ), sa = Math.sin( a ), blade = [];
+		for ( let j = 0; j <= 6; j ++ ) {
+
+			const t = j / 6, r = 0.14 + 0.9 * t, w = 0.36 * Math.sin( Math.PI * Math.min( 1, 0.16 + t * 0.86 ) ) + 0.02, pitch = 1.05 - 0.6 * t, row = [];
+			for ( let i = 0; i <= 4; i ++ ) {
+
+				const c = ( i / 4 - 0.5 ) * 2 * w, fore = Math.sin( pitch ) * c + ( q === 2 ? - 0.35 * t * t : 0 ), round = Math.cos( pitch ) * c;
+				row.push( { p: [ 1.78 + fore, 1.15 + r * sa + round * ca, r * ca - round * sa ], col: BRONZE, uv: [ i * 0.1, r ], meta: [ KIND.SOLID, 0 ] } );
+
+			}
+
+			blade.push( row );
+
+		}
+
+		b.grid( blade );
+
+	}
+
+	const rud = [], over = 0.55;
+	for ( let j = 0; j <= 4; j ++ ) rud.push( [ - 1.25, - 0.6, 0, 0.32 ].map( ( d ) => ( { p: [ 0.55 + d * Math.cos( over ), 0.22 + 2.2 * j / 4 + ( d < - 1 && j === 4 ? - 0.3 : 0 ), d * Math.sin( over ) ], col: PAINT.bottom, uv: [ d + 3, j * 0.55 ], meta: [ KIND.SOLID, 0 ] } ) ) );
+	b.grid( rud );
+	b.box( 0.55, 1.4, 0, 0.09, 1.25, 0.1, PAINT.steel, KIND.SOLID, [ 0, 0, 0 ] );
+	for ( const y of [ 0.6, 1.9 ] ) b.box( 0.55 - 0.45 * Math.cos( over ), y, - 0.45 * Math.sin( over ), 0.55, 0.07, 0.08, PAINT.steel, KIND.SOLID, [ 0, - over, 0 ] );
+	// ((M22) the bulkhead between the hold the break opens and her engine room, a doorway through it; the engine's block and its
+	// cylinders' tops standing in there)
+	const W0 = halfBreadth( BULKHEAD.x, 1.8 ) - 0.05, H0 = deckAt( BULKHEAD.x ) - 0.15, [ za, zb, ya, yb ] = BULKHEAD.door, nz = 16, ny = 8;
+	b.plate( [ BULKHEAD.x, 0.1, - W0 ], [ 0, 0, 2 * W0 ], [ 0, H0, 0 ], nz, ny, PAINT.side, ( i, j ) => {
+
+		const z = - W0 + ( i + 0.5 ) / nz * 2 * W0, y = 0.1 + ( j + 0.5 ) / ny * H0;
+		return z > za && z < zb && y > ya && y < yb || Math.abs( z ) > halfBreadth( BULKHEAD.x, y ) - 0.05;
+
+	} );
+	b.box( 6.9, 0.55, 0.9, 1.5, 0.45, 0.5, PAINT.steel );
+	for ( let k = 0; k < 4; k ++ ) b.tube( [ [ 5.85 + k * 0.7, 0.95, 0.9 ], [ 5.85 + k * 0.7, 1.45, 0.9 ] ], 0.24, PAINT.steel, 7 );
+	const y0 = deckAt( 5 ), { x0: X0, x1: X1, w: W, h: H } = HOUSE;
 	// the house: its posts, its top beams, its walls (plates: holed), a window or two
 	for ( const x of [ X0, ( X0 + X1 ) / 2, X1 ] ) for ( const z of [ - W, W ] ) b.box( x, y0 + H / 2, z, 0.07, H / 2, 0.07, PAINT.steel );
 	for ( const z of [ - W, W ] ) b.box( ( X0 + X1 ) / 2, y0 + H, z, ( X1 - X0 ) / 2, 0.07, 0.07, PAINT.steel );
 	for ( const x of [ X0, X1 ] ) b.box( x, y0 + H, 0, 0.07, 0.07, W, PAINT.steel );
-	for ( const z of [ - W, W ] ) b.plate( [ X0, y0, z ], [ X1 - X0, 0, 0 ], [ 0, H, 0 ], 14, 5, PAINT.house, ( i, j ) => j === 3 && ( i % 5 === 2 ) );
+	for ( const z of [ - W, W ] ) b.plate( [ X0, y0, z ], [ X1 - X0, 0, 0 ], [ 0, H, 0 ], 14, 5, PAINT.house, ( i, j ) => j === 3 && ( i % 5 === 2 ) || i > 8 && i < 11 && j < 4 ); // ((M22) and a doorway each side)
 	b.plate( [ X1, y0, - W ], [ 0, 0, 2 * W ], [ 0, H, 0 ], 12, 5, PAINT.house, ( i, j ) => j === 3 && i % 4 === 1 );
 	// its roof, holed, the wheelhouse on it
 	b.plate( [ X0, y0 + H, - W ], [ X1 - X0, 0, 0 ], [ 0, 0, 2 * W ], 14, 12, PAINT.house );
@@ -391,15 +377,16 @@ function sternGear( b ) {
 	}
 
 	b.grid( roof );
-	// the funnel's stump, leaning
-	const fun = [];
-	for ( let k = 0; k <= 4; k ++ ) {
+	// the funnel, leaning ((M22) most of it standing, a band of her owners' paint round it: the tallest thing on her, just under
+	// the sea, and seen from off either side)
+	const fun = [], FH = 2.7;
+	for ( let k = 0; k <= 7; k ++ ) {
 
-		const row = [], y = Y1 + 0.45 * k, lean = 0.08 * k;
+		const row = [], y = Y1 + FH * k / 7, lean = 0.3 * ( k / 7 ) * ( k / 7 ), band = k > 3 && k < 6;
 		for ( let j = 0; j <= 14; j ++ ) {
 
 			const a = j / 14 * Math.PI * 2;
-			row.push( { p: [ 2.5 + Math.cos( a ) * 0.68 - lean, y, Math.sin( a ) * 0.68 ], col: 0x2a2220, uv: [ j / 14 * 4.3, y ], meta: [ KIND.PLATE, ( 4 - k ) * 0.45 ] } );
+			row.push( { p: [ 2.5 + Math.cos( a ) * 0.72 - lean, y, Math.sin( a ) * 0.72 - lean * 0.6 ], col: band ? 0xb8a888 : 0x2a2220, uv: [ j / 14 * 4.5, y ], meta: [ band ? KIND.SOLID : KIND.PLATE, ( 7 - k ) * 0.4 ] } );
 
 		}
 
@@ -408,6 +395,11 @@ function sternGear( b ) {
 	}
 
 	b.grid( fun );
+	b.ring( [ 2.5 - 0.3, Y1 + FH, - 0.18 ], [ 1, 0, 0 ], [ 0, 0, 1 ], 0.74, 0.05, PAINT.steel, { n: 14, m: 5 } );
+	b.tube( [ [ 3.35, Y1 + 0.2, 0.5 ], [ 3.3, Y1 + FH * 0.8, 0.35 ] ], 0.07, PAINT.steel, 5 );
+	// ((M22) the glow sticks: three along her taffrail, two at the break)
+	glow( b, [ [ 0.12, deckAt( 0 ) + 1.02, - 1.1 ], [ 0.12, deckAt( 0 ) + 1.02, 0 ], [ 0.12, deckAt( 0 ) + 1.02, 1.1 ] ] );
+	glow( b, [ [ 15.2, deckAt( 15 ) + 1.02, - halfBreadth( 15.2, D ) + 0.02 ], [ 14.7, deckAt( 15 ) + 1.02, - halfBreadth( 14.7, D ) + 0.02 ] ] );
 	// the davits, a ladder, bollards
 	for ( const z of [ - 1, 1 ] ) {
 
@@ -458,14 +450,15 @@ export class Wreck {
 		this.group = new THREE.Group();
 		this.group.name = 'Wreck';
 		scene.add( this.group );
+		this.water = { value: new THREE.Vector3() }; // ((M22) the lit water's colour about her, as the view under it has it)
 		const mat = this.material = new THREE.MeshStandardMaterial( { vertexColors: true, roughness: 0.9, metalness: 0.05, side: THREE.DoubleSide } );
 		mat.name = 'Wreck';
 		mat.onBeforeCompile = ( shader ) => {
 
-			shader.uniforms.wreckSea = G.seaLevel;
+			Object.assign( shader.uniforms, { wreckSea: G.seaLevel, wreckNight: G.night, wreckAbsorb: G.waterAbsorption, wreckWater: this.water } );
 			shader.vertexShader = shader.vertexShader.replace( '#include <common>', '#include <common>\nattribute vec3 aMeta;\nvarying vec3 vWkMeta;\nvarying vec2 vWkUv;\nvarying vec3 vWkW;' )
 				.replace( '#include <worldpos_vertex>', '#include <worldpos_vertex>\n\tvWkW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n\tvWkMeta = aMeta;\n\tvWkUv = uv;' );
-			shader.fragmentShader = shader.fragmentShader.replace( '#include <common>', `#include <common>\nvarying vec3 vWkMeta;\nvarying vec2 vWkUv;\nvarying vec3 vWkW;\nuniform float wreckSea;\n${ WEATHER }` )
+			shader.fragmentShader = shader.fragmentShader.replace( '#include <common>', `#include <common>\nvarying vec3 vWkMeta;\nvarying vec2 vWkUv;\nvarying vec3 vWkW;\nuniform float wreckSea, wreckNight;\nuniform vec3 wreckAbsorb, wreckWater;\n${ WEATHER }` )
 				.replace( '#include <color_fragment>', /* glsl */`#include <color_fragment>
 	vec2 wkUv = vWkUv;
 	float wkKind = floor( vWkMeta.x + 0.5 ), wkH = vWkW.y - wreckSea;
@@ -503,23 +496,52 @@ export class Wreck {
 	vec3 wkC = mix( rust, diffuseColor.rgb * ( 0.8 + 0.4 * n2 ), paintK );
 	wkC *= 0.8 + 0.35 * n2;
 	wkC = mix( wkC, wkC * 0.55, smoothstep( 0.25, 0.5, wkHoleK ) );
-	// below the sea: grown over (a turf of algae, coralline crusts, sponges); at it a dark band of weed
-	// (in the world's metres, not the plates': patches that run across the frames and the seams; a turf of
-	// algae, olive to brown; coralline crusts, pink to mauve; sponges, orange, yellow, purple; and here and
-	// there the old steel still bare, dark)
-	vec3 gw = vWkW;
-	float g1 = wkFbm( gw * 0.32 + 21.0 ), g2 = wkNoise( gw * 1.9 + 23.0 ), g3 = wkFbm( gw * 0.85 + 29.0 ), g4 = wkNoise( gw * 4.7 + 31.0 );
-	vec3 growth = mix( vec3( 0.2, 0.2, 0.1 ), vec3( 0.34, 0.29, 0.13 ), g2 ) * ( 0.75 + 0.5 * g4 );
-	growth = mix( growth, mix( vec3( 0.6, 0.33, 0.38 ), vec3( 0.46, 0.3, 0.42 ), g2 ), smoothstep( 0.52, 0.66, g1 ) );
-	growth = mix( growth, vec3( 0.12, 0.08, 0.06 ), smoothstep( 0.62, 0.74, g3 ) * 0.7 );
-	float spg = smoothstep( 0.72, 0.8, wkNoise( gw * 2.3 + 27.0 ) ) * smoothstep( 0.35, 0.6, g3 );
-	growth = mix( growth, g2 < 0.33 ? vec3( 0.82, 0.38, 0.08 ) : g2 < 0.66 ? vec3( 0.78, 0.7, 0.16 ) : vec3( 0.42, 0.2, 0.46 ), spg );
+	// below the sea: grown over, in the world's metres, not the plates' (patches that run across the frames and the seams). ((M22) by
+	// which way it faces, so her shape's told by it: what looks up has a turf of algae with pale silt lain in it; her sides the
+	// old rust with coralline crusts and sponges over it; what hangs over, dark, with orange cup corals. Thicker the deeper)
+	vec3 gw = vWkW, wkV = vNormal * ( gl_FrontFacing ? 1.0 : - 1.0 );
+	float wkUp = dot( wkV, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) / max( length( wkV ), 1e-4 );
+	float g1 = wkFbm( gw * 0.45 + 21.0 ), g2 = wkNoise( gw * 1.9 + 23.0 ), g3 = wkFbm( gw * 0.95 + 29.0 ), g4 = wkNoise( gw * 6.7 + 31.0 );
+	float wkDeep = smoothstep( 1.0, 7.0, - wkH ), wkTop = smoothstep( 0.25, 0.75, wkUp + ( g4 - 0.5 ) * 0.3 ), wkLow = smoothstep( 0.1, 0.65, - wkUp + ( g4 - 0.5 ) * 0.3 );
+	// (the steel itself still, brown to nearly black, its frames' line down it)
+	vec3 growth = mix( vec3( 0.2, 0.115, 0.07 ), vec3( 0.33, 0.17, 0.085 ), g2 ) * ( 0.7 + 0.6 * g4 );
+	growth = mix( growth, mix( vec3( 0.56, 0.36, 0.38 ), vec3( 0.42, 0.24, 0.3 ), g2 ), smoothstep( 0.44, 0.7, g1 ) * ( 0.35 + 0.3 * wkDeep ) );
+	growth = mix( growth, mix( vec3( 0.2, 0.2, 0.1 ), vec3( 0.34, 0.31, 0.14 ), g2 ) * ( 0.75 + 0.5 * g4 ), smoothstep( 0.36, 0.7, g3 ) * 0.6 * ( 1.0 - wkLow ) );
+	growth = mix( growth, mix( vec3( 0.42, 0.41, 0.25 ), vec3( 0.62, 0.57, 0.42 ), smoothstep( 0.3, 0.7, g3 ) ) * ( 0.8 + 0.4 * g4 ), wkTop * 0.85 );
+	growth = mix( growth, vec3( 0.1, 0.065, 0.05 ) * ( 0.7 + 0.6 * g2 ), wkLow * 0.8 );
+	// (sponges, in patches: more of them deeper, on her sides and under her; cup corals where she hangs over)
+	float spg = smoothstep( 0.76 - 0.1 * wkDeep, 0.84 - 0.1 * wkDeep, wkNoise( gw * 3.4 + 27.0 ) ) * smoothstep( 0.35, 0.65, g3 ) * ( 1.0 - 0.7 * wkTop );
+	growth = mix( growth, g2 < 0.45 ? vec3( 0.78, 0.3, 0.07 ) : g2 < 0.6 ? vec3( 0.55, 0.43, 0.15 ) : vec3( 0.5, 0.12, 0.13 ), spg * 0.85 );
+	growth = mix( growth, vec3( 0.98, 0.45, 0.08 ), smoothstep( 0.72, 0.8, wkNoise( gw * 9.0 + 41.0 ) ) * smoothstep( 0.45, 0.6, g1 ) * wkLow );
 	float wkLine = 1.0 - smoothstep( 0.0, 0.45, abs( wkH - 0.15 + ( wkNoise( vWkW * 0.8 ) - 0.5 ) * 0.4 ) );
 	wkC = mix( growth, wkC, smoothstep( - 0.25, 0.3, wkH ) );
 	wkC = mix( wkC, vec3( 0.1, 0.13, 0.06 ), wkLine * 0.75 );
+	// ((M22) her name's paint, still pale under a thin scum, and the propeller's bronze, rubbed bright on its edges; the glow sticks)
+	float wkMark = 0.0;
+	if ( wkKind > 3.5 ) {
+		wkMark = 1.0;
+		wkC = diffuseColor.rgb * ( wkKind > 4.5 ? 1.0 : 0.62 + 0.38 * g2 );
+	} else if ( wkKind > 2.5 && diffuseColor.r > 0.3 ) wkC = mix( wkC, diffuseColor.rgb * ( 0.6 + 0.5 * g4 ), 0.35 + 0.3 * smoothstep( 0.45, 0.6, g3 ) );
 	diffuseColor.rgb = wkC;
+	vec3 wkGlow = wkKind > 4.5 ? vec3( 0.35, 1.0, 0.3 ) * wreckNight * 2.2 : vec3( 0.0 );
+	// ((M22) the light on it gone down through the sea and across it, as the reef's is: the red first; and the lit water all about
+	// it, which is all that lights a side the sun isn't on. Your own light comes only as far as from you: LocalLights')
+	float wkUnder = clamp( - wkH * 3.0, 0.0, 1.0 );
+	vec3 wkSea = exp( - wreckAbsorb * max( 0.0, - wkH ) * 1.1 );
 	float wkRough = mix( 0.95, 0.7, paintK ) * ( wkH < 0.0 ? 1.0 : 0.95 );` )
 				.replace( '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = wkRough;' )
+				.replace( '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += wkGlow;' )
+				.replace( '#include <lights_fragment_end>', /* glsl */`
+	reflectedLight.directDiffuse *= wkSea;
+	reflectedLight.directSpecular *= wkSea * ( 1.0 - 0.8 * wkUnder );
+#if defined( RE_IndirectDiffuse )
+	irradiance = irradiance * wkSea + wreckWater * ( 3.6 + 1.2 * wkUp ) * wkUnder;
+	iblIrradiance *= wkSea;
+#endif
+#if defined( RE_IndirectSpecular )
+	radiance *= wkSea * ( 1.0 - 0.9 * wkUnder );
+#endif
+#include <lights_fragment_end>` )
 				.replace( '#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
 	{
 		// (the relief, as a bump: its slope across the screen)
@@ -538,7 +560,7 @@ export class Wreck {
 
 		};
 
-		mat.customProgramCacheKey = () => 'wreck4';
+		mat.customProgramCacheKey = () => 'wreck5';
 		// (the sky's light and the sea's on its faces the sun isn't on: the world's fill is kept low for the sand,
 		// and a hull's sides by the sea take far more of it, as the fingerpost does: game/Signpost.js. Its
 		// material holds the environment's map for it: three puts the scene's own intensity in place of a
@@ -553,16 +575,21 @@ export class Wreck {
 			}
 
 			mat.envMapIntensity = scene.environmentIntensity * FILL;
+			// (App's fog under water; from above, what it'd be)
+			const f = scene.fog && G.cameraUnderwater.value > 0.5 ? scene.fog.color : null, k = 1 - 0.85 * G.night.value;
+			if ( f ) this.water.value.set( f.r, f.g, f.b );
+			else this.water.value.set( 0.03 * k, 0.17 * k, 0.2 * k );
 
 		};
 		this.pieces = {};
+		this._sync = sync;
 		const geos = wreckGeometries();
 		for ( const [ name, g ] of Object.entries( geos ) ) {
 
 			const mesh = new THREE.Mesh( g, mat );
 			mesh.onBeforeRender = sync;
 			mesh.name = `Wreck ${ name }`;
-			mesh.castShadow = name !== 'plates';
+			mesh.castShadow = true;
 			mesh.receiveShadow = true;
 			this.group.add( mesh );
 			this.pieces[ name ] = mesh;
@@ -578,60 +605,48 @@ export class Wreck {
 
 	}
 
+	// (M22) what lies about her, laid out with the reef it lies on (wreck/WreckDebris.js, by way of world/Reef.js); null: gone with it
+	setDebris( d ) {
+
+		if ( this.debris ) {
+
+			this.debris.geometry.dispose();
+			this.debris.removeFromParent();
+			this.debris = null;
+
+		}
+
+		if ( ! d ) return null;
+		const g = new THREE.BufferGeometry();
+		for ( const [ name, a, n ] of [ [ 'position', d.position, 3 ], [ 'normal', d.normal, 3 ], [ 'color', d.color, 3 ], [ 'uv', d.uv, 2 ], [ 'aMeta', d.meta, 3 ] ] ) g.setAttribute( name, new THREE.BufferAttribute( a, n ) );
+		g.setIndex( new THREE.BufferAttribute( d.index, 1 ) );
+		g.computeBoundingSphere();
+		const mesh = this.debris = new THREE.Mesh( g, this.material );
+		mesh.name = 'Wreck debris';
+		mesh.onBeforeRender = this._sync;
+		mesh.receiveShadow = mesh.castShadow = true;
+		this.group.add( mesh );
+		return mesh;
+
+	}
+
 }
 
-// its pieces' geometry, in the world: { bow, stern, plates } (BufferGeometry: position, normal, color, uv,
-// aMeta). Also the reef's layout's, to settle what grows on it (reef/ReefLayout.js)
+// its pieces' geometry, in the world: { bow, stern } (BufferGeometry: position, normal, color, uv, aMeta). Also the reef's
+// layout's, to settle what grows on it (reef/ReefLayout.js). What lies about her is wreck/WreckDebris.js'
 export function wreckGeometries() {
 
 	const out = {};
 	for ( const [ name, s ] of Object.entries( SECTIONS ) ) {
 
 		const b = new Builder();
-		hullPiece( b, s.x0, s.x1, name === 'bow' ? 'aft' : 'fore', name === 'bow' ? 3 : 7 );
+		hullPiece( b, name, s.x0, s.x1, name === 'bow' ? 'aft' : 'fore', name === 'bow' ? 3 : 7 );
 		if ( name === 'stern' ) sternGear( b );
 		else bowGear( b );
 		out[ name ] = toWorldGeometry( b.geometry(), ( x, y, z ) => toWorld( name, x, y, z ) );
 
 	}
 
-	// plates fallen from the break, lying on the reef between the pieces
-	const b = new Builder();
-	for ( let k = 0; k < 4; k ++ ) {
-
-		const x = WRECK.breakAt + ( k - 1.5 ) * 0.9, z = ( k % 2 ? 1 : - 1 ) * ( 1.5 + k * 0.4 );
-		b.plate( [ x, 0.05 + k * 0.08, z ], [ 1.4 + k * 0.3, 0.1, 0.2 ], [ 0.3, 0.15, 1.1 ], 4, 3, PAINT.side, null, KIND.HULL );
-
-	}
-
-	out.plates = toWorldGeometry( b.geometry(), ( x, y, z ) => toWorld( 'stern', x - 2.2, y - 0.4, z ) );
 	return out;
-
-}
-
-function toWorldGeometry( g, f ) {
-
-	const P = g.attributes.position.array;
-	for ( let i = 0; i < P.length; i += 3 ) {
-
-		const [ x, y, z ] = f( P[ i ], P[ i + 1 ], P[ i + 2 ] );
-		P[ i ] = x;
-		P[ i + 1 ] = y;
-		P[ i + 2 ] = z;
-
-	}
-
-	g.computeVertexNormals();
-	// ((M22) a vertex only slivers meet at (the stem, where the two sides close) has no normal: up, not none)
-	const N = g.attributes.normal.array;
-	for ( let i = 0; i < N.length; i += 3 ) if ( N[ i ] * N[ i ] + N[ i + 1 ] * N[ i + 1 ] + N[ i + 2 ] * N[ i + 2 ] < 0.5 ) {
-
-		N[ i ] = N[ i + 2 ] = 0;
-		N[ i + 1 ] = 1;
-
-	}
-
-	g.computeBoundingSphere();
-	return g;
 
 }

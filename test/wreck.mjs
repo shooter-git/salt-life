@@ -5,6 +5,7 @@ import { Vector3, Ray, Triangle } from 'three';
 import { WreckSteel, packSteel } from '../src/world/wreck/WreckSteel.js';
 import { holeAt } from '../src/world/wreck/WreckHoles.js';
 import { toWorld, toShip, SECTIONS } from '../src/world/wreck/WreckPlan.js';
+import { wreckDebris } from '../src/world/wreck/WreckDebris.js';
 import { Player } from '../src/player/Player.js';
 import { wreckGeometries } from '../src/world/Wreck.js';
 
@@ -19,6 +20,9 @@ const check = ( ok, what ) => {
 let seed = 9;
 const rng = () => ( ( seed = ( seed * 1664525 + 1013904223 ) >>> 0 ) / 4294967296 );
 const parts = Object.values( wreckGeometries() ).map( ( g ) => ( { position: g.attributes.position.array, index: g.index.array, uv: g.attributes.uv.array, meta: g.attributes.aMeta.array } ) );
+const debris = wreckDebris( ( x, z ) => - 5 + 0.03 * x % 1 );
+parts.push( debris );
+console.log( `     what lies about her: ${ debris.index.length / 3 } triangles` );
 let t0 = performance.now();
 const packed = packSteel( parts ), bytes = Object.values( packed ).reduce( ( s, a ) => s + a.byteLength, 0 ), ms = performance.now() - t0;
 const S = new WreckSteel( packed );

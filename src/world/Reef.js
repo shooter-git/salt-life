@@ -98,6 +98,7 @@ export class Reef {
 		this.group.name = site === 'bay' ? 'Reef' : `Reef.${ site }`;
 		this.hf = data.hf;
 		this.steel = data.steel ? new WreckSteel( data.steel ) : null; // ((M22) the wreck's, on the windward reef)
+		this.debris = data.debris || null; // (and what lies about her: Wreck.setDebris draws it)
 		this.cells = data.cells;
 		this.extent = data.extent;
 		this.anchors = data.anchors;
