@@ -8,6 +8,7 @@ import { TERRAIN_SURFACE_GLSL } from './terrain/TerrainSurface.js';
 import { halfIsland } from './terrain/IslandBake.js';
 import { causticTexture } from '../ocean/SeaTextures.js';
 import { SEA_CAVE_GLSL, seaCaveUniforms } from './terrain/CaveLight.js';
+import { SEA_OPAQUE } from '../ocean/WaterSurface.js';
 
 // The island's ground, drawn with one instanced CDLOD grid (core/CDLOD.js): every vertex reads its
 // height from a float texture of TerrainData's heightmap. The surface is Tidewater's terrain
@@ -35,6 +36,9 @@ const ORIGIN_STEP = 512; // (M15) m: the grid's origin follows the camera this f
 // (M15) m: the seabed deeper than this is never seen (the sea's opaque from above past a few metres; a
 // diver sees some tens of metres), and its grid's left out
 const HIDE = 40;
+// (v2.10.0) m: and from above, what's under the sea by more than its waves' troughs and this isn't drawn: the sea's opaque over it
+// (WaterSurface's SEA_OPAQUE), and the seabed under the open sea was the biggest thing in the frame
+const SEEN_DOWN = SEA_OPAQUE + 1;
 
 export class Terrain {
 
@@ -268,8 +272,11 @@ ${ TERRAIN_SHADING_GLSL }
 
 	}
 
-	update( camera ) {
+	// (v2.10.0) troughs: seen from above the sea, how far its waves' troughs reach under its still water (m); null: from under it, or
+	// so near it that the view may be cut by it, all the seabed a diver sees
+	update( camera, troughs = null ) {
 
+		this.lod.below = troughs === null ? - HIDE : Math.max( - HIDE, G.seaLevel.value - SEEN_DOWN - troughs );
 		this.lod.update( camera );
 		this.mesh.position.copy( this.lod.origin ); // ((M15) drawn about its origin)
 		// travelling gust field offset (integrated so speed/direction changes never jump)

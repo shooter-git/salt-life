@@ -98,6 +98,7 @@ import { fitStats } from './together/BoatCopies.js';
 import { BoatLamps } from './world/boat/BoatLamps.js';
 import { createGameUI } from './ui/GameUI.js';
 import { PostChain } from './post/PostChain.js';
+import { Smoothing } from './post/Smoothing.js';
 import { FLOOD_L } from './game/Hull.js';
 import { releaseGeometries, releaseTextures, uploadTextures, watchContext } from './core/ReleaseAfterUpload.js';
 import { decodeInWorker } from './core/MeshoptWorker.js';
@@ -259,7 +260,9 @@ export class App {
 		// Anti-aliased on every tier where a graphics card draws (the SDK leaves it off on low: on a
 		// phone the low tier's resolution, a third of the screen's across, then looks jagged, and
 		// phones' GPUs smooth edges almost for free). Its resolution is this game's own (adaptResolution).
-		const stage = this.stage = createStage( portal, { fov: 70, shadows: tier !== 'low', antialias: ! this.cpuGL, dynamicResolution: false } );
+		// ((v2.10.0) on high the world's drawn anti-aliased into the post chain's own buffer (PostChain): the canvas has only
+		// whole screens drawn on it, which the samples did nothing for)
+		const stage = this.stage = createStage( portal, { fov: 70, shadows: tier !== 'low', antialias: ! this.cpuGL && tier !== 'high', dynamicResolution: false } );
 		const { renderer, camera } = stage;
 		// Tidewater's grading: ACES (the SDK's default AgX greys out the sand and the sea)
 		// ((M20) ?tone=neutral|agx: three's other curves, for FINISH's trial (docs/m20/finish.md), each at the exposure that gives a
@@ -397,7 +400,7 @@ export class App {
 		uploadTextures( renderer, [ this.terrain.heightTexture, this.terrain.normalTexture, this.terrain.splatTexture ] );
 		// boulders, blocks, talus and outcrops (shaded like the ground's rock)
 		this.rocks = new Rocks( { scene, terrain: this.terrain, colliders: this.colliders, village: this.village, castShadow: tier !== 'low', lite: tier === 'low', lazyCaves: tier === 'low', coarseCaves: this.cpuGL } );
-		this.vegetation = new Vegetation( { scene, terrain: this.terrainData, ground: this.terrain, renderer, tier, village: this.village, rocks: this.rocks, smallBakes: this.cpuGL, bakeSlot: () => this.frameSlot() } );
+		this.vegetation = new Vegetation( { scene, terrain: this.terrainData, ground: this.terrain, renderer, tier, village: this.village, rocks: this.rocks, smallBakes: this.cpuGL, bakeSlot: () => this.frameSlot(), coverage: ! this.cpuGL } );
 		// (WebGL drawn on the CPU: the plants grow in once the game has started, in start(); their
 		// programs and bakes take seconds there, and a creation has 45 s to load)
 		if ( ! this.cpuGL ) await this.plantsGrow();
@@ -497,8 +500,13 @@ export class App {
 		}
 
 		// laptops: bloom and SMAA (phones draw straight to the screen)
-		this.post = tier === 'high' ? new PostChain( renderer, scene, camera ) : null;
+		this.post = tier === 'high' ? new PostChain( renderer, scene, camera, { samples: this.cpuGL ? 0 : 4 } ) : null;
 		if ( this.post ) this.water.bloomThreshold = this.post.bloom.threshold; // ((M20) the moon's glint kept under it: MOON_CAP)
+		// ((v2.10.0) its samples given up before its pixels when frames are slow; the leaves' edges go by whether there are any
+		// (VegMaterials' coverage), as they do on a phone whose browser wouldn't anti-alias the canvas)
+		const smoothed = ( samples ) => vegUniforms.vegCoverMin.value = samples > 1 ? 0.1 : 0.5;
+		smoothed( this.post ? this.post.samples : renderer.getContext().getContextAttributes()?.antialias ? 4 : 0 );
+		this.smoothing = this.post && ! this.cpuGL ? new Smoothing( ( n ) => smoothed( this.post.samples = n ) ) : null;
 		this.player = new Player( { camera, input: this.input, terrain: this.terrainData, colliders: this.colliders, query: this.query, boat: this.boatCtl } );
 		this.player.rocks = this.rocks; // ((M15) the sea caves' roofs to walk on)
 		// ((M13) the wind you stand in, in the gusts the sea shows: a hurricane's pushes you along)
@@ -956,7 +964,8 @@ export class App {
 		if ( this.vegetation.ready ) this.vegetation.group.visible = ! under;
 
 		// ---- world
-		this.terrain.update( this.camera );
+		// ((v2.10.0) from above the sea, no seabed too deep to be seen through it)
+		this.terrain.update( this.camera, this.camera.position.y > this.cameraWaterHeight + 0.6 ? this.waves.reachOf( ...this.waves.sea ) : null );
 		this.village.update( dt );
 		this.village.updateSight( dt, this.camera, this._groundAt || ( this._groundAt = ( x, z ) => this.terrainData.heightAt( x, z ) ) );
 		this.rocks.update( this.camera );
@@ -2222,7 +2231,8 @@ export class App {
 	// the canvas's resolution follows how long frames take (this.resolution), from the stage's for the
 	// screen (which it sets again when the screen turns or resizes). Held while the catch card's fish is
 	// drawn in place of the world, and a second after: those frames say nothing of the world's, and each
-	// new size has the card copy the world's frame again (FishPortrait)
+	// new size has the card copy the world's frame again (FishPortrait). ((v2.10.0) On high, once its samples have been
+	// given up: post/Smoothing.js)
 	adaptResolution() {
 
 		const now = performance.now(), ms = this._lastTick ? now - this._lastTick : 0;
@@ -2238,7 +2248,7 @@ export class App {
 
 		}
 
-		if ( ms > 0 && now > this._settleAt ) this.resolution.frame( ms, now );
+		if ( ms > 0 && now > this._settleAt && ( ! this.smoothing || this.smoothing.frame( ms, now, this.resolution.scale >= 1 ) ) ) this.resolution.frame( ms, now );
 		const want = this._fullRatio * this.resolution.scale;
 		if ( Math.abs( want - ratio ) > 1e-4 ) r.setPixelRatio( want );
 		this._ratio = r.getPixelRatio();

@@ -7,7 +7,8 @@ import { G } from '../core/Globals.js';
 // the scene's image toward the sun's place on the screen, adding up its brightest parts, the sky
 // around the sun. Where trees, the hill or the boat break that light up, the march carries their
 // gaps out as shafts. Faded out unless the sun is up, in front of the camera and roughly on the
-// screen; never under water.
+// screen; never under water. ((v2.10.0) Its light alone, at half the frame's size, for the chain to add as it reads the frame:
+// a blur along the way to the sun looks the same drawn from a quarter of the pixels, at a quarter of the work)
 
 const SAMPLES = 40;
 
@@ -36,11 +37,6 @@ uniform float threshold;
 uniform float strength;
 varying vec2 vUv;
 void main() {
-	vec4 base = texture2D( tDiffuse, vUv );
-	if ( sunOn <= 0.0 ) {
-		gl_FragColor = base;
-		return;
-	}
 	// march toward the sun over most of the way; nearer samples count more
 	vec2 delta = ( sunUV - vUv ) * ( 0.85 / ${ SAMPLES }.0 );
 	vec2 uv = vUv;
@@ -56,7 +52,7 @@ void main() {
 	// shafts fade with their distance from the sun on the screen
 	float r = length( ( vUv - sunUV ) * vec2( aspect, 1.0 ) );
 	float fall = 1.0 - smoothstep( 0.15, 1.3, r );
-	gl_FragColor = vec4( base.rgb + acc * ( strength * sunOn * fall / ${ SAMPLES }.0 ), base.a );
+	gl_FragColor = vec4( acc * ( strength * sunOn * fall / ${ SAMPLES }.0 ), 1.0 );
 }
 `,
 };

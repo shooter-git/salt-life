@@ -116,20 +116,30 @@ export function isOpen( hours, hour ) {
 
 }
 
-// the time of day as the person reads it ('6:40 PM', '18:40'), to `step` minutes
+// the time of day as the person reads it ('6:40 PM', '18:40'), to `step` minutes. ((v2.10.0) each minute's worked out once, with
+// one formatter a locale: the clock asks for its tide's every frame, and making a formatter each time was a good part of the HUD's)
+const _formats = new Map(); // locale -> { format, said: minute of the day -> text }
+
 export function timeText( hour, locale = undefined, step = 5 ) {
 
 	const m = Math.floor( wrap( hour ) * 60 / step ) * step;
-	const d = new Date( Date.UTC( 2000, 0, 1, Math.floor( m / 60 ), m % 60 ) );
+	let f = _formats.get( locale );
+	if ( ! f ) _formats.set( locale, f = { format: null, said: new Map() } );
+	let said = f.said.get( m );
+	if ( said !== undefined ) return said;
 	try {
 
-		return new Intl.DateTimeFormat( locale, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' } ).format( d );
+		if ( ! f.format ) f.format = new Intl.DateTimeFormat( locale, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' } );
+		said = f.format.format( new Date( Date.UTC( 2000, 0, 1, Math.floor( m / 60 ), m % 60 ) ) );
 
 	} catch ( e ) {
 
-		return `${ Math.floor( m / 60 ) }:${ String( m % 60 ).padStart( 2, '0' ) }`;
+		said = `${ Math.floor( m / 60 ) }:${ String( m % 60 ).padStart( 2, '0' ) }`;
 
 	}
+
+	f.said.set( m, said );
+	return said;
 
 }
 

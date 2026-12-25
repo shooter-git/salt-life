@@ -5,6 +5,7 @@ import { SkyProClouds, CLOUDS_GLSL, CB, CLOUD_MELT } from './SkyProClouds.js';
 import { Environment } from './Environment.js';
 import { moonSky, moonLight, phaseLight, FULL_HIGH, MOON as MOON_FIGURES } from './Moon.js';
 import { SunLight } from 'three/addons/lights/SunLight.js';
+import { SEEN } from '../materials/SeenInWater.js';
 
 const col = ( c ) => `vec3( ${ f( c.r ) }, ${ f( c.g ) }, ${ f( c.b ) } )`;
 
@@ -148,6 +149,10 @@ const CURTAIN_FADE = 0.3;
 const CURTAIN_NEAR = [ 2000, 5000 ];
 const CURTAIN_FAR = [ 30000, 40000 ];
 const CURTAIN_LEAN = 0.35;
+
+// (v2.10.0) the frame's alpha the dome leaves: on high the sea tells the sky in its copy of the frame by it (SeenInWater); 1 below,
+// where the frame's the canvas and its alpha shows the page
+const SEEN_AT = 'SKY_SEEN';
 
 const SKY_VERTEX = /* glsl */`
 varying vec3 vSkyDir;
@@ -394,6 +399,14 @@ vec3 skyFlashLight( vec3 dir, vec4 c, vec4 F, vec4 S ) {
 
 void main() {
 	vec3 dir = normalize( vSkyDir );
+#ifndef SKY_ENVIRONMENT
+	// (v2.10.0) well under the horizon it's never seen: the sea's over it, or, under water, it's the fog's colour. The seabed too deep
+	// to be seen isn't drawn (Terrain's SEEN_DOWN), so that's half the screen out at sea: no clouds, stars or air worked out for it
+	if ( dir.y < - 0.12 ) {
+		gl_FragColor = vec4( skyFogColor, ${ SEEN_AT } );
+		return;
+	}
+#endif
 #ifdef SKY_ENVIRONMENT
 	// reflections: no sun or moon disk (the key light is lit directly), only a trace of the stars,
 	// the panorama's clouds
@@ -432,6 +445,7 @@ void main() {
 	// the same)
 	vec3 q = vec3( floor( gl_FragCoord.xy ), 0.0 );
 	gl_FragColor.rgb += ( skyHash13( q ) + skyHash13( q + vec3( 0.0, 0.0, 1.0 ) ) - 1.0 ) / 255.0;
+	gl_FragColor.a = ${ SEEN_AT };
 #endif
 }
 `;
@@ -501,7 +515,7 @@ export class Sky {
 			vertexShader: SKY_VERTEX,
 			fragmentShader: SKY_FRAGMENT,
 			uniforms: this.uniforms,
-			defines: env ? { SKY_ENVIRONMENT: '' } : noMoon ? { SKY_NO_MOON: '' } : {},
+			defines: env ? { SKY_ENVIRONMENT: '' } : { SKY_SEEN: this.tier === 'high' ? SEEN.sky.toFixed( 3 ) : '1.0', ...( noMoon ? { SKY_NO_MOON: '' } : {} ) },
 			side: THREE.BackSide,
 			depthWrite: false,
 			depthTest: ! env,

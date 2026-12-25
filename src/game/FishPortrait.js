@@ -1,6 +1,7 @@
 import {
 	Scene, PerspectiveCamera, OrthographicCamera, Matrix4, Quaternion, Vector2, Vector3, Mesh, BufferGeometry, Float32BufferAttribute,
 	ShaderMaterial, DirectionalLight, HemisphereLight, FramebufferTexture, LinearFilter, PMREMGenerator,
+	WebGLRenderTarget, HalfFloatType, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, Color,
 } from '../engine/index.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { FishProps } from '../world/village/FishProps.js';
@@ -38,7 +39,7 @@ const FADE_IN = 0.42; // s: the world dims and blurs as the card comes up
 // body length ahead of it: its share of the stage, and moved this far toward its tail, of its length)
 const LOBSTER_VIEW = { roll: 0.8, fill: 0.42, x: 0.42 };
 
-const _q = new Quaternion(), _q2 = new Quaternion(), _a = new Vector3(), _size = new Vector2();
+const _q = new Quaternion(), _q2 = new Quaternion(), _a = new Vector3(), _size = new Vector2(), _clear = new Color();
 
 // the world's frame behind the card: blurred (a golden-angle disc of samples), a little desaturated
 // and darkened toward the edges (Tidewater's scrim: rgba(10, 22, 34, 0.55) in the middle to
@@ -69,14 +70,33 @@ const BACKDROP = {
 		}`,
 };
 
+// (v2.10.0) the fish from its own buffer, over the backdrop: tone mapped here, its edges by how much of each pixel it covers
+const OVER = {
+	vertexShader: BACKDROP.vertexShader,
+	fragmentShader: /* glsl */`
+		uniform sampler2D fish;
+		varying vec2 vUv;
+		void main() {
+			vec4 c = texture2D( fish, vUv );
+			if ( c.a < 0.004 ) discard;
+			gl_FragColor = vec4( c.rgb / c.a, 1.0 );
+			#include <tonemapping_fragment>
+			#include <colorspace_fragment>
+			gl_FragColor *= c.a;
+		}`,
+};
+const SAMPLES = 4;
+
 export class FishPortrait {
 
 	// materials: the fish's and their fins' (CatchDisplay's: the swimming fish's skin,
-	// fish/FishMaterial.js); lite: the low tier's (and no studio of its own: the world's sky)
-	constructor( materials, { lite = false } = {} ) {
+	// fish/FishMaterial.js); lite: the low tier's (and no studio of its own: the world's sky); smooth ((v2.10.0) on high, whose
+	// canvas isn't anti-aliased: App): the fish drawn into a buffer of its own that is
+	constructor( materials, { lite = false, smooth = false } = {} ) {
 
 		this.materials = materials;
 		this.lite = lite;
+		this.target = smooth ? new WebGLRenderTarget( 1, 1, { type: HalfFloatType, samples: SAMPLES, resolveDepthBuffer: false } ) : null;
 		this.scene = new Scene();
 		this.camera = new PerspectiveCamera( VFOV, 2.4, 0.05, 50 );
 		// the studio: a warm key light from the upper front left, a cool rim behind, a soft fill; above
@@ -101,6 +121,17 @@ export class FishPortrait {
 		this.backScene = new Scene();
 		this.backScene.add( this.backdrop );
 		this.backCamera = new OrthographicCamera();
+		if ( this.target ) {
+
+			this.over = new Mesh( quad, new ShaderMaterial( {
+				...OVER, depthTest: false, depthWrite: false, uniforms: { fish: { value: this.target.texture } },
+				transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+			} ) );
+			this.over.frustumCulled = false;
+			this.overScene = new Scene();
+			this.overScene.add( this.over );
+
+		}
 
 		this.stage = null; // the card's stage element: where the fish is drawn
 		this.live = false; // drawing for a card
@@ -146,7 +177,12 @@ export class FishPortrait {
 
 		this.scene.add( ...stand );
 		this.backdrop.material.uniforms.frame.value = frame;
-		const done = Promise.all( [ renderer.compileAsync( this.scene, this.camera ), renderer.compileAsync( this.backScene, this.backCamera ) ] );
+		// (a program's made for what it's drawn into)
+		const into = renderer.getRenderTarget();
+		if ( this.target ) renderer.setRenderTarget( this.target );
+		const fish = renderer.compileAsync( this.scene, this.camera );
+		renderer.setRenderTarget( into );
+		const done = Promise.all( [ fish, renderer.compileAsync( this.backScene, this.backCamera ), this.target ? renderer.compileAsync( this.overScene, this.backCamera ) : null ] );
 		return done.finally( () => {
 
 			this.scene.remove( ...stand );
@@ -187,6 +223,7 @@ export class FishPortrait {
 		for ( const list of Object.values( this.meshes ) ) for ( const m of list ) m.visible = false;
 		// (the copied frame is the size of the screen: only kept while a card is up)
 		if ( this.frame ) this.frame.dispose();
+		if ( this.target ) this.target.dispose();
 		this.frame = null;
 		this.backdrop.material.uniforms.frame.value = null;
 
@@ -316,7 +353,22 @@ export class FishPortrait {
 			} );
 
 			this._aim( L, box.width / box.height, lob ? lob.fill : undefined );
-			const x = box.left - cv.left, y = cv.bottom - box.bottom;
+			const x = box.left - cv.left, y = cv.bottom - box.bottom, T = this.target;
+			if ( T ) {
+
+				const k = renderer.getPixelRatio(), w = Math.max( 1, Math.round( box.width * k ) ), h = Math.max( 1, Math.round( box.height * k ) );
+				if ( T.width !== w || T.height !== h ) T.setSize( w, h );
+				const alpha = renderer.getClearAlpha();
+				renderer.getClearColor( _clear );
+				renderer.setClearColor( 0x000000, 0 );
+				renderer.setRenderTarget( T );
+				renderer.clear();
+				holdLocalLights( () => holdCloudShadows( () => renderer.render( this.scene, this.camera ) ) );
+				renderer.setRenderTarget( null );
+				renderer.setClearColor( _clear, alpha );
+
+			}
+
 			renderer.setViewport( x, y, box.width, box.height );
 			renderer.setScissor( x, y, box.width, box.height );
 			renderer.setScissorTest( true );
@@ -324,7 +376,8 @@ export class FishPortrait {
 			renderer.clearDepth();
 			renderer.toneMappingExposure = EXPOSURE * ( renderer.toneK || 1 ); // ((M20) at the curve's own: App's TONE)
 			// (the fish's material also takes the island's lamps at night: not in the studio)
-			holdLocalLights( () => holdCloudShadows( () => renderer.render( this.scene, this.camera ) ) );
+			if ( T ) renderer.render( this.overScene, this.backCamera );
+			else holdLocalLights( () => holdCloudShadows( () => renderer.render( this.scene, this.camera ) ) );
 			renderer.setScissorTest( false );
 			renderer.setViewport( 0, 0, cv.width, cv.height );
 

@@ -44,6 +44,20 @@ float vegAO = 1.0;
 vec3 vegTrans = vec3( 0.0 );
 vec3 vegTransN = vec3( 0.0, 1.0, 0.0 );
 vec3 vegTransNV = vec3( 0.0, 1.0, 0.0 );
+// (v2.10.0) how much of the pixel the leaf covers (the masks set it), and the least that's drawn: half, as it was cut, or
+// where the frame has samples to share out (vegCoverMin: App), nearly none
+float vegCover = 1.0;
+#ifdef VEG_COVERAGE
+	uniform float vegCoverMin;
+	#define VEG_COVER_MIN vegCoverMin
+#else
+	#define VEG_COVER_MIN 0.5
+#endif
+// a leaf's edge as coverage: d how far inside it (over 0) or outside, in units px of which make a pixel
+float vegEdge( float d, float px ) { return clamp( d / max( px, 1e-4 ) + 0.5, 0.0, 1.0 ); }
+// a row of leaflets' (one every unit, hw half as wide, x from its middle): the share of the row they fill once it's as fine as
+// the pixels (they're widened by then, till a frond in the distance is solid)
+float vegRow( float hw, float x, float px ) { return mix( vegEdge( hw - abs( x ), px ), min( 2.0 * hw, 1.0 ), smoothstep( 0.4, 0.8, px ) ); }
 `;
 
 const FRAG_PRELUDE = /* glsl */`
@@ -66,7 +80,11 @@ const TRANS_LEAF = 'return saturate( dot( - vegTransNV, L ) ) * ( pow( saturate(
 //   vertexPars, vertex (GLSL in main: declares vec3 vegWorldPos, vegWorldNormal and writes the
 //   varyings), fragmentPars, surface, shadow (fragment GLSL of the shadow pass: discards; null: no
 //   shadow material), uniforms, transLight (GLSL body of float vegTransLight( L, V ), view space) }. lodRange: the LOD level's `{ value: Vector3 }`.
-export function vegMaterial( def, lodRange = null ) {
+// coverage ((v2.10.0) where a graphics card draws, anti-aliased): the leaves' edges smoothed. They're cut out in the shader, a
+// whole pixel at a time, so the anti-aliasing (which smooths the triangles' edges) left them jagged. Their masks give how much of
+// the pixel the leaf covers (vegCover) and the card draws that share of its samples (alpha to coverage). The shadow pass, and a
+// device that draws on its CPU (no samples there), keep the cut at half
+export function vegMaterial( def, lodRange = null, { coverage = false } = {} ) {
 
 	const uniforms = { ...vegUniforms, vegLodRange: lodRange ?? { value: new THREE.Vector3( 0, 1e6, 2e6 ) }, ...( def.uniforms || {} ) };
 	const varyings = ( q ) => ( def.varyings || '' ).split( ';' ).map( ( s ) => s.trim() ).filter( Boolean ).map( ( s ) => `${ q } ${ s };` ).join( '\n' );
@@ -84,6 +102,21 @@ export function vegMaterial( def, lodRange = null ) {
 	const mat = new THREE.MeshStandardMaterial( { roughness: 0.8, metalness: 0, side: def.side ?? THREE.DoubleSide } );
 	mat.name = def.name;
 	mat.shadowSide = THREE.DoubleSide;
+	if ( coverage ) {
+
+		mat.defines = { ...mat.defines, VEG_COVERAGE: '' };
+		mat.alphaToCoverage = true;
+		// (the coverage goes out in the alpha, and the frame's own alpha isn't the leaves' to change: on high the sea reads a boat's
+		// height in it (SeenInWater), on mid and low the page would show through the canvas. So the colour's written as it is and
+		// the alpha left as it was)
+		mat.blending = THREE.CustomBlending;
+		mat.blendSrc = THREE.OneFactor;
+		mat.blendDst = THREE.ZeroFactor;
+		mat.blendSrcAlpha = THREE.ZeroFactor;
+		mat.blendDstAlpha = THREE.OneFactor;
+
+	}
+
 	mat.onBeforeCompile = ( shader ) => {
 
 		Object.assign( shader.uniforms, uniforms );
@@ -96,7 +129,7 @@ export function vegMaterial( def, lodRange = null ) {
 			.replace( '#include <worldpos_vertex>', 'vec4 worldPosition = vec4( transformed, 1.0 );' );
 		shader.fragmentShader = shader.fragmentShader
 			.replace( '#include <common>', '#include <common>\n' + fragmentHead )
-			.replace( '#include <color_fragment>', FRAG_PRELUDE + def.surface + '\n\tdiffuseColor.rgb = vegAlbedo;' )
+			.replace( '#include <color_fragment>', FRAG_PRELUDE + def.surface + '\n\tdiffuseColor.rgb = vegAlbedo;\n#ifdef VEG_COVERAGE\n\tdiffuseColor.a = vegCover;\n#endif' )
 			.replace( '#include <roughnessmap_fragment>', 'float roughnessFactor = vegRough;' )
 			.replace( '#include <metalnessmap_fragment>', 'float metalnessFactor = 0.0;' )
 			.replace( '#include <normal_fragment_maps>', /* glsl */`
@@ -389,7 +422,7 @@ bool vegPlantMask() {
 	vec2 st = vegUv;
 	float s = st.x;
 	float t = st.y;
-	float fwS = fwidth( s ); // evaluated in uniform control flow, before the branches
+	float fwS = fwidth( s ), fwT = fwidth( t ); // evaluated in uniform control flow, before the branches
 	vec4 aMat = vMat;
 	float part = aMat.x; float age = aMat.y; float Ll = aMat.z; float fseed = aMat.w;
 	float seed = vIDat.w;
@@ -413,9 +446,9 @@ bool vegPlantMask() {
 		bool torn = vegNoise( vec2( k * 0.21 + seed * 17.0, fseed * 37.0 ) ) > 0.83 - age * 0.2 - vegStrip * 0.5 && s > 0.3;
 		// sub-pixel leaflets widen instead of aliasing (fronds turn solid in the distance)
 		float hwE = max( hw, min( fwS * ( N * 0.6 ), 0.5 ) * ( tt < 1.0 ? 1.0 : 0.0 ) );
-		bool leaf = abs( fx ) < hwE && tt < 1.0 && s > 0.06 && ! split && ! torn;
+		bool leaf = tt < 1.0 && s > 0.06 && ! split && ! torn;
 		bool rachis = t * Ll < 0.026;
-		m = leaf || rachis ? 1.0 : 0.0;
+		m = rachis ? 1.0 : ( leaf ? vegRow( hwE, fx, fwS * N ) : 0.0 );
 	} else if ( part > 1.5 && part < 2.5 ) {
 		// fern: rounded pinnae
 		float N = 26.0;
@@ -426,9 +459,9 @@ bool vegPlantMask() {
 		float tt = t / mix( 0.8, 1.0, r2 );
 		float hw = sqrt( max( 1.0 - tt * tt, 0.0 ) ) * 0.34;
 		float hwE = max( hw, min( fwS * ( N * 0.6 ), 0.5 ) * ( tt < 1.0 ? 1.0 : 0.0 ) );
-		bool leaf = abs( fx ) < hwE && tt < 1.0 && s > 0.04;
+		bool leaf = tt < 1.0 && s > 0.04;
 		bool rachis = t * Ll < 0.006;
-		m = leaf || rachis ? 1.0 : 0.0;
+		m = rachis ? 1.0 : ( leaf ? vegRow( hwE, fx, fwS * N ) : 0.0 );
 	} else if ( part > 2.5 && part < 3.5 && s >= 0.0 ) {
 		// banana: full blade, torn along lateral veins, ragged edge
 		float x = s * 13.0 + sin( s * 31.0 + fseed * 10.0 ) * 0.35;
@@ -443,14 +476,14 @@ bool vegPlantMask() {
 		// ((M13) and shredded by a hurricane, as dead ones are)
 		float shred = max( dead, min( 1.0, vegStrip * 2.0 ) );
 		bool tear = r1 < mix( 0.45 + age * 0.6, 0.95, shred ) && t > mix( 0.12, 0.75, r2 ) * mix( 1.0, 0.4, shred ) && fx > mix( 0.45, 0.37, r2 ) - shred * 0.12;
-		bool edge = t < 0.985 - vegNoise( vec2( s * 60.0, fseed * 9.0 ) ) * 0.07;
-		m = ! tear && edge ? 1.0 : 0.0;
+		m = tear ? 0.0 : vegEdge( 0.985 - vegNoise( vec2( s * 60.0, fseed * 9.0 ) ) * 0.07 - t, fwT );
 	} else if ( part > 5.5 && s >= 0.0 ) {
 		// broadleaf blades (petioles, s < 0, are kept whole)
 		VegBroad sh = vegBroadShape( part, s, t, age, Ll, fseed, seed );
-		m = abs( t ) < sh.w && ! sh.cut ? 1.0 : 0.0;
+		m = sh.cut ? 0.0 : vegEdge( sh.w - abs( t ), fwT );
 	}
-	return m > 0.5 && vegLodDither( vIPos, vegLodRange, vegPixel );
+	vegCover = m;
+	return m > VEG_COVER_MIN && vegLodDither( vIPos, vegLodRange, vegPixel );
 }
 
 vec3 vegPlantAlbedo() {
@@ -758,7 +791,8 @@ bool vegCanopyMask( vec4 L ) {
 	// cards seen edge-on thin out (no sliver lines through the crown)
 	float facing = abs( dot( normalize( cross( dFdx( vegP ), dFdy( vegP ) ) ), vegV ) );
 	float thr = vegCoverageThreshold( vegUv ) + ( 1.0 - ss( 0.08, 0.35, facing ) ) * 0.45;
-	return ( isBark || L.x > thr ) && bayer4( vegPixel ) >= fade;
+	vegCover = isBark ? 1.0 : vegEdge( L.x - thr, fwidth( L.x ) );
+	return vegCover > VEG_COVER_MIN && bayer4( vegPixel ) >= fade;
 }
 vec4 vegCanopyLeaf() {
 	float part = vMat.x;

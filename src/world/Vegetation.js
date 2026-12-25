@@ -123,7 +123,7 @@ export class Vegetation {
 	// smallBakes: the leaf atlas and the impostors baked at half size (WebGL drawn on the CPU).
 	// bakeSlot: () => a promise that resolves when a bake may draw (the app's: a frame without the
 	// world, so no frame counts both; by default the next task)
-	constructor( { scene, terrain, renderer, tier = 'low', ground = null, village = null, rocks = null, smallBakes = false, bakeSlot = null } ) {
+	constructor( { scene, terrain, renderer, tier = 'low', ground = null, village = null, rocks = null, smallBakes = false, bakeSlot = null, coverage = false } ) {
 
 		this.scene = scene;
 		this.terrain = terrain;
@@ -134,6 +134,7 @@ export class Vegetation {
 		this.tier = TIERS[ tier ] ? tier : 'low';
 		this.cfg = TIERS[ this.tier ];
 		this.smallBakes = smallBakes;
+		this.coverage = coverage; // ((v2.10.0) the leaves' edges anti-aliased: VegMaterials' coverage)
 		this.bakeSlot = bakeSlot || ( () => new Promise( ( resolve ) => setTimeout( resolve, 0 ) ) );
 		this.ready = false;
 		this.group = new THREE.Group();
@@ -218,10 +219,10 @@ export class Vegetation {
 		slice = performance.now();
 
 		// materials: one per LOD level (factories take the level's LOD window uniform)
-		const plantMat = ( lodRange ) => this._keep( vegMaterial( PLANT_LEAF, lodRange ) );
+		const plantMat = ( lodRange ) => this._keep( vegMaterial( PLANT_LEAF, lodRange, this ) );
 		this.leafAtlas = new LeafAtlas( this.smallBakes ? { size: 512 } : {} );
 		const canopyDef = canopyMaterialDef( this.leafAtlas );
-		const canopyMat = ( lodRange ) => this._keep( vegMaterial( canopyDef, lodRange ) );
+		const canopyMat = ( lodRange ) => this._keep( vegMaterial( canopyDef, lodRange, this ) );
 		uCanopyNear.value.set( cfg.treeNear, cfg.shrubNear );
 		vegUniforms.vegFernFade.value.set( ...( cfg.fernFade ?? [ 0, 0 ] ) );
 
@@ -255,7 +256,7 @@ export class Vegetation {
 			colorOf: ( { seed, cr, leaf, bright, isGroup1 } ) => `${ impostorColor }( ${ seed }, ${ cr }, ${ leaf }, ${ bright }, ${ isGroup1 } )`,
 			nearDist: ( isShrub ) => `( ${ isShrub } ? vegCanopyNear.y : vegCanopyNear.x )`,
 		} );
-		const impostorMat = ( lodRange ) => this._keep( vegMaterial( impostorDef, lodRange ) );
+		const impostorMat = ( lodRange ) => this._keep( vegMaterial( impostorDef, lodRange, this ) );
 
 		const add = ( t ) => {
 
