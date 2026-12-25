@@ -316,7 +316,7 @@ export class Speargun {
 
 		this.equipped = on;
 		if ( on && this.state === 'stowed' ) this.setState( this.load[ 0 ] >= 1 ? 'loaded' : 'empty' );
-		if ( on && this.audio && this.audio.rodReady ) this.audio.rodReady();
+		if ( on && this.audio && this.audio.spearReady ) this.audio.spearReady();
 		if ( ! on ) {
 
 			// the line comes in and the shaft goes back in the gun
@@ -515,12 +515,14 @@ export class Speargun {
 
 	// ---- per frame. env: { visible, groundAt( x, z ) (the seabed, the reef, the pier's decks: m),
 	// colliders (the piles), waterY (the surface over the diver), pierce( a, b ) (the shaft moved from
-	// a to b: true if it went into a fish, the game having struck it), (M22) steel (the wreck's, near her: WreckSteel) }
-	update( dt, { visible = true, groundAt = null, colliders = null, waterY = 0, pierce = null, waterAt = null, steel = null } = {} ) {
+	// a to b: true if it went into a fish, the game having struck it), (M22) steel (the wreck's, near her: WreckSteel),
+	// struck( what ) (what a miss ended in: 'ground', 'pile', 'steel', 'line' or null, slowed to nothing) }
+	update( dt, { visible = true, groundAt = null, colliders = null, waterY = 0, pierce = null, waterAt = null, steel = null, struck = null } = {} ) {
 
 		// (held back from the load's first frames, as the rod is: App.prepareLate)
 		if ( this.holdBack ) visible = false;
 		if ( ! this.gear ) return;
+		this.struck = struck;
 		this.t += dt;
 		const cam = this.camera, lay = this.lay;
 
@@ -821,7 +823,8 @@ export class Speargun {
 
 		this.vel.set( 0, 0, 0 );
 		this.setState( 'spent' );
-		if ( what && what !== 'line' && this.audio && this.audio.spearHit ) this.audio.spearHit( what, this.tip );
+		if ( this.struck ) this.struck( what );
+		else if ( what && what !== 'line' && this.audio && this.audio.spearHit ) this.audio.spearHit( what, this.tip );
 
 	}
 

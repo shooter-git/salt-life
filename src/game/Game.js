@@ -43,6 +43,7 @@ import { Minimap } from './Minimap.js';
 import { sightOf, MAX_MARKS, NAME, namedAs } from './Chart.js';
 import { Guide } from './Guide.js';
 import { Speargun, groundHit, spearTerms } from './Speargun.js';
+import { shotAt, glances, missText } from './SpearSights.js';
 import { classOf } from './LineClass.js';
 import { CastNet, sweetWindow } from './CastNet.js';
 import { BAITS, BAIT_IDS } from './Bait.js';
@@ -2684,6 +2685,7 @@ export class Game {
 
 					const cam = app.camera;
 					_a.set( 0, 0, - 1 ).applyQuaternion( cam.quaternion ).multiplyScalar( Math.max( 1.2, a ? a.dist : gun.gear.spearM * 1.2 ) ).add( cam.position );
+					this._shotAt = a ? { ...a } : null; // ((M22) what it was at: spearStruck)
 					if ( gun.fire( _a ) && fish ) fish.startle( cam.position.x, cam.position.y, cam.position.z, 5 );
 
 				}
@@ -2698,6 +2700,7 @@ export class Game {
 			visible: canSpear, groundAt: ( x, z ) => p.groundAt( x, z, gun.tip.y + 0.3 ), colliders: app.colliders, steel: app.steel, waterY: app.cameraWaterHeight ?? 0,
 			// ((M20) the sea where its floats ride, metres off you: over you a swell's crest or trough isn't theirs)
 			waterAt: ( x, z ) => app.query ? app.query.heightAt( x, z, G.time.value ) : G.seaLevel.value,
+			struck: ( what ) => this.spearStruck( what ),
 			// the shaft in flight: through the first fish it may take (it passes the others by)
 			pierce: ( a, b ) => {
 
@@ -2804,30 +2807,75 @@ export class Game {
 
 	// what's under the sights: the first fish along the view within the shot's range, and whether it
 	// may be taken (the speargun won't fire at one that mustn't be)
+	// ((M22) and how good a shot it is, and whether something's in the shaft's way though you see the fish: the shaft goes from the
+	// gun, not from your eye, so through a hole in the wreck's side or past a coral head it can meet what your eye's clear of.
+	// SpearSights.js)
 	sights() {
 
-		const app = this.app, fish = app.fish, gun = this.gun, cam = app.camera;
+		const app = this.app, fish = app.fish, gun = this.gun, cam = app.camera, was = this.aim;
 		this.aim = null;
 		gun.safety = false;
 		if ( ! fish || gun.state !== 'loaded' || ! this.submerged ) return null;
-		const g = gun.gear, range = g.spearM + g.lineM * 0.5;
+		const g = gun.gear, range = g.spearM + g.lineM * 0.5 + 3;
 		_a.copy( cam.position );
 		_b.set( 0, 0, - 1 ).applyQuaternion( cam.quaternion ).multiplyScalar( range ).add( _a );
 		const hit = fish.pierce( _a, _b );
 		if ( ! hit ) return null;
-		// (not one behind the reef)
-		const p = app.player;
-		if ( groundHit( _a, _b.lerpVectors( _a, _b, hit.t ), ( x, z ) => p.groundAt( x, z, _a.y + 0.3 ) ) < 1 ) return null;
-		// ((M22) nor behind the wreck's steel, though one's seen through a hole in it: wreck/WreckSteel.js)
-		if ( app.steel && app.steel.hit( _a, _b ) < 1 ) return null;
+		_b.lerpVectors( _a, _b, hit.t );
+		const seen = this.inTheWay( _a, _b );
+		// (one gone behind something while you had it: said for a moment, then it's out of sight)
+		const now = performance.now();
+		if ( ! seen ) this._sawAt = now;
+		else if ( ! was || was.i !== hit.i || now - this._sawAt > 900 ) return null;
 		const { sp, L } = fish.about( hit.i );
 		const cm = Math.round( L * 100 );
 		const id = sp.fish && FISH[ sp.fish ] ? sp.fish : null;
 		const rule = id ? spearRule( id, cm ) : sp.rule || 'notTarget';
 		const dist = hit.t * range;
-		this.aim = { i: hit.i, label: id ? FISH[ id ].name : sp.label, cm, rule, dist, far: dist > g.spearM };
+		const shot = shotAt( g, dist, id ? fishWeightKg( id, cm ) : 0 );
+		// (the shaft's own way there, from the gun: from its tip on, and nothing between your eye and its tip)
+		const wall = seen || ( app.steel && app.steel.hit( _a, gun.tip ) < 1 ? 'steel' : dist > g.shaftM + 0.4 ? this.inTheWay( gun.tip, _b ) : null );
+		this.aim = { i: hit.i, label: id ? FISH[ id ].name : sp.label, cm, rule, dist, grade: shot.grade, wall, far: shot.grade === 'long' || shot.grade === 'out', gun: true };
 		gun.safety = rule !== 'ok';
 		return this.aim;
+
+	}
+
+	// (M22) what's between a and b, if anything: the wreck's 'steel', 'rock' (or coral), the 'sand' or a 'pile'; null if it's clear
+	// (short of b by a hand: a fish on the sand isn't behind it)
+	inTheWay( a, b ) {
+
+		const app = this.app, p = app.player, steel = app.steel, short = 1 - 0.12 / Math.max( 0.13, a.distanceTo( b ) );
+		const ground = groundHit( a, b, ( x, z ) => p.groundAt( x, z, a.y + 0.3 ) ), plate = steel ? steel.hit( a, b ) : Infinity;
+		const pile = app.colliders ? app.colliders.segmentHit( a, b, steel ? 'wreck' : null ) : Infinity, t = Math.min( ground, plate, pile );
+		if ( t >= short ) return null;
+		return t === plate ? 'steel' : t === pile ? 'pile' : this.bottomIs( a.x + ( b.x - a.x ) * t, a.z + ( b.z - a.z ) * t );
+
+	}
+
+	// (M22) what the bottom is there, to a shaft: the reef's 'rock', or 'sand'
+	bottomIs( x, z ) {
+
+		const app = this.app;
+		return app.reefs && app.reefs.floorHeightAt( x, z ) > app.terrainData.heightAt( x, z ) + 0.05 ? 'rock' : 'sand';
+
+	}
+
+	// (M22) the shot came to nothing: what it struck, seen and heard for what it is, and why it missed where you couldn't tell
+	spearStruck( what ) {
+
+		const app = this.app, gun = this.gun, au = app.audio, target = this._shotAt;
+		this._shotAt = null;
+		const hit = what === 'ground' ? this.bottomIs( gun.tip.x, gun.tip.z ) : what;
+		if ( hit && hit !== 'line' ) {
+
+			if ( au && au.spearHit ) au.spearHit( hit );
+			if ( app.puffs ) app.puffs.at( hit, gun.tip, hit === 'steel' ? _a.set( app.steel.at.nx, app.steel.at.ny, app.steel.at.nz ) : hit === 'sand' ? _a.set( 0, 0.8, 0 ) : _a.copy( gun.dir ).negate() );
+
+		}
+
+		const why = missText( { what: hit, far: gun.tip.distanceTo( app.camera.position ) }, target, gun.gear );
+		if ( why ) this.toast( why, 2400 );
 
 	}
 
@@ -2847,11 +2895,14 @@ export class Game {
 		const { sp, L } = fish.about( hit.i );
 		const id = sp.fish, cm = Math.round( L * 100 ), kg = fishWeightKg( id, cm );
 		const pen = gun.vel.length() / gun.gear.spearV;
-		if ( pen < 0.3 || ( pen < 0.5 && kg > gun.gear.spearHold * 0.5 ) ) {
+		this._shotAt = null;
+		if ( glances( pen, kg, gun.gear.spearHold ) ) {
 
 			fish.startle( gun.tip.x, gun.tip.y, gun.tip.z, 6 );
+			if ( this.app.audio && this.app.audio.spearHit ) this.app.audio.spearHit( 'glance' );
+			if ( this.app.puffs ) this.app.puffs.at( 'scale', gun.tip, _a.copy( gun.dir ).negate() );
 			gun.tearFree();
-			this.toast( 'Too far: the shaft glanced off it', 1800 );
+			this.toast( `Glanced off ${ kg > gun.gear.spearHold * 0.5 && pen >= 0.3 ? 'a big one' : 'it' }: too far for this gun`, 2200 );
 			return;
 
 		}
@@ -2926,6 +2977,8 @@ export class Game {
 			this.calmThief( sp );
 			if ( sp.kill ) fish.take( sp.i );
 			else fish.release( sp.i );
+			if ( msg && this.app.audio && this.app.audio.spearHit ) this.app.audio.spearHit( 'tore' ); // ((M22) the line gone slack)
+			if ( msg && this.app.puffs ) this.app.puffs.at( 'scale', this.gun.tip, _a.copy( this.gun.dir ).negate() );
 
 		}
 
@@ -3190,7 +3243,8 @@ export class Game {
 
 			case 'loaded':
 				if ( ! this.submerged ) return p.blackout ? { key: ELLIPSIS, text: 'Catch your breath' } : { key: 'W', text: 'Look down and swim to dive   ·   R  put the speargun away' };
-				if ( a && a.rule === 'ok' ) return a.far ? { key: ELLIPSIS, text: `Closer: ${ feet( a.dist ) } off, your gun reaches ${ feet( g.spearM ) }` } : { key: 'LMB', text: 'Shoot!' };
+				if ( a && a.rule === 'ok' && a.wall ) return { key: ELLIPSIS, text: { steel: 'The steel\'s in the way: find an opening', pile: 'A pile\'s in the way: move round it' }[ a.wall ] || 'Something\'s in the way: come round it' };
+				if ( a && a.rule === 'ok' ) return a.grade === 'out' ? { key: ELLIPSIS, text: `Closer: ${ feet( a.dist ) } off, your gun reaches ${ feet( g.spearM ) }` } : { key: 'LMB', text: a.grade === 'long' ? 'A long shot: slowly, closer' : 'Shoot!' };
 				if ( a ) return { key: ELLIPSIS, text: { protected: 'Protected: let it be', notTarget: 'Not a fish anyone spears', small: 'Too small: let it grow', byHand: this.tools.owned ? 'By hand only: R for the tickle stick and net' : 'By hand only: Marta sells a tickle stick and net', shark: 'A shark: let it be' }[ a.rule ] };
 				return { key: 'LMB', text: 'Stalk slowly, aim at a fish and shoot   ·   Shift  kick hard' };
 			case 'empty': return { key: 'LMB', text: `Hold to load the band${ gun.bands > 1 ? 's' : '' }` };

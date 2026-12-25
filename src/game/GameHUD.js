@@ -21,6 +21,7 @@ import { NAMES, MAX_MARKS, legTo, magnetic, namedAs } from './Chart.js';
 import { tidesOf, tideText } from '../world/shore/Tide.js';
 import { LEFT, RIGHT, CHECK, CROSS, STAR, EM_DASH, OPEN_QUOTE, CLOSE_QUOTE, DOT, RING } from '../core/Glyphs.js';
 import { ChartMap, CHART_MAP_CSS } from './ChartMap.js';
+import { sightState, sightText } from './SpearSights.js';
 
 // (other players' names, into HTML)
 const escape = ( t ) => String( t ).replace( /[&<>"']/g, ( c ) => ( { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } )[ c ] );
@@ -151,6 +152,16 @@ const CSS = /* css */`
 .gm-btns { display: inline-flex; gap: var(--tw-1); }
 .gm-dot { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: rgba(255,255,255,0.7); box-shadow: 0 0 3px rgba(0,0,0,0.6); opacity: 0; pointer-events: none; }
 .gm-dot.is-on { opacity: 1; }
+/* (M22) the speargun's sights about the dot, on a fish: each state a shape of its own (SpearSights.sightState). Close: a small whole
+   ring; in reach: a wider one in four arcs; a long shot: four ticks, wide; too far: a ring of dots; something in the way: the ring
+   barred; not to be taken: crossed */
+.gm-sight { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px; pointer-events: none; opacity: 0; transition: opacity var(--tw-fast);
+	fill: none; stroke: rgba(255,255,255,0.82); stroke-width: 1.6; stroke-linecap: round; filter: drop-shadow(0 0 1.5px rgba(0,0,0,0.75)); }
+.gm-sight.is-on { opacity: 1; }
+.gm-sight > * { display: none; }
+.gm-sight.is-close .s-close, .gm-sight.is-good .s-good, .gm-sight.is-long .s-long, .gm-sight.is-out .s-out, .gm-sight.is-wall .s-wall, .gm-sight.is-no .s-no { display: inline; }
+.gm-sight.is-no { stroke: var(--tw-coral); }
+.gm-sight.is-long, .gm-sight.is-out { stroke: rgba(255,255,255,0.6); }
 .gm-panel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -48%); width: calc(420 * var(--tw-u)); max-height: 70vh; display: flex; flex-direction: column;
 	padding: var(--tw-4) var(--tw-5); border-radius: var(--tw-r-lg); font: 500 var(--tw-fs-md) var(--tw-font); color: var(--tw-ink);
 	opacity: 0; pointer-events: none; transition: opacity var(--tw-med) var(--tw-ease), transform var(--tw-slow) var(--tw-ease); }
@@ -223,7 +234,7 @@ html:has(.gm-panel.is-open) .hud-hint { visibility: hidden; }
 .gm-breath.is-low .gm-breath-bar > span { background: var(--tw-coral); }
 .gm-breath.is-low { animation: gm-breath-pulse 0.9s ease-in-out infinite; }
 @keyframes gm-breath-pulse { 50% { opacity: 0.55; } }
-.gm-aim { position: absolute; left: 50%; top: calc(50% + 14px); transform: translateX(-50%); padding: 2px var(--tw-2); border-radius: 999px;
+.gm-aim { position: absolute; left: 50%; top: calc(50% + 24px); transform: translateX(-50%); padding: 2px var(--tw-2); border-radius: 999px;
 	font: 600 var(--tw-fs-sm) var(--tw-font); color: var(--tw-ink); background: rgba(6, 16, 24, 0.5); white-space: nowrap; pointer-events: none;
 	opacity: 0; transition: opacity var(--tw-fast); }
 .gm-aim.is-on { opacity: 1; }
@@ -504,6 +515,16 @@ export class GameHUD {
 		this._haulT = 0;
 		this.dot = h( 'div', 'gm-dot' );
 		this.aimTag = h( 'div', 'gm-aim' );
+		// ((M22) the sights' shapes)
+		this.sight = document.createElementNS( 'http://www.w3.org/2000/svg', 'svg' );
+		this.sight.setAttribute( 'viewBox', '0 0 64 64' );
+		this.sight.setAttribute( 'class', 'gm-sight' );
+		this.sight.innerHTML = '<circle class="s-close" cx="32" cy="32" r="8"/>'
+			+ '<circle class="s-good" cx="32" cy="32" r="12" pathLength="8" stroke-dasharray="1.3 0.7" stroke-dashoffset="0.65"/>'
+			+ '<path class="s-long" d="M32 12v5M32 47v5M12 32h5M47 32h5"/>'
+			+ '<circle class="s-out" cx="32" cy="32" r="18" pathLength="24" stroke-dasharray="0.01 0.99"/>'
+			+ '<path class="s-wall" stroke-width="2.6" d="M20 32h24"/><circle class="s-wall" cx="32" cy="32" r="12"/>'
+			+ '<path class="s-no" d="M25 25l14 14M39 25l-14 14"/>';
 		this.veil = h( 'div', 'gm-veil' );
 		this.catchScrim = h( 'div', 'gm-catch-scrim' );
 		this.catchCard = h( 'div', 'gm-catch tw-glass' );
@@ -518,7 +539,7 @@ export class GameHUD {
 		this.free = false; // ((v2.1.6) whether the card's fish, just kept, may be let go off it: GameState.canFree)
 		this._catchAct = null;
 		const hud = ui.hud || ui.root;
-		hud.append( this.veil, this.catchScrim, this.purse, this.fight, this.bite, this.cast, this.netWind, this.haul, this.dot, this.aimTag, this.catchCard );
+		hud.append( this.veil, this.catchScrim, this.purse, this.fight, this.bite, this.cast, this.netWind, this.haul, this.dot, this.sight, this.aimTag, this.catchCard );
 		// (Salt Life) on touch screens the minimap, the tips and the fight panel line up under the purse,
 		// which wraps on narrow screens (game-ui.css): where it ends, and how tall the fight panel is (and
 		// where the purse starts, for the toasts: style.css. On a computer a toast goes under the purse
@@ -739,13 +760,22 @@ export class GameHUD {
 		// (Salt Life) the speargun's sights: the fish's name and size, and whether it may be taken
 		const tag = aim && ! this.invOpen && ! this.standOpen && ! this.catchOpen;
 		this.aimTag.classList.toggle( 'is-on', !! tag );
+		const mark = tag && aim.gun ? sightState( aim ) : null; // ((M22) the sights' shape)
+		if ( mark !== this._mark ) {
+
+			this._mark = mark;
+			this.sight.setAttribute( 'class', mark ? `gm-sight is-on is-${ mark }` : 'gm-sight' );
+
+		}
+
 		if ( tag ) {
 
 			// (a lobster: its carapace by eye, the gauge has the last word)
 			const size = aim.carapace ? `~${ carapaceIn( aim.cm ).toFixed( 1 ) } in carapace` : inches( aim.cm );
 			const short = aim.carapace && aim.cm < FISH.lobster.minCm;
 			const why = { protected: 'protected', notTarget: 'not a target', small: `${ size } · too small`, byHand: 'by hand only', shark: 'no spearing sharks' }[ aim.rule ];
-			const html = `${ escape( aim.label ) }<small>${ why || ( aim.far ? `${ size } · get closer` : short ? `${ size } · looks short` : size ) }</small>`;
+			const said = aim.gun ? sightText( aim, size ) : why || ( aim.far ? `${ size } · get closer` : short ? `${ size } · looks short` : size );
+			const html = `${ escape( aim.label ) }<small>${ said }</small>`;
 			if ( html !== this._aimHtml ) {
 
 				this._aimHtml = html;

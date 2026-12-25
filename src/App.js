@@ -69,6 +69,7 @@ import { wreckSpots } from './world/wreck/WreckPlan.js';
 import { ReefLayout } from './world/reef/ReefLayout.js';
 import { FishSchools } from './world/Fish.js';
 import { fishModelsAsync } from './world/fish/FishModelsAsync.js';
+import { Puffs } from './fx/Puffs.js';
 import { MarineSnow } from './fx/MarineSnow.js';
 import { Whale } from './world/marine/Whale.js';
 import { Spray } from './fx/Spray.js';
@@ -1006,6 +1007,7 @@ export class App {
 
 		}
 		if ( this.snow ) this.snow.update( this.camera, under, this.renderer.domElement.height, this.localLights && this.localLights.flashlight );
+		if ( this.puffs ) this.puffs.update( dt, this.camera, under, this.localLights && this.localLights.flashlight );
 		this.vegetation.update( dt, this.camera );
 		if ( this.wildlife ) {
 
@@ -1375,6 +1377,15 @@ export class App {
 		this._heldNet = null;
 		this._heldWeather = null;
 		this._heldLandmarks = null;
+		// ((M22) the puff a shaft throws up where it strikes: fx/Puffs.js)
+		const puffs = new Puffs();
+		roots.push( puffs.mesh );
+		show.push( () => {
+
+			this.scene.add( puffs.mesh );
+			this.puffs = puffs;
+
+		} );
 		for ( const root of roots ) await r.compileAsync( root, this.camera, this.scene );
 		await this.useNewPrograms();
 		for ( const f of show ) f();
