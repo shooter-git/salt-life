@@ -577,12 +577,17 @@ export class Wreck {
 		float det = dot( sx, r1 );
 		vec2 dh = vec2( dFdx( wkRel ), dFdy( wkRel ) );
 		vec3 grad = sign( det ) * ( dh.x * r1 + dh.y * r2 );
-		normal = normalize( abs( det ) * normal - grad );
+		// ((M22) a collapsed footprint, or a sliver of a face: normalize() of a zero vector is NaN on a graphics card, which the
+		// high tier's bloom spread over the whole frame: every view of the wreck was black there)
+		vec3 wkN = abs( det ) * normal - grad;
+		float wkNl = dot( wkN, wkN );
+		if ( wkNl > 1e-20 ) normal = wkN * inversesqrt( wkNl );
+		if ( ! ( dot( normal, normal ) > 0.5 ) ) normal = vec3( 0.0, 0.0, 1.0 );
 	}` );
 
 		};
 
-		mat.customProgramCacheKey = () => 'wreck2';
+		mat.customProgramCacheKey = () => 'wreck3';
 		// (the sky's light and the sea's on its faces the sun isn't on: the world's fill is kept low for the sand,
 		// and a hull's sides by the sea take far more of it, as the fingerpost does: game/Signpost.js. Its
 		// material holds the environment's map for it: three puts the scene's own intensity in place of a
@@ -666,6 +671,15 @@ function toWorldGeometry( g, f ) {
 	}
 
 	g.computeVertexNormals();
+	// ((M22) a vertex only slivers meet at (the stem, where the two sides close) has no normal: up, not none)
+	const N = g.attributes.normal.array;
+	for ( let i = 0; i < N.length; i += 3 ) if ( N[ i ] * N[ i ] + N[ i + 1 ] * N[ i + 1 ] + N[ i + 2 ] * N[ i + 2 ] < 0.5 ) {
+
+		N[ i ] = N[ i + 2 ] = 0;
+		N[ i + 1 ] = 1;
+
+	}
+
 	g.computeBoundingSphere();
 	return g;
 
