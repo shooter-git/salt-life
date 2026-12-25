@@ -76,7 +76,7 @@ say( sam.slam && sam.kinds === 4 && ! robin.slam && robin.kinds === 5 && robin.s
 const both = `( () => { const R = window.__app.together.records; return R[ '#robin-1' ] && R[ '#sam-1' ] && R[ '#robin-1' ].k === 5 && R[ '#sam-1' ].k === 4 && R[ '#sam-1' ].sl.length === 1; } )()`;
 await until( owner.game, both, 120000 ).catch( () => {} );
 await until( guest.game, both, 120000 ).catch( () => {} );
-const want = [ 'Most kinds: Robin, 5 of 39', 'Slams: Robin\'s super grand · Sam\'s billfish' ];
+const want = [ 'Most kinds: Robin, 5 of 40', 'Slams: Robin\'s super grand · Sam\'s billfish' ];
 for ( const w of [ owner, guest ] ) {
 
 	const L = await lines( w );

@@ -1167,6 +1167,7 @@ export class Rigs {
 			net: netted( s, b.species, b.kg ) && ! off, // ((M20) in the landing net: the rod draws it)
 			tired: big ? ( off ? DEHOOK.tiredBig : 0.3 ) : 1,
 			leader,
+			floorM: FISH[ b.species ].sounds && b.at && this.app.terrainData ? Math.max( 0, G.seaLevel.value - this.app.terrainData.heightAt( b.at.x, b.at.z ) ) : undefined, // ((M22) how far down one that sounds can go)
 		};
 
 	}

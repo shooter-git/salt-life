@@ -447,7 +447,7 @@ ok( s2.addFish( 'grunt', 0.5 ).id > b.id, 'ids keep counting after a load' );
 
 		const f = FISH[ id ];
 		const lo = fishLengthCm( id, f.kg[ 0 ] ), hi = fishLengthCm( id, f.kg[ 1 ] );
-		if ( ! ( lo > 5 && hi < ( f.release || id === 'swordfish' ? 520 : 210 ) && hi > lo && typeof f.sci === 'string' ) ) sane = false; // ((M16) a billfish's bill and tail: m16-fish.mjs has their sizes)
+		if ( ! ( lo > 5 && hi < ( f.release || id === 'swordfish' ? 520 : id === 'bluefin' ? 330 : 210 ) && hi > lo && typeof f.sci === 'string' ) ) sane = false; // ((M16) a billfish's bill and tail: m16-fish.mjs has their sizes)
 
 	}
 

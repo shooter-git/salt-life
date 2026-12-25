@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// (M17, stream 7) The cooler's Log tab as a life list, at a phone's width, with all 39 kinds in it: 23 caught (their firsts and
+// (M17, stream 7) The cooler's Log tab as a life list, at a phone's width, with all 40 kinds in it: 23 caught (their firsts and
 // bests with the day and the place, three from an old save with neither), 16 still to catch (each with where to look), two
 // slams had and one to have with today's tally, three billfish let go; and the catch card of a slam's last fish. What
 // doesn't fit is measured as tools/ui-fit.mjs does (cut off, out of its panel, squashed), the rows' text sizes read, and a
@@ -74,7 +74,7 @@ for ( const [ name, w, h ] of SCREENS ) {
 	page.on( 'console', ( m ) => { if ( m.type() === 'error' && ! /ERR_NETWORK|Failed to load resource/.test( m.text() ) ) console.log( name, 'CONSOLE', m.text().slice( 0, 200 ) ); } );
 	await page.goto( `http://127.0.0.1:${ PORT }/?tier=low&hour=10&weather=fair&day=30`, { waitUntil: 'domcontentloaded', timeout: 180000 } );
 	await page.waitForFunction( () => window.__app && window.__app._started && window.__app.game.hud, null, { timeout: 600000, polling: 500 } );
-	// a player well along: 23 of the 39 caught over a month, three from an old save, two slams had, one partway today
+	// a player well along: 23 of the 40 caught over a month, three from an old save, two slams had, one partway today
 	const seeded = await page.evaluate( () => {
 
 		const a = window.__app, g = a.game, s = g.state, set = a.settings;

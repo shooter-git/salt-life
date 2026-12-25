@@ -95,7 +95,7 @@ const humpEdge = kinds.edge.filter( ( [ x, z ] ) => Math.hypot( x - hx, z - hz )
 check( humpEdge > 3, `the hump's flanks are the drop-off's water too (${ humpEdge } within 1.5 km of its top)` );
 
 // ((M16) the far water's other fish, all wanderers too: test/m16-fish.mjs has them)
-const WANDERERS = [ 'mahi', 'tuna', 'yellowfin', 'wahoo', 'sailfish', 'whiteMarlin', 'blueMarlin', 'swordfish' ];
+const WANDERERS = [ 'mahi', 'tuna', 'yellowfin', 'bluefin', 'wahoo', 'sailfish', 'whiteMarlin', 'blueMarlin', 'swordfish' ];
 const shelf = over( kinds.shelf ), edge = over( kinds.edge, 6.5 ), ledge = over( kinds.ledge ), blue = over( kinds.blue ), bank = over( kinds.bank );
 console.log( `     the shelf: ${ top( shelf ) }; a bite every ${ shelf.wait.toFixed( 1 ) } s` );
 console.log( `     the drop-off, at first light: ${ top( edge ) }; ${ edge.wait.toFixed( 1 ) } s` );

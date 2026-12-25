@@ -2097,7 +2097,8 @@ export class Game {
 		if ( this.app.together ) this.app.together.backDown( f, dt ); // ((M16) someone else at the helm)
 		// the fish thrashes at the surface as each run starts
 		const au = this.app.audio;
-		if ( f.surge > 0.6 && ! f._splashed && au && au.fishSplash ) au.fishSplash( this.rod.bobber, 0.3 + 0.5 * Math.min( 1, f.kg / 8 ) );
+		// ((M22) not one that's gone down under the boat: nothing to hear)
+		if ( f.surge > 0.6 && ! f._splashed && ! ( f.sounds > 0 && f.hookM > 5 ) && au && au.fishSplash ) au.fishSplash( this.rod.bobber, 0.3 + 0.5 * Math.min( 1, f.kg / 8 ) );
 		f._splashed = f.surge > 0.6 ? true : f.surge < 0.3 ? false : f._splashed;
 		if ( st === 'fighting' ) {
 

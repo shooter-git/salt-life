@@ -36,6 +36,13 @@ const BACK = { protected: 'protected', notNet: 'not bait', full: 'no room in the
 const upper = ( t ) => t.charAt( 0 ).toUpperCase() + t.slice( 1 );
 // ((v2.3.0) the box your catch goes in, as said: 'the hold', or riding along, 'Jeremy's hold')
 const boxIn = ( b ) => ( b.whose ? `${ escape( b.whose ) }'s ${ b.word }` : `the ${ b.word }` );
+// ((M22) one too big for your box, even empty (a giant bluefin): what would take it, if anything does)
+const bigBoxFor = ( kg, b, boat ) => {
+
+	const cap = UPGRADES.sfFishBox.levels[ 1 ].holdKg;
+	return b.whose || b.cap >= cap || kg > cap * 0.95 ? '' : boat === 'sportfisher' ? ' · Marta\'s big fish box would take it' : ' · it wants the sportfisher\'s big fish box';
+
+};
 // (and the others' fish in it: "Jeremy's 3 fish, 420 lb")
 const othersIn = ( b ) => ( b.by || [] ).map( ( o ) => `${ escape( o.name ) }'s ${ o.n } fish, ${ pounds( o.kg ) } lb` ).join( ' · ' );
 // ((v2.4.1) the box's bars: pounds in thousands as your money is, "13 / 1,287 lb"; a bar's width)
@@ -709,7 +716,7 @@ export class GameHUD {
 			else if ( fight.tension < 0.15 ) { call = 'Slack line!'; cls = 'is-warn'; }
 			else if ( fight.lineSpooled && fight.distance > fight.maxDistance * 0.85 ) { call = 'Nearly spooled!'; cls = 'is-warn'; }
 			else if ( fight.drag && fight.arms < 0.25 ) { call = 'Your arms are going'; cls = 'is-warn'; }
-			else if ( fight.tension >= fight.band[ 0 ] && fight.tension <= fight.band[ 1 ] ) { call = 'Good pressure'; cls = 'is-good'; }
+			else if ( fight.tension >= fight.band[ 0 ] && fight.tension <= fight.band[ 1 ] ) { call = fight.circling ? 'Circling deep under you' : 'Good pressure'; cls = 'is-good'; } // ((M22) a bluefin's last stand)
 			this.fCall.textContent = call;
 			this.fCall.className = 'gm-fight-call ' + cls;
 
@@ -789,7 +796,7 @@ export class GameHUD {
 		else if ( info.bag && info.bag.full ) note = `<div class="gm-catch-note is-warn">That's your ${ info.bag.max } for today, the most anyone may keep · back it goes</div>`;
 		else if ( info.aboard ) note = `<div class="gm-catch-note is-warn">That's ${ Math.round( info.aboard.max / 0.45359237 ) } lb of them aboard, the most she may carry · back it goes</div>`; // ((M19) the crawfish's
 		else if ( room ) note = `<div class="gm-catch-note is-warn">No room in ${ where } for it · let fish go to make room, or let this one go</div>`;
-		else if ( ! info.kept ) note = `<div class="gm-catch-note is-warn">${ info.kg > box.cap ? `Too big for ${ where }, even empty` : box.others > 0 ? `No room in ${ where } with ${ box.whose ? 'the rest of the catch' : 'your guests\' catch' } in it` : box.ice > 0 ? `No room in ${ where } beside the ice that keeps the catch` : `No room in ${ where }` } · you let it go</div>`;
+		else if ( ! info.kept ) note = `<div class="gm-catch-note is-warn">${ info.kg > box.cap ? `Too big for ${ where }, even empty${ bigBoxFor( info.kg, box, this.game.state.boat ) }` : box.others > 0 ? `No room in ${ where } with ${ box.whose ? 'the rest of the catch' : 'your guests\' catch' } in it` : box.ice > 0 ? `No room in ${ where } beside the ice that keeps the catch` : `No room in ${ where }` } · you let it go</div>`;
 		else if ( f.bounty && ! info.islandRecord && ! info.record ) note = `<div class="gm-catch-note">An invader on the reef: Joe pays $${ f.bounty } a fish on top.</div>`;
 		else if ( info.islandRecord ) note = `<div class="gm-catch-note">The heaviest anyone here has landed${ isle ? `. It beats ${ escape( isle.who || 'someone' ) }'s <b>${ lb( isle.kg ) }</b>` : '' }. It goes on the board at the fish stand.</div>`;
 		else if ( info.record ) note = `<div class="gm-catch-note">Previous best <b>${ lb( info.prevBestKg ) }</b> · ${ sizeOf( info.species, info.prevBestCm ) }. Beaten by ${ lb( info.kg - info.prevBestKg ) }.</div>`;
