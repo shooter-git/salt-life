@@ -60,6 +60,8 @@ import { PLACES, placeOf, placeName } from './Places.js';
 import { FINDS, lying, messageOf, wreckageAt, wreckStamp } from './Beachcomb.js';
 import { SHELLS, SHELL_KINDS, shellsHave, WALL_PAY } from './Shells.js';
 import { ordersOf, tagFor } from './Orders.js';
+import { ownedTraps } from './Traps.js';
+import { firstDaySaid, lobsterBack, seasonNews, shutSaid, yearDay } from './Season.js';
 import { ELLIPSIS, LEFT, RIGHT, UP } from '../core/Glyphs.js';
 import { letGo, trophyCardOf, slamNote } from './Trophies.js';
 import { Rigs } from './rigs/Rigs.js';
@@ -527,6 +529,7 @@ export class Game {
 		const app = this.app, p = app.player, inp = app.input, rod = this.rod;
 		this._cardDismissed = false;
 		this.updateDay();
+		this.updateSeason();
 		this.updateWeek();
 		this.updateForecast( dt );
 		this.updateHurricane();
@@ -1709,6 +1712,29 @@ export class Game {
 
 	}
 
+	// (M22) the day of the island's year (Season.js: 1..28), by the clock's calendar day
+	get yearDay() {
+
+		return yearDay( islandTime( this.app.settings.day, this.app.settings.timeOfDay ) );
+
+	}
+
+	// (M22) as a day comes in: what the new season brings on its first, and, to whoever goes for crawfish, their season shutting (from the
+	// day before) or opening. Not on arriving: only as the day turns with you there
+	updateSeason() {
+
+		const day = this.app.settings.day;
+		if ( this._seasonDay === undefined ) this._seasonDay = day;
+		if ( day === this._seasonDay ) return;
+		this._seasonDay = day;
+		const T = islandTime( day, 12 ), first = firstDaySaid( T ), s = this.state;
+		if ( first ) this.toast( first, 8000 );
+		if ( ! ( s.stats.lobster || ownedTraps( s.upgrades ) ) ) return;
+		const news = seasonNews( T, 1 )[ 0 ];
+		if ( news && ! news.shut && ! first ) this.toast( news.days ? `${ news.text } · after that they all go back, till summer` : news.text, 6000 );
+
+	}
+
 	// (M9) Joe's forecast slate: the weather now and what's coming, looked at every second or so (it's
 	// drawn again only when what it says changes)
 	updateForecast( dt ) {
@@ -1719,7 +1745,7 @@ export class Game {
 		this._forecastT = 1;
 		const s = this.app.settings, pick = this.app.weatherPick ? this.app.weatherPick() : null;
 		const T = islandTime( s.day, s.timeOfDay );
-		this.forecastSlate.draw( wx, forecast( T, 12, pick, s.weatherSince ), this.app.portal && this.app.portal.locale, this.app.weather ? this.app.weather.news : null, tideTurns( T, T + 13, this._slateTides || ( this._slateTides = [] ) ) ); // ((M17) and the tide's next turns)
+		this.forecastSlate.draw( wx, forecast( T, 12, pick, s.weatherSince ), this.app.portal && this.app.portal.locale, this.app.weather ? this.app.weather.news : null, tideTurns( T, T + 13, this._slateTides || ( this._slateTides = [] ) ), T ); // ((M17) and the tide's next turns)
 		// ((M13) and the shelter's tracking chart)
 		if ( this.stormChart ) this.stormChart.draw( this.app.weather.hurricane, this.app.weather.news, islandTime( s.day, s.timeOfDay ), this.app.portal && this.app.portal.locale );
 
@@ -1852,6 +1878,8 @@ export class Game {
 		h.tide = tideBites( tidePlace( p.x, p.z ), stageOf( islandTime( this.app.settings.day, this.app.settings.timeOfDay ), this._stage || ( this._stage = {} ) ), h.pier );
 		// ((M17) and how much of the moon's lit: the swordfish's nights by it, Bites.depthWeight)
 		h.moon = moonAt( islandTime( this.app.settings.day, this.app.settings.timeOfDay ) ).lit;
+		// ((M22) and the time of the island's year: each kind's run, Season.js)
+		h.season = this.yearDay;
 		return h;
 
 	}
@@ -3097,6 +3125,7 @@ export class Game {
 
 				const i3 = a.i * 3, L = fish.size[ a.i ];
 				a.cm = Math.round( L * 100 );
+				a.shut = shutSaid( this.yearDay ); // ((M22) the closed season: said before you net it)
 				a.reach = a.state === 'den' ? g.tickleM + 0.25 : NET_M;
 				_h.set( fish.pos[ i3 ] + fish.head[ i3 ] * L * 0.4, fish.pos[ i3 + 1 ], fish.pos[ i3 + 2 ] + fish.head[ i3 + 2 ] * L * 0.4 );
 				if ( a.state === 'den' && lmb && a.dist < a.reach ) {
@@ -3164,7 +3193,7 @@ export class Game {
 
 		const n = this.netted;
 		n.gauged = true;
-		const release = n.cm < FISH.lobster.minCm ? 'short' : n.berried ? 'berried' : null;
+		const release = lobsterBack( n.cm, n.berried, this.yearDay, FISH.lobster.minCm ); // ((M22) every one in the closed season)
 		const entry = this.state.addFish( 'lobster', n.kg, this.hour, { method: 'hand', cm: n.cm, day: this.tradeDay, release, place: this.placeAt( this.app.camera.position.x, this.app.camera.position.z ) } );
 		const info = this.state.lastCatch;
 		this.charted( 'lobster', info.place, this.app.camera.position );
@@ -3187,7 +3216,7 @@ export class Game {
 		} else {
 
 			const name = FISH.lobster.name, size = `${ ( n.cm * CARAPACE / 2.54 ).toFixed( 2 ) } in carapace`;
-			const why = { short: 'short, back it goes', berried: 'carrying eggs, back she goes' }[ info.why ] || ( info.bag && info.bag.full ? 'your bag is full today, back it goes' : ! info.kept ? 'no room, back it goes' : `$${ info.value }` );
+			const why = { closed: 'closed season, back it goes', short: 'short, back it goes', berried: 'carrying eggs, back she goes' }[ info.why ] || ( info.bag && info.bag.full ? 'your bag is full today, back it goes' : ! info.kept ? 'no room, back it goes' : `$${ info.value }` );
 			this.toast( `${ name } · ${ size } · ${ why }`, 3600 );
 			this.finishLobster();
 

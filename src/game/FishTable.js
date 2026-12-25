@@ -91,7 +91,7 @@ export const FISH = {
 	// things mostly small); W(kg) = 2.153e-5 FL^2.976 (Caverivière 1976, ICCAT's), FL 0.9 TL on these lobes; to 200
 	yellowfin: { name: 'Yellowfin tuna', sci: 'Thunnus albacares', lw: [ 0.01574, 2.976 ], model: 'yellowfin', habitat: { edge: 0.8, blue: 0.7, birds: 1.4, debris: 0.3, weed: 0.15 }, kg: [ 8, 110 ], price: 17, fight: 0.95, stamina: 120, time: 'dawnDusk', rarity: 0.25, spear: true, ways: { float: 0.6, troll: 1.4, kite: 0.5, drop: 0 }, at: { day: [ 0, 110 ], night: [ 0, 110 ] }, eats: { shrimp: 0.4, silverside: 2.2, mullet: 1.6, ballyhoo: 2, squid: 1.6, skirt: 2, plug: 1.5, jig: 2 }, weather: { wind: 0.5 } },
 	// (M22) the bluefin: the giants on their way north from spawning in the Gulf of Mexico, May and June past Cat Cay and Bimini
-	// (Lutcavage et al. 1997; all year here till the island has seasons), along the edge of the bank and seldom feeding under
+	// (Lutcavage et al. 1997; its run in the island's year: Season.RUNS), along the edge of the bank and seldom feeding under
 	// birds; 90 to 450 kg, half of those on a big bait over 210 (the seven of Bimini's 1956 tournament: 164 to 256, their median
 	// 213). W(kg) = 1.77054e-5 SFL^3.001 (Rodriguez-Marin et al. 2015, ICCAT's for the western stock, 51,204 fish), SFL 0.92 TL
 	// on its own lobes. `at`: tagged ones about spawning, their mean depth 61 to 77 m by day and 29 to 40 by night, May and June
@@ -236,7 +236,7 @@ for ( const k in HINTS ) FISH[ k ].hint ??= HINTS[ k ];
 // (Salt Life) a spiny lobster's carapace length, of its total length (the gauge measures the carapace). (M19) The Bahamas'
 // 3 1/4 inches, 8.26 cm, to keep one (a government notice, 2024: docs/m19/sources-boats-bait.md, section 10), where it was
 // Florida's 3 in; so minCm 24.3. No bag a day for a Bahamian or a resident, but no more than 250 lb aboard (aboardKg: the
-// Ministry of Tourism's figure for a resident); the closed season, 1 April to 31 July, waits for the island to have seasons
+// Ministry of Tourism's figure for a resident); the closed season, 1 April to 31 July: (M22) Season.CLOSED
 export const CARAPACE = 0.34;
 
 export const FISH_IDS = Object.keys( FISH );

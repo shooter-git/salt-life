@@ -2,6 +2,7 @@ import { FLATS } from '../world/terrain/Flats.js';
 import { tideTurns, tideAt, moonAt, SYNODIC } from './IslandClock.js';
 import { hash } from './Weather.js';
 import { FEED_RAYS, RAY_STEP } from './FlatsGround.js';
+import { yearDay, monthOf, seasonWeight } from './Season.js';
 
 // (M17) The flats' fish, as data: where each school is on the west's flats (world/terrain/Flats.js) at the island's
 // time, by the tide and the moon, and what's happened to it (spooked, hooked). Worked out from the clock alone, as the
@@ -464,7 +465,8 @@ export function flatsSchools( T, conditions = NONE, state = null, out = [] ) {
 
 	const P = F.tarpon, calm = c.wind < P.calm, sunny = c.overcast < P.sunny && hour > 9 && hour < 16;
 	const dusk = sstep( 4.5, 6, hour ) * ( 1 - sstep( 7.5, 9, hour ) ) + sstep( 16.5, 18, hour ) * ( 1 - sstep( 19.5, 20.5, hour ) );
-	for ( let i = 0, n = between( P.n, hash( day, 0x7a4b0 ) ); i < n; i ++ ) {
+	// ((M22) and by the time of the year: more on their run, one or two out of it. Season.RUNS)
+	for ( let i = 0, n = Math.min( P.n[ 1 ], Math.max( 1, Math.round( between( P.n, hash( day, 0x7a4b0 ) ) * seasonWeight( 'tarpon', yearDay( T ) ) ) ) ); i < n; i ++ ) {
 
 		const s = Math.imul( day, 173 ) + i, hole = FLATS.holes[ Math.floor( hash( s, 0x7a4b1 ) * FLATS.holes.length ) ];
 		const mouth = hash( s, 0x7a4b2 ) < 0.5, at = mouth ? MOUTH : hole;
@@ -498,6 +500,9 @@ export function flatsSchools( T, conditions = NONE, state = null, out = [] ) {
 // F.spawn.days of new or full moon, between its hours at dusk (also the clock's panel's: game/TideMoon.js)
 export function spawning( T, hour = ( ( T % 24 ) + 24 ) % 24 ) {
 
+	// ((M22) October to May, as Bahamian bonefish do: Danylchuk et al. 2011)
+	const month = monthOf( yearDay( T ) );
+	if ( month > 4 && month < 9 ) return false;
 	const m = moonAt( T ), fromSyzygy = Math.min( m.phase, Math.abs( m.phase - 0.5 ), 1 - m.phase ) * SYNODIC, S = F.spawn;
 	return fromSyzygy < S.days && hour > S.from && hour < S.to;
 
@@ -509,7 +514,8 @@ function highWater( k, phi, T, c, add ) {
 	const BF = F.bonefish;
 	// (fewer schools in a blow: their tails and their wakes are lost in the chop, and they keep to deeper water)
 	const blow = sstep( BF.blow[ 0 ], BF.blow[ 1 ], c.wind );
-	const schools = Math.round( between( BF.schools, hash( k, 0xb0e0 ) ) * ( 1 - 0.6 * blow ) );
+	const yd = yearDay( T - phi ); // ((M22) the day of the year of its high water: the same for as long as its fish are about)
+	const schools = Math.round( Math.min( BF.schools[ 1 ], Math.max( BF.schools[ 0 ], between( BF.schools, hash( k, 0xb0e0 ) ) * seasonWeight( 'bonefish', yd ) ) ) * ( 1 - 0.6 * blow ) );
 	const [ on0, on1 ] = BF.on;
 	for ( let i = 0; i < schools; i ++ ) {
 
@@ -570,7 +576,7 @@ function highWater( k, phi, T, c, add ) {
 	for ( let i = 0; i < PM.most; i ++ ) {
 
 		const s = Math.imul( k, 613 ) + i * 17;
-		if ( hash( s, 0x9e10 ) > PM.chance * ( i === 0 ? 1 : 0.5 ) ) continue;
+		if ( hash( s, 0x9e10 ) > PM.chance * ( i === 0 ? 1 : 0.5 ) * seasonWeight( 'permit', yd ) ) continue;
 		const n = hash( s, 0x9e11 ) < 0.6 ? 1 : 2, on = inWindow( phi, PM.on ), t = T / 6 + i * 3.1;
 		const R = pick( PERMIT_RAYS, hash( s, 0x9e13 ) ), depth = PM.depth[ 0 ] + ( PM.depth[ 1 ] - PM.depth[ 0 ] ) * hash( s, 0x9e14 );
 		const at = ( tt, out ) => {

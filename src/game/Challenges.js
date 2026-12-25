@@ -2,6 +2,8 @@ import { FISH } from './FishTable.js';
 import { KEEPER_KG } from './Bait.js';
 import { placeName } from './Places.js';
 import { LB } from './Units.js';
+import { pickInSeason } from './Orders.js';
+import { tradeYearDay } from './Season.js';
 
 // (M19) Pearl's day's challenges at her fish camp (stream STALLS: docs/m19/stalls.md): one for the rod, one for the speargun and
 // one for the cast net, the same for everyone on the island's clock (seeded by the trading day, as Orders.js' orders are),
@@ -90,8 +92,9 @@ function netWhat( c ) {
 
 export function challengesFor( day ) {
 
+	// ((M22) the rod's by what's biting at that time of the year; a diver's and the net's fish live there all of it)
 	const r = rng( Math.floor( day ) * 31 + 7 );
-	const rod = pick( ROD, r ), spear = pick( SPEAR, r ), net = pick( NET, r );
+	const rod = pickInSeason( ROD, r, tradeYearDay( day ), ( c ) => c.species ), spear = pick( SPEAR, r ), net = pick( NET, r );
 	return [
 		{ id: 'rod', ...rod, what: rodWhat( rod ) },
 		{ id: 'spear', ...spear, what: spearWhat( spear ) },

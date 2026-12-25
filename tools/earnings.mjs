@@ -2,7 +2,8 @@
 // (M16) What fishing earns, for tuning Marta's prices (docs/m16/opening.md): the game's own bites, weights and prices, played
 // out as a steady hand would: cast, wait for the bite, fight, and when the cooler's full run in and sell to Joe. No wanted
 // lists or orders. Dollars an hour of play, after fuel.
-//   node tools/earnings.mjs [--hours 400] [--without bluefin]
+//   node tools/earnings.mjs [--hours 400] [--without bluefin] [--seasons]
+// ((M22) --seasons: the hour's money in each of the island's four (game/Season.js), beside the year's: docs/m22/seasons.md)
 // ((M22) and her spread trolled from the sportfisher (rig: the game's own hook, its waits and its strikes), about the drop-off,
 // the blue and the birds, then after bluefin alone, where and when they bite best; how much of the hour's money is bluefin, and
 // the hours between them. --without: a kind that never bites, to set the hour beside: docs/m22/bluefin.md)
@@ -53,7 +54,7 @@ const LOST = 2 * 7 / LINE[ 0 ], DRAG_LANDS = 200;
 let seed = 11;
 const rng = () => ( seed = ( seed * 16807 ) % 2147483647 ) / 2147483647;
 
-function play( st, hours = 400 ) {
+function play( st, hours = 400, season = - 1 ) {
 
 	let t = 0, money = 0, hold = 0, fish = 0, giants = 0, giantPay = 0, best = 0;
 	const seen = {}, rig = st.rig;
@@ -62,6 +63,7 @@ function play( st, hours = 400 ) {
 	while ( t < hours * 3600 ) {
 
 		const hour = h0 + rng() * ( h1 - h0 ), spot = SPOTS[ st.spot[ Math.floor( rng() * st.spot.length ) ] ], h = habitatAt( spot );
+		if ( season >= 0 ) h.season = season * 7 + 1 + Math.floor( rng() * 7 );
 		if ( st.windy ) h.weather = { wind: 15.5 };
 		if ( rig ) atHook( h, hookOf( rig.kind, rig.depth, spot.depth, rig ) );
 		t += rig ? waitOnRig( h, hour, rng, st.bait ) + 10 : 6 + biteDelay( h, hour, rng ) + 2; // cast (or let out again), wait, strike
@@ -112,7 +114,23 @@ function play( st, hours = 400 ) {
 const arg = ( k ) => ( process.argv.includes( k ) ? process.argv[ process.argv.indexOf( k ) + 1 ] : null );
 const none = arg( '--without' );
 if ( none && FISH[ none ] ) FISH[ none ].rarity = 0;
-for ( const st of STAGES ) {
+if ( process.argv.includes( '--seasons' ) ) {
+
+	const hours = + ( arg( '--hours' ) || 400 );
+	console.log( `${ ''.padEnd( 30 ) }    year  winter  spring  summer  autumn` );
+	for ( const st of STAGES ) {
+
+		const cells = [ - 1, 0, 1, 2, 3 ].map( ( k ) => {
+
+			seed = 11;
+			return ( '$' + Math.round( play( st, hours, k ).perH ) ).padStart( 7 );
+
+		} );
+		console.log( `${ st.name.padEnd( 30 ) } ${ cells.join( ' ' ) }` );
+
+	}
+
+} else for ( const st of STAGES ) {
 
 	seed = 11; // (each stage its own run: the ones before it don't shift it)
 	const r = play( st, + ( arg( '--hours' ) || 400 ) );

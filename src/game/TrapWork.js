@@ -4,6 +4,7 @@ import { G } from '../core/Globals.js';
 import { FISH, CARAPACE } from './FishTable.js';
 import { feet } from './Units.js';
 import { islandTime } from './Weather.js';
+import { lobsterBack, shutSaid } from './Season.js';
 import { WORLD } from '../world/WorldLayout.js';
 import { SEABED } from '../world/terrain/SeabedModel.js';
 import { SPRAY } from '../fx/Spray.js';
@@ -249,6 +250,14 @@ export class TrapWork {
 
 	}
 
+	// (M22) the closed season, on the end of a prompt that's to do with a trap ('' in the open one)
+	_shut() {
+
+		const said = shutSaid( this.game.yearDay );
+		return said ? `   ·   ${ said }` : '';
+
+	}
+
 	_T() {
 
 		const s = this.app.settings;
@@ -369,7 +378,7 @@ export class TrapWork {
 			if ( c.speed > HAUL_SPEED ) p.prompt = { key: ELLIPSIS, text: 'Your buoy · slow her down to gaff it' };
 			else {
 
-				p.prompt = { key: 'E', text: `Gaff the buoy   ·   ${ this._soaked( best ) }` };
+				p.prompt = { key: 'E', text: `Gaff the buoy   ·   ${ this._soaked( best ) }${ this._shut() }` };
 				if ( inp.hit( 'KeyE' ) ) this._startHaul( best );
 
 			}
@@ -408,7 +417,7 @@ export class TrapWork {
 
 		// (the bottom's seen in clear shallow water, and past that on the fish finder, (M22) or her sounder's bottom mode)
 		const known = depth < 12 || game.state.stats.finder || game.bottom?.on, B = BOTTOMS[ id ];
-		p.prompt = { key: 'E', text: `${ baited ? 'Set a baited trap' : 'Set a trap unbaited' }   ·   ${ known ? `${ feet( depth ) }, ${ B.name }: ${ B.say }` : 'can\'t see the bottom: her sounder\'s bottom mode shows it' }   ·   ${ aboardSaid( baited, aboard ) }${ baitKey }${ none }` };
+		p.prompt = { key: 'E', text: `${ baited ? 'Set a baited trap' : 'Set a trap unbaited' }   ·   ${ known ? `${ feet( depth ) }, ${ B.name }: ${ B.say }` : 'can\'t see the bottom: her sounder\'s bottom mode shows it' }   ·   ${ aboardSaid( baited, aboard ) }${ baitKey }${ none }${ this._shut() }` };
 		if ( inp.hit( 'KeyE' ) ) this._startSet( x, z, depth, id, aboard );
 
 	}
@@ -551,7 +560,7 @@ export class TrapWork {
 			if ( way > HAUL_SPEED ) p.prompt = { key: ELLIPSIS, text: `${ name }'s buoy · she's to slow down for you to gaff it` };
 			else {
 
-				p.prompt = { key: 'E', text: `Gaff ${ name }'s buoy` };
+				p.prompt = { key: 'E', text: `Gaff ${ name }'s buoy${ this._shut() }` };
 				if ( inp.hit( 'KeyE' ) ) this._ask( o, { k: 'haul', x: best[ 0 ], z: best[ 1 ] } );
 
 			}
@@ -588,7 +597,7 @@ export class TrapWork {
 
 		// (the bottom's seen in clear shallow water, and past that on her fish finder)
 		const known = depth < 12 || ( c.dash && c.dash.finder ) || this.game.bottom?.on, B = BOTTOMS[ id ];
-		p.prompt = { key: 'E', text: `Set one of ${ name }'s traps${ baited ? ', baited' : ', unbaited' }   ·   ${ known ? `${ feet( depth ) }, ${ B.name }: ${ B.say }` : 'can\'t see the bottom' }   ·   ${ stacked } aboard${ baited ? `, ${ baited === stacked ? 'baited' : `${ baited } baited` }` : ', none baited' }${ baitKey }` };
+		p.prompt = { key: 'E', text: `Set one of ${ name }'s traps${ baited ? ', baited' : ', unbaited' }   ·   ${ known ? `${ feet( depth ) }, ${ B.name }: ${ B.say }` : 'can\'t see the bottom' }   ·   ${ stacked } aboard${ baited ? `, ${ baited === stacked ? 'baited' : `${ baited } baited` }` : ', none baited' }${ baitKey }${ this._shut() }` };
 		if ( inp.hit( 'KeyE' ) ) this._ask( o, { k: 'set' } );
 
 	}
@@ -610,7 +619,7 @@ export class TrapWork {
 		if ( next ) {
 
 			const lob = H.q.filter( ( x ) => x.lobster ).length;
-			p.prompt = { key: 'E', text: next.lobster ? `Gauge the lobster   ·   ${ lob } in the trap` : `Take out the ${ next.label.toLowerCase() }` };
+			p.prompt = { key: 'E', text: next.lobster ? `Gauge the lobster   ·   ${ lob } in the trap${ this._shut() }` : `Take out the ${ next.label.toLowerCase() }` };
 			if ( inp.hit( 'KeyE' ) ) {
 
 				const x = H.q.shift();
@@ -1024,7 +1033,7 @@ export class TrapWork {
 		if ( next ) {
 
 			const lob = j.queue.filter( ( x ) => x.lobster ).length;
-			p.prompt = { key: 'E', text: next.lobster ? `Gauge the lobster   ·   ${ lob } in the trap` : `Take out the ${ next.label.toLowerCase() }` };
+			p.prompt = { key: 'E', text: next.lobster ? `Gauge the lobster   ·   ${ lob } in the trap${ this._shut() }` : `Take out the ${ next.label.toLowerCase() }` };
 			if ( inp.hit( 'KeyE' ) ) this._takeOut( j, j.queue.shift() );
 			return;
 
@@ -1064,7 +1073,7 @@ export class TrapWork {
 		if ( x.lobster || x.species ) {
 
 			const species = x.lobster ? 'lobster' : x.species;
-			const release = x.lobster ? ( x.cm < FISH.lobster.minCm ? 'short' : x.berried ? 'berried' : null ) : null;
+			const release = x.lobster ? lobsterBack( x.cm, x.berried, game.yearDay, FISH.lobster.minCm ) : null; // ((M22) every one in the closed season)
 			const entry = st.addFish( species, x.kg, game.hour, { method: 'trap', cm: x.cm ?? null, day: game.tradeDay, release, place: j.place } );
 			const info = st.lastCatch;
 			game.charted( species, info.place, _a.set( j.trap.x, 0, j.trap.z ) );
@@ -1087,7 +1096,7 @@ export class TrapWork {
 			} else {
 
 				const name = FISH[ species ].name, size = x.lobster ? `${ ( info.cm * CARAPACE / 2.54 ).toFixed( 2 ) } in carapace` : '';
-				const why = { short: 'short, over the side', berried: 'carrying eggs, over the side she goes' }[ info.why ] || ( info.bag && info.bag.full ? 'your bag\'s full today, over the side' : info.aboard ? '250 lb of them aboard, the most she may carry: over the side' : ! info.kept ? 'no room, over the side' : `$${ info.value }` );
+				const why = { closed: 'closed season, over the side', short: 'short, over the side', berried: 'carrying eggs, over the side she goes' }[ info.why ] || ( info.bag && info.bag.full ? 'your bag\'s full today, over the side' : info.aboard ? '250 lb of them aboard, the most she may carry: over the side' : ! info.kept ? 'no room, over the side' : `$${ info.value }` );
 				game.toast( [ name, size, why ].filter( Boolean ).join( ' · ' ), 3200 );
 
 			}

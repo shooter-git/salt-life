@@ -11,6 +11,7 @@ import { lifeList, lifeCount, whenWhere, KINDS } from './LifeList.js';
 import { classLabel, classKg } from './LineClass.js';
 import { WEEK_MUL, delivered, filled, mineOf, shareOf, weekEnds } from './WeekOrder.js';
 import { timeText } from './IslandClock.js';
+import { runSaid, shutSaid } from './Season.js';
 import { LB, IN, GAL, lb, pounds, inches, feet, farOff, gallons, lbOz, feetInches } from './Units.js';
 import { PLACES, FAR_PLACES, placeName, farName } from './Places.js';
 import { FINDS, messageOf } from './Beachcomb.js';
@@ -774,7 +775,7 @@ export class GameHUD {
 			const size = aim.carapace ? `~${ carapaceIn( aim.cm ).toFixed( 1 ) } in carapace` : inches( aim.cm );
 			const short = aim.carapace && aim.cm < FISH.lobster.minCm;
 			const why = { protected: 'protected', notTarget: 'not a target', small: `${ size } · too small`, byHand: 'by hand only', shark: 'no spearing sharks' }[ aim.rule ];
-			const said = aim.gun ? sightText( aim, size ) : why || ( aim.far ? `${ size } · get closer` : short ? `${ size } · looks short` : size );
+			const said = aim.gun ? sightText( aim, size ) : why || ( aim.shut ? `${ size } · ${ aim.shut }` : aim.far ? `${ size } · get closer` : short ? `${ size } · looks short` : size );
 			const html = `${ escape( aim.label ) }<small>${ said }</small>`;
 			if ( html !== this._aimHtml ) {
 
@@ -783,7 +784,7 @@ export class GameHUD {
 
 			}
 
-			this.aimTag.className = 'gm-aim is-on' + ( aim.rule === 'small' || short ? ' is-small' : aim.rule !== 'ok' ? ' is-no' : aim.far ? ' is-far' : '' );
+			this.aimTag.className = 'gm-aim is-on' + ( aim.rule === 'small' || short || aim.shut ? ' is-small' : aim.rule !== 'ok' ? ' is-no' : aim.far ? ' is-far' : '' );
 
 		}
 
@@ -827,7 +828,8 @@ export class GameHUD {
 		const room = this.game.state.roomFor( info ), box = this.game.state.box(), where = boxIn( box );
 		// ((v2.1.6) one just kept may go straight back instead, alive, and then it isn't in the day's bag)
 		const free = this.free = ! room && ! info.trophyView && this.game.state.canFree( info );
-		if ( info.why === 'short' ) note = `<div class="gm-catch-note is-warn">Short: under ${ ( f.minCm * CARAPACE / IN ).toFixed( 2 ) } in on the gauge · back it goes, to grow${ board }.</div>`; // ((M19) the Bahamas' 3.25
+		if ( info.why === 'closed' ) note = `<div class="gm-catch-note is-warn">Crawfish are closed, April to July: ${ shutSaid( this.game.yearDay ).replace( 'crawfish closed, ', '' ).replace( ': they all go back', '' ) || 'open again now' } · back it goes${ board }.</div>`; // ((M22) Season.CLOSED)
+		else if ( info.why === 'short' ) note = `<div class="gm-catch-note is-warn">Short: under ${ ( f.minCm * CARAPACE / IN ).toFixed( 2 ) } in on the gauge · back it goes, to grow${ board }.</div>`; // ((M19) the Bahamas' 3.25
 		else if ( info.why === 'berried' ) note = `<div class="gm-catch-note is-warn">Berried: she's carrying eggs under her tail · back she goes${ board }.</div>`;
 		else if ( info.trophyView || info.bonus || info.hurt ) note = `<div class="gm-catch-note">${ trophyNote( info ) }${ board }.</div>`;
 		else if ( info.tagged ) note = `<div class="gm-catch-note">Tagged and let go alive for Marta's tag-and-release log: <b>$${ info.tagged }</b>${ board }.</div>`;
@@ -1165,6 +1167,7 @@ export class GameHUD {
 			// ((M17) a life list (LifeList.js; docs/m17/life-list.md): how far along you are, the slams had and to have, the billfish
 			// let go, each kind you've caught with its first and its best (the day and the place), and each still to catch with
 			// where to look (FishTable's hint))
+			const yd = this.game.yearDay; // ((M22) when each kind runs: Season.runSaid)
 			const L = lifeList( s ), ww = ( w ) => whenWhere( w, s.found ), set = this.game.app.settings;
 			body = `<div class="gm-life"><span><b>${ L.n }</b> of ${ L.of } kinds</span>${ L.left.length ? `<button class="gm-mini" data-left>${ L.left.length } still to catch</button>` : '<span>every one!</span>' }<span class="gm-week-bar"><span style="width: ${ ( 100 * L.n / L.of ).toFixed( 1 ) }%"></span></span></div>`;
 			// ((M17) the slams: had (with their days), and still to have (with the day's tally toward each))
@@ -1182,9 +1185,9 @@ export class GameHUD {
 			if ( cls.length ) body += `<div class="gm-wanted"><span class="gm-wanted-h">Line-class records</span>${ cls.map( ( { k, c, r } ) => item( FISH[ k ].name, [ `on ${ classLabel( c ) }`, ww( r ) ].filter( Boolean ).join( ' · ' ), `<span class="gm-item-num">${ lb( r.kg ) }</span>` ) ).join( '' ) }</div>`;
 			// (one caught once: its first is its best, told once)
 			const once = ( e ) => e.count === 1 && e.first.day === e.best.day && e.first.place === e.best.place;
-			body += `<span class="gm-list-h">Caught</span>` + ( L.caught.map( ( e ) => item( FISH[ e.species ].name, [ `${ e.count } caught`, once( e ) ? ww( e.best ) : ww( e.first ) && `first ${ ww( e.first ) }`, ! once( e ) && ww( e.best ) && `best ${ ww( e.best ) }` ].filter( Boolean ).join( ' · ' ), `<span class="gm-item-num">${ lb( e.kg ) } · ${ sizeOf( e.species, e.cm ?? fishLengthCm( e.species, e.kg ) ) }</span>` ) ).join( '' )
+			body += `<span class="gm-list-h">Caught</span>` + ( L.caught.map( ( e ) => item( FISH[ e.species ].name, [ `${ e.count } caught`, once( e ) ? ww( e.best ) : ww( e.first ) && `first ${ ww( e.first ) }`, ! once( e ) && ww( e.best ) && `best ${ ww( e.best ) }`, runSaid( e.species, yd ) && upper( runSaid( e.species, yd ) ) ].filter( Boolean ).join( ' · ' ), `<span class="gm-item-num">${ lb( e.kg ) } · ${ sizeOf( e.species, e.cm ?? fishLengthCm( e.species, e.kg ) ) }</span>` ) ).join( '' )
 				|| empty( 'Each kind you catch is logged here, with your best: the day and the place.' ) );
-			if ( L.left.length ) body += `<span class="gm-list-h gm-left-h">Still to catch</span>${ L.left.map( ( e ) => leftItem( FISH[ e.species ].name, upper( e.hint ) ) ).join( '' ) }`;
+			if ( L.left.length ) body += `<span class="gm-list-h gm-left-h">Still to catch</span>${ L.left.map( ( e ) => leftItem( FISH[ e.species ].name, upper( e.hint ) + ( runSaid( e.species, yd ) ? ` · ${ runSaid( e.species, yd ) }` : '' ) ) ).join( '' ) }`;
 			// ((M15) and the places you've fished: how many there, and the first)
 			const places = Object.entries( s.places || {} ).filter( ( [ k ] ) => PLACES[ k ] );
 			if ( places.length ) body += `<div class="gm-wanted"><span class="gm-wanted-h">Places you've fished</span>${ places.map( ( [ k, p ] ) => item( placeName( k, true ), `first ${ p.first && FISH[ p.first ] ? `a ${ FISH[ p.first ].name.toLowerCase() }` : 'a fish' }${ Number.isFinite( p.day ) ? `, day ${ p.day + 1 }` : '' }`, `<span class="gm-item-num">${ p.n } fish</span>` ) ).join( '' ) }</div>`;
@@ -1465,7 +1468,7 @@ export class GameHUD {
 		if ( ! own ) return '';
 		const has = baitCovers( s.traps, s.upgrades ), loaded = baitedAboard( s.traps, s.upgrades );
 		const you = `${ has ? `You've ${ has }` : 'You\'ve none: a trap with no bait fishes about a third as well' }${ loaded ? ` · ${ loaded } aboard ${ loaded === 1 ? 'is' : 'are' } baited already` : '' }`;
-		return `<div class="gm-wanted"><span class="gm-wanted-h">For your lobster traps</span><div class="gm-shop-row"><span>Trap bait for ${ BAIT.per } traps${ trust ? ' · from his ice chest, on trust' : '' }<small>${ you }</small><small>Fish heads and cowhide, good for about ${ BAIT.nights } nights · load it at her hauler before you set each one</small></span><button class="gm-btn" data-trapbait ${ BAIT.price > s.money ? 'disabled' : '' }>$${ BAIT.price }</button></div></div>`;
+		return `<div class="gm-wanted"><span class="gm-wanted-h">For your lobster traps</span><div class="gm-shop-row"><span>Trap bait for ${ BAIT.per } traps${ trust ? ' · from his ice chest, on trust' : '' }<small>${ you }</small><small>Fish heads and cowhide, good for about ${ BAIT.nights } nights · load it at her hauler before you set each one</small>${ shutSaid( this.game.yearDay ) ? `<small class="is-wanted">${ upper( shutSaid( this.game.yearDay ) ) }. What\'s in your cooler from before he\'ll still buy</small>` : '' }</span><button class="gm-btn" data-trapbait ${ BAIT.price > s.money ? 'disabled' : '' }>$${ BAIT.price }</button></div></div>`;
 
 	}
 

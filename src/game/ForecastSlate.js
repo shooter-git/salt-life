@@ -2,6 +2,7 @@ import { Mesh, PlaneGeometry, CanvasTexture, MeshStandardMaterial, SRGBColorSpac
 import { STAND } from './FishStand.js';
 import { WEATHER_NAMES, MURKY, surfText, swellFrom, sideText } from './Weather.js';
 import { timeText } from './IslandClock.js';
+import { seasonAt, seasonNews } from './Season.js';
 import { knots } from './Units.js';
 import { wxWind, wxRain } from './TimeHUD.js';
 
@@ -29,12 +30,15 @@ export const FEEDING = 0.4;
 // Weather.weatherAt's (null: not yet known); next: Weather.forecast's ({ id, at }, or null: settled);
 // (M13) news: Weather.hurricaneNews's (null: none); (M17) tides: the tide's next turns (IslandClock.tideTurns': { T, high }),
 // chalked as the next two, in order: 'High 12:35pm, low 6:40pm'
-export function slateText( weather, next, locale = undefined, news = null, tides = null ) {
+export function slateText( weather, next, locale = undefined, news = null, tides = null, T = null ) {
 
-	if ( ! weather ) return { rows: [], note: '' };
+	if ( ! weather ) return { season: '', rows: [], note: '' };
+	// ((M22) the season at the top, and the crawfish's shutting or opening in the note, when there's nothing more pressing)
+	const season = T === null ? null : seasonAt( T ), law = T === null ? null : seasonNews( T )[ 0 ];
 	const wet = wxRain( weather );
 	const later = next ? `${ WEATHER_NAMES[ next.id ] } from ${ timeText( next.at % 24, locale, 30 ) }` : 'Settled';
 	return {
+		season: season ? `${ season.name }, day ${ season.day }` : '',
 		rows: [
 			[ 'Now', `${ WEATHER_NAMES[ weather.id ] }${ wet ? `, ${ wet }` : '' }` ],
 			[ 'Wind', `${ wxWind( weather ) } ${ knots( weather.wind ) }` ],
@@ -43,7 +47,7 @@ export function slateText( weather, next, locale = undefined, news = null, tides
 			...( tides && tides.length ? [ [ 'Tide', tides.slice( 0, 2 ).map( ( t, i ) => `${ i ? ( t.high ? 'high' : 'low' ) : ( t.high ? 'High' : 'Low' ) } ${ chalkTime( t.T, locale ) }` ).join( ', ' ) ] ] : [] ),
 		],
 		note: news ? hurricaneNote( news, weather ) : weather.front >= FEEDING ? 'Fish feeding: a blow\'s coming' : weather.murk >= MURKY ? 'The water\'s murky after the blow'
-			: upper( sideText( weather.north ) ),
+			: law && law.days <= 3 ? law.text : upper( sideText( weather.north ) ) || ( law ? law.text : '' ),
 	};
 
 }
@@ -88,13 +92,13 @@ export class ForecastSlate {
 
 	// weather: the weather now (WeatherDriver.target); next: what's coming (Weather.forecast); (M13) news:
 	// what's said of a hurricane (WeatherDriver.news); (M17) tides: the tide's next turns
-	draw( weather = null, next = null, locale = undefined, news = null, tides = null ) {
+	draw( weather = null, next = null, locale = undefined, news = null, tides = null, T = null ) {
 
-		const text = slateText( weather, next, locale, news, tides );
+		const text = slateText( weather, next, locale, news, tides, T );
 		const key = JSON.stringify( text );
 		if ( key === this._key ) return;
 		this._key = key;
-		this._last = [ weather, next, locale, news, tides ];
+		this._last = [ weather, next, locale, news, tides, T ];
 		const font = '"Caveat Brush", "Comic Sans MS", cursive';
 		// (the chalk font is the HUD's: drawn again once it has loaded)
 		if ( ! this._font && document.fonts && document.fonts.load ) {
@@ -129,10 +133,21 @@ export class ForecastSlate {
 		}
 
 		g.fillStyle = '#f2efe4';
-		g.textAlign = 'center';
+		// ((M22) with the season beside it, its line under both)
+		g.textAlign = text.season ? 'left' : 'center';
 		g.font = `48px ${ font }`;
-		g.fillText( 'Weather', W / 2, 66 );
-		g.fillRect( 130, 78, W - 260, 3 );
+		g.fillText( 'Weather', text.season ? 38 : W / 2, 66 );
+		g.fillRect( text.season ? 38 : 130, 78, text.season ? W - 76 : W - 260, 3 );
+		if ( text.season ) {
+
+			g.textAlign = 'right';
+			g.font = `32px ${ font }`;
+			g.fillStyle = '#f5d98a';
+			g.fillText( text.season, W - 38, 64, 200 );
+			g.fillStyle = '#f2efe4';
+
+		}
+
 		// each row: what it is in dim chalk, then the chalked value ((M17) five rows closer)
 		const step = text.rows.length > 4 ? 42 : 48;
 		let y = text.rows.length > 4 ? 120 : 128;

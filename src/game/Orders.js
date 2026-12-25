@@ -1,6 +1,7 @@
 import { FISH } from './FishTable.js';
 import { isOpen } from './IslandClock.js';
 import { placeName } from './Places.js';
+import { closedOn, seasonWeight, tradeYearDay } from './Season.js';
 
 // (Salt Life) What Joe and Marta want today: Joe chalks two fish on the board by his stand and pays
 // over the odds for them, Marta buys one kind of bait fish at the chandlery. ((M19) The bait's Joe's now, with the ice and
@@ -80,16 +81,33 @@ function rng( seed ) {
 }
 
 const pick = ( list, r ) => list[ Math.floor( r() * list.length ) % list.length ];
+// (M22) and by the time of the year: each as often as it's biting then (Season.seasonWeight), so what's asked for is mostly what's
+// about, and never what the law has shut. One draw, as pick's. of( x ): its species. (Pearl's challenges too: Challenges.js)
+export function pickInSeason( list, r, yd, of = ( x ) => x ) {
+
+	const w = list.map( ( x ) => ( closedOn( of( x ), yd ) ? 0 : seasonWeight( of( x ), yd ) ) );
+	let at = r() * w.reduce( ( a, b ) => a + b, 0 ), last = list[ 0 ];
+	for ( let i = 0; i < list.length; i ++ ) {
+
+		if ( ! ( w[ i ] > 0 ) ) continue;
+		last = list[ i ];
+		if ( ( at -= w[ i ] ) <= 0 ) break;
+
+	}
+
+	return last;
+
+}
 
 // the day's orders: [ { id, who, species, mul | each, max, place?, tag? } ] ((M15) the place's ask drawn last:
 // the others are as they always were)
 export function ordersFor( day ) {
 
-	const r = rng( Math.floor( day ) );
+	const r = rng( Math.floor( day ) ), yd = tradeYearDay( day );
 	const bait = pick( Object.keys( BAIT ), r );
-	const a = pick( TWILIGHT, r );
-	const b = pick( MORE.filter( ( s ) => s !== bait ), r );
-	const p = pick( PLACE_ASKS.filter( ( q ) => ! [ a, b, bait ].includes( q.species ) ), r );
+	const a = pickInSeason( TWILIGHT, r, yd );
+	const b = pickInSeason( MORE.filter( ( s ) => s !== bait ), r, yd );
+	const p = pickInSeason( PLACE_ASKS.filter( ( q ) => ! [ a, b, bait ].includes( q.species ) ), r, yd, ( q ) => q.species );
 	return [
 		{ id: 'joe-a', who: 'joe', species: a, mul: 2, max: 3 },
 		{ id: 'joe-b', who: 'joe', species: b, mul: 1.5, max: 3 },

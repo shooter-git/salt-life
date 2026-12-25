@@ -162,7 +162,7 @@ export const sunUp = ( hour ) => {
 // as a tide table's worked out. Semidiurnal (highs 12 h 25 min apart, about 50 min later each day), its mean range
 // 0.83 m; springs a day after new and full moon, neaps at the quarters, and N2 bigger than S2 there, so the moon's
 // distance moves the range more than its phase does (springs at perigee about 1.1 m, at apogee about 0.75). Every
-// constituent but the seasons' (SA, SSA: the game has none), each at its constants' own size (the 18.6-year node's
+// constituent but the seasons' (SA, SSA: a real year's; (M22) the island's, Season.js, is 28 days and moves no water), each at its constants' own size (the 18.6-year node's
 // factors at their mean, 1). Checked against NOAA's own 2026 predictions for the station (test/tide.mjs; with the
 // node's factors and the seasons it matches them to about a centimetre). The heights are about mean sea level,
 // G.seaLevel's 0, which is where the island was always drawn.

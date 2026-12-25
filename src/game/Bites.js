@@ -2,6 +2,7 @@ import { FISH, FISH_IDS } from './FishTable.js';
 import { BAITS, baitWeight } from './Bait.js';
 import { NORTH } from './Weather.js';
 import { sightOf, splashOf, SPLASH } from './Sight.js';
+import { bySeason } from './Season.js';
 
 // Where the bobber is and what lives there.
 //   depth     water depth under the bobber (m)
@@ -43,6 +44,8 @@ import { sightOf, splashOf, SPLASH } from './Sight.js';
 // (M17) And tide: how much sooner the bites come at the spot at the tide's stage (world/shore/Tide.js's tideBites: the
 // flats on the flood and about high water, their edge and channels on the ebb, a creek's mouth on the ebb most, the pier
 // at the turn), the game's; not a water type.
+// (M22) And season: the day of the island's year (Season.yearDay, 1..28): each kind bites as often as its run has it then (none:
+// as they do over the whole year). The game's; not a water type.
 // (Salt Life) The game adds flood, 0..1: how far the spot is in a boat's deck floodlights after dark (not
 // a water type: it draws in the fish that gather under lights, and the bait, so they bite sooner), and
 // (M9) weather: the weather now (Weather.weatherAt's; none, or a fair day's, changes nothing: weatherMood).
@@ -151,7 +154,7 @@ export const WASH = { day: 0.9, blown: 0.85, open: 0.5 };
 // north sea roughs its water as it does the north shore's (`blown`)
 export const BIG = { skew: 0.5, from: 4, more: 1.5, blown: 0.4 };
 // (not water types: what the game adds to a spot's habitat)
-const NOT_WATER = { flood: true, under: true, lively: true, weather: true, side: true, big: true, far: true, hook: true, wake: true, tide: true, moon: true };
+const NOT_WATER = { flood: true, under: true, lively: true, weather: true, side: true, big: true, far: true, hook: true, wake: true, tide: true, moon: true, season: true };
 
 // (M16) the hook: how the bait's fished, and how deep it is, on the spot's habitat (Game.habitat: habitat.hook; the
 // interface with the rigs: docs/m16/fish.md):
@@ -227,8 +230,29 @@ const daylight = ( hour ) => smooth( 5.5, 7, hour ) * ( 1 - smooth( 18, 19.5, ho
 // rng: () => [0, 1); (Salt Life) bait: what's on the hook (Bait.js; null: shrimp)
 export function pickSpecies( habitat, hour, rng = Math.random, bait = null ) {
 
+	const w = biteWeights( habitat, hour, bait, _w );
+	if ( ! w ) return null;
+	let r = rng() * w.total, last = null;
+	for ( let i = 0; i < w.length; i ++ ) {
+
+		if ( w[ i ] <= 0 ) continue; // (Salt Life: never one that doesn't bite: the spiny lobster)
+		r -= w[ i ];
+		last = FISH_IDS[ i ];
+		if ( r <= 0 ) return last;
+
+	}
+
+	return last;
+
+}
+
+const _w = [];
+// how often each kind bites here, beside the others: a weight for each of FISH_IDS, their sum in `total`; null when nothing lives here.
+// What pickSpecies draws from ((M22) and what the villagers' advice is worked out from: Advice.js)
+export function biteWeights( habitat, hour, bait = null, w = [] ) {
+
 	let total = 0;
-	const w = [];
+	w.length = 0;
 	const lit = lampsLit( hour );
 	// (M9) the weather: the water it leaves, the light under a grey sky, and who's about in it
 	const m = weatherMood( habitat.weather ), water = roughed( habitat, m ), grey = m ? m.grey * GREY_DUSK * daylight( hour ) : 0;
@@ -259,17 +283,10 @@ export function pickSpecies( habitat, hour, rng = Math.random, bait = null ) {
 	}
 
 	if ( total < 1e-4 ) return null;
-	let r = rng() * total, last = null;
-	for ( let i = 0; i < w.length; i ++ ) {
-
-		if ( w[ i ] <= 0 ) continue; // (Salt Life: never one that doesn't bite: the spiny lobster)
-		r -= w[ i ];
-		last = FISH_IDS[ i ];
-		if ( r <= 0 ) return last;
-
-	}
-
-	return last;
+	// ((M22) and by the time of the island's year: Season.RUNS)
+	if ( habitat.season ) bySeason( w, FISH_IDS, habitat.season );
+	w.total = total;
+	return w;
 
 }
 

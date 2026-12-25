@@ -6,8 +6,8 @@ import { moonSky, horizonOf } from '../sky/Moon.js';
 // who comes ashore which night, when and where, the way each goes up the beach and back, and what each is doing
 // at any moment, from the island's clock. Pure (no three.js), and the same from the day alone (a hash), so
 // everyone in a session sees the same turtles.
-//   The island has no seasons, and green turtles and hawksbills nest in every month on many tropical beaches:
-//   on most nights one or two come ashore (none on some, three on a few), after dark. A third of the crawls are
+//   Green turtles and hawksbills nest in every month on many tropical beaches, so they do here whatever the island's season
+//   ((M22) Season.js: its year of 28 days is shorter than a nest takes to hatch): on most nights one or two come ashore (none on some, three on a few), after dark. A third of the crawls are
 //   false crawls, as on real beaches: she comes up, finds the sand wrong, turns and goes back. A nest hatches
 //   50 to 60 nights after it's laid, at night: its hatchlings boil up out of the sand and run down to the sea.
 //   Each turtle's at her own pace in real seconds (the night's speed-up undone: IslandClock.secondsBetween), her
