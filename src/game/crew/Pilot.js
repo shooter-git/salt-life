@@ -20,10 +20,12 @@ export const SKIPPER = {
 	// 21 m however slowly she goes, so there he backs and fills, as you do with one screw: a burst ahead with the wheel hard over,
 	// its wash on the rudder, then astern to take the way off, and again (the lobster boat round in 10 m so, in 20 s; measured).
 	// kick: that burst. backs: how much wheel he uses going astern (0: a single screw, straight back). screws: two engines, which turn
-	// her going either way. swings: outboards, swung themselves: they turn her only in gear, the other way astern
-	lobster: { cruise: 6.2, slow: 2.6, lane: 1.5, turn: 11, kick: 0.55, backs: 0, screws: false, brake: 0.35 },
-	console: { cruise: 9.5, slow: 2.4, lane: 1.4, turn: 9, kick: 0.5, backs: 1, screws: false, swings: true, brake: 0.35 },
-	sportfisher: { cruise: 10, slow: 3, lane: 1.4, turn: 11, kick: 0.45, backs: 1, screws: true, brake: 0.3 },
+	// her going either way. swings: outboards, swung themselves: they turn her only in gear, the other way astern. brake:
+	// m/s a second he counts on losing. lay (m/s): past this wind he won't take her off a berth or lay her alongside (25 knots: tried,
+	// every one of 32 in 22 knots, one in three on a pile in 30; the console, light and her berth tight, 15)
+	lobster: { cruise: 6.2, slow: 2.6, lane: 1.5, turn: 11, kick: 0.55, backs: 0, screws: false, brake: 0.35, lay: 13 },
+	console: { cruise: 9.5, slow: 2.4, lane: 1.4, turn: 9, kick: 0.5, backs: 1, screws: false, swings: true, brake: 0.35, lay: 8 },
+	sportfisher: { cruise: 10, slow: 3, lane: 1.4, turn: 11, kick: 0.45, backs: 1, screws: true, brake: 0.3, lay: 13 },
 };
 export const PILOT = {
 	lead: 0.9, back: 0.44, soon: 0.9, // close to: s ahead along the way he steers by, and how hard he brings her back onto it
@@ -44,6 +46,14 @@ export const PILOT = {
 const clamp = ( x, a, b ) => ( x < a ? a : x > b ? b : x );
 const turnTo = ( a ) => Math.atan2( Math.sin( a ), Math.cos( a ) );
 const mix = ( a, b, t ) => a + ( b - a ) * clamp( t, 0, 1 );
+
+// her shape as the way through's worked out for her (SeaRoute's `boat`), from her handling's outline and how he handles her
+export function shapeOf( id, handling, draught ) {
+
+	const P = handling.outline, S = SKIPPER[ id ] || SKIPPER.lobster;
+	return { draught, half: Math.max( ...P.map( ( p ) => Math.abs( p[ 0 ] ) ) ) + 0.05, bow: Math.max( ...P.map( ( p ) => p[ 2 ] ) ), stern: Math.min( ...P.map( ( p ) => p[ 2 ] ) ), R: S.turn, backs: S.backs };
+
+}
 
 // what a sea takes off his speed: all of it in a sea she makes nothing of, down to 45% at the most she can stand (strain:
 // Seaworthy.strainOf, 0 easy and 1 too much), and a bit before that from the half of what's easy for her
@@ -239,7 +249,7 @@ export class Pilot {
 		}
 
 		// ---- turned on the spot, before she sets off on it
-		if ( ! this._turned ) {
+		if ( ! this._turned && ( L.turn || blow < 0.4 ) ) {
 
 			// (at where it leads, from where she is by now: for a berth, at the last straight of the way in)
 			if ( this.berth && last && ! L.aim ) L.aim = { ...this._along( L, Math.max( L.long * 0.5, L.long - PILOT.last ), _a ) };
@@ -327,8 +337,8 @@ export class Pilot {
 		if ( L.back ) want += Math.PI;
 		const err = turnTo( want - yaw );
 		// (on a straight of it alone: a bend's own lag isn't the wind)
-		const straight = Math.abs( turn ) < 0.012 && Math.abs( swing ) < 0.06 && Math.abs( err ) < 0.3 && ! L.back;
-		this._lee = clamp( this._lee * ( 1 - dt / 60 ) - ( straight ? clamp( off, - 4, 4 ) * PILOT.drift * dt : 0 ), - 0.3, 0.3 );
+		const straight = Math.abs( turn ) < 0.012 && Math.abs( swing ) < 0.06 + blow * 0.1 && Math.abs( err ) < 0.3 + blow * 0.3 && ! L.back;
+		this._lee = clamp( this._lee * ( 1 - dt / 60 ) - ( straight ? clamp( off, - 4 - blow * 12, 4 + blow * 12 ) * PILOT.drift * dt : 0 ), - 0.3 - blow * 0.4, 0.3 + blow * 0.4 );
 
 		// ---- how fast: less for a turn coming, for the end of it, for the baits, and for anyone about
 		const on = this._along( L, this.s + 12 + Math.abs( u ) * 4, _c ), bend = Math.max( Math.abs( turnTo( on.way - here.way ) ), Math.abs( err ) );
@@ -381,12 +391,12 @@ export class Pilot {
 		}
 
 		// (too fast by a good deal: astern on her)
-		if ( off < ( Math.abs( v ) < 3 ? - 0.35 : - 0.7 - Math.abs( v ) * 0.25 ) ) {
+		if ( off < ( Math.abs( v ) < 3 ? - 0.35 - Math.max( 0, this._blow - 0.3 ) * 3 : - 0.7 - Math.abs( v ) * 0.25 ) ) {
 
 			th = - clamp( ( - off - 0.1 ) * 0.5, 0.15, 0.5 + this._blow * 0.35 );
 			this._lever = Math.min( this._lever, 0.15 );
 
-		} else if ( ! astern && v > 0 && v < 4 && off > - 0.1 && Math.abs( st ) > 0.5 ) th = Math.max( th, S.kick * 0.65 * ( 1 + this._blow * 0.5 ) ); // (a burst ahead, for her rudder to turn her by)
+		} else if ( ! astern && v > 0 && v < 4 && off > - 0.1 - Math.max( 0, this._blow - 0.3 ) * 3.5 && Math.abs( st ) > 0.5 ) th = Math.max( th, S.kick * 0.65 * ( 1 + this._blow * 0.5 ) ); // (a burst ahead, for her rudder to turn her by)
 
 		if ( S.swings ) {
 

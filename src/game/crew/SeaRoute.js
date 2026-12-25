@@ -14,10 +14,11 @@ import { SEABED } from '../../world/terrain/SeabedModel.js';
 // The search is Dijkstra's from where she is, stopping once it's there. Everything that takes any time is a generator, run a
 // couple of milliseconds a frame (`run`), so the slowest phone doesn't hitch: `plan` is about 60 ms in all on a laptop.
 //
-//   const chart = seaChart( terrain )                                     (its first `plan` fills it in)
+//   const chart = seaChart( terrain, reefs )                              (its first `plan` fills it in)
 //   const job = plan( { chart, boat, from: { x, z, yaw }, to, water, solids } )      job.next().value / run( job, ms ) -> done?
 //     boat   { draught, half (her half beam), bow, stern (m ahead and abaft of her middle), R (m: the circle she's turned in, close to), backs }
-//     to     { x, z }                                    a place: as near as she can lie within `near` m
+//     to     { x, z }                                    a place: as near as she can lie within `near` m ( room: m of clear water
+//                                                        wanted all round her there, near: m, if not ROUTE's)
 //            { x, z, heading, berth: true, lane }        a berth, and the way in and out of it if it has one ( [ [ x, z ], … ] )
 //            { out: metres }                             offshore: the shortest way to deep open water, then on straight out
 //     water  { low: the sea's lowest while she's on her way (m), swell: m more under her for the sea that's running }
@@ -89,10 +90,11 @@ class Grid {
 
 // ---- the two charts of the ground, kept with the terrain they're of
 const CHARTS = new WeakMap();
-export function seaChart( terrain ) {
+// (reefs: [ { x, z, r } ], where coral stands up off the ground the map has)
+export function seaChart( terrain, reefs = [] ) {
 
 	let c = CHARTS.get( terrain );
-	if ( ! c ) CHARTS.set( terrain, c = { terrain, island: null, bank: null } );
+	if ( ! c ) CHARTS.set( terrain, c = { terrain, reefs, island: null, bank: null } );
 	return c;
 
 }
@@ -183,10 +185,9 @@ function offSolid( s, x, z ) {
 }
 
 // ---- how clear of trouble each cell of a grid is (m), for a boat that wants the ground under `under`: too shoal, or solid, 0
-const reefs = ( chart ) => chart.reefs || [];
 const underAt = ( chart, x, z, under ) => {
 
-	for ( const r of reefs( chart ) ) if ( Math.hypot( x - r.x, z - r.z ) < r.r ) return under - ROUTE.reef;
+	for ( const r of chart.reefs ) if ( Math.hypot( x - r.x, z - r.z ) < r.r ) return under - ROUTE.reef;
 	return under;
 
 };
@@ -786,7 +787,7 @@ export function* plan( { chart, boat, from, to, water = {}, solids = {}, about =
 	};
 
 	// a place she can't lie: ashore, or too shoal at low water; said at once
-	if ( to.x !== undefined && ! to.berth ) {
+	if ( to.x !== undefined && ! to.berth && ! to.room ) {
 
 		const h = T.heightAt( to.x, to.z );
 		if ( h > low - 0.2 ) return { ok: false, why: WHY.land };
@@ -814,18 +815,21 @@ export function* plan( { chart, boat, from, to, water = {}, solids = {}, about =
 		let at = - 1;
 		if ( off ) for ( let k = 0; k < clear.length; k ++ ) {
 
+			// (or over the grid's rim, the deep a little way past it all round)
+			const i = k % isle.n, j = ( k - i ) / isle.n, edge = i === 0 || j === 0 || i === isle.n - 1 || j === isle.n - 1;
 			if ( clear[ k ] >= ROUTE.coast && isle.top[ k ] < low - ROUTE.deep ) seeds.push( [ k, 0 ] );
+			else if ( edge && clear[ k ] >= ROUTE.off * 3 ) seeds.push( [ k, 240 ] );
 
 		} else if ( ! there ) seeds.push( ...rim( isle, clear, goal ) );
 		else {
 
 			// (as near the place as there's room for her, within ROUTE.near of it; a berth, the open water about it)
-			const kg = isle.at( goal.x, goal.z ), reach = berth ? ROUTE.window - 8 : ROUTE.near;
-			if ( ! berth && clear[ kg ] >= ROUTE.off ) seeds.push( [ at = kg, 0 ] );
+			const kg = isle.at( goal.x, goal.z ), reach = berth ? ROUTE.window - 8 : to.near ?? ROUTE.near, room = berth ? ROUTE.off : to.room ?? ROUTE.off;
+			if ( ! berth && clear[ kg ] >= room ) seeds.push( [ at = kg, 0 ] );
 			else {
 
 				let bd = Infinity;
-				for ( let k = 0; k < clear.length; k ++ ) if ( clear[ k ] >= ROUTE.off ) {
+				for ( let k = 0; k < clear.length; k ++ ) if ( clear[ k ] >= room ) {
 
 					const d = Math.hypot( isle.x( k ) - goal.x, isle.z( k ) - goal.z );
 					if ( d >= reach ) continue;
@@ -985,7 +989,7 @@ export function* plan( { chart, boat, from, to, water = {}, solids = {}, about =
 		for ( let i = 0; i < 25; i ++ ) {
 
 			const a = bear + ( i % 2 ? 1 : - 1 ) * Math.ceil( i / 2 ) * Math.PI / 18, end = { x: D.x + Math.sin( a ) * m, z: D.z + Math.cos( a ) * m, wide: 1e6 };
-			if ( openTo( isle, clear, D, end ) && openTo( bank, shoals, D, end, bank.cell ) && T.heightAt( end.x, end.z ) < low - ROUTE.deep ) return finish( [ ...points, end ] );
+			if ( openTo( isle, clear, D, end ) && openTo( bank, shoals, D, end, bank.cell ) && T.heightAt( end.x, end.z ) < under - 4 ) return finish( [ ...points, end ] );
 
 		}
 
