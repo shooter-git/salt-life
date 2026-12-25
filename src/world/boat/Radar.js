@@ -41,6 +41,7 @@ const COAST = 1, FACING = 0.9, LAND = 0.42, PIER = 0.95;
 const PIER_PTS = [];
 for ( let z = - 60; z <= 40; z += 4 ) PIER_PTS.push( [ 55, z ] );
 for ( let x = 48; x <= 62; x += 3.5 ) PIER_PTS.push( [ x, 40 ] );
+for ( let x = 44; x <= 52; x += 4 ) PIER_PTS.push( [ x, 22.6 ] ); // ((M22) its finger)
 // the rain's echo for a rain (0..1: a downpour 1), and the sea's clutter out to (m, at its roughest)
 const RAIN = 0.75, CLUTTER = 650;
 

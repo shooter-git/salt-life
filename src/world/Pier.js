@@ -1,9 +1,11 @@
 import { Color, Vector3 } from '../engine/index.js';
 import { WORLD } from './WorldLayout.js';
+import { FINGER } from './PierPlan.js';
 import {
 	WOOD, HARD, C, lin, bollard, cleat, tireFender, ropeCoil, ropeLoop, lifeRing, lampPost,
-	bench, cleaningTable, buoyString, bucket, lantern, castNetHeap, CAST_NYLON,
+	bench, cleaningTable, buoyString, bucket, lantern, castNetHeap, CAST_NYLON, Rand,
 } from './Props.js';
+import { mulberry32 } from '../util/Noise.js';
 
 // Timber pier with a T-shaped head. Everything is procedural geometry written into a
 // GeoBuilder; colliders are registered for decks, steps, rails, piles and props.
@@ -190,6 +192,9 @@ export function buildPier( { B, terrain, colliders, rand, lights, inst, signB = 
 	const lastBent = bentZ.length - 1;
 
 	const gapBays = { '-1': [ 9, 10, 20 ], '1': [ 14, 15, 26 ] };
+	// ((M22) the finger comes off the west side in this one: its rail's worked out as it was, for the village's run of numbers
+	// after it to be what it was, and goes nowhere)
+	const F = FINGER, fingerBay = bentZ.findIndex( ( z, i ) => i < lastBent && F.z0 > z && F.z1 < bentZ[ i + 1 ] ), nowhere = { box() {}, beam() {} };
 	const railBay = ( side, i ) => i >= 1 && i < lastBent && ! gapBays[ side ].includes( i );
 
 	for ( let bi = 0; bi < bentZ.length; bi ++ ) {
@@ -332,9 +337,9 @@ export function buildPier( { B, terrain, colliders, rand, lights, inst, signB = 
 			if ( ! railBay( side, bi ) ) continue;
 			const za = bentZ[ bi ], zb = bentZ[ bi + 1 ];
 			const px = X + side * PIER.pileOff;
-			const len = zb - za;
+			const len = zb - za, open = side < 0 && bi === fingerBay, R = open ? nowhere : B;
 			const fresh = rand.chance( 0.12 );
-			B.box( 'wood', px + rand.range( - 0.01, 0.01 ), railTop + 0.022 + rand.range( - 0.012, 0.01 ), ( za + zb ) / 2, 0.2, 0.045, len + 0.16, {
+			R.box( 'wood', px + rand.range( - 0.01, 0.01 ), railTop + 0.022 + rand.range( - 0.012, 0.01 ), ( za + zb ) / 2, 0.2, 0.045, len + 0.16, {
 				grain: 2, rx: rand.range( - 0.006, 0.006 ), rz: rand.range( - 0.01, 0.01 ), tint: fresh ? freshTone() : tone(), data: fresh ? WOOD( rand.next(), 0.3, 0, 0 ) : pierWood( 0.7, 1 ),
 			} );
 			const mx = px - side * ( PIER.pileR + 0.03 );
@@ -344,10 +349,10 @@ export function buildPier( { B, terrain, colliders, rand, lights, inst, signB = 
 
 				const drop = mr < 0.1 ? rand.range( 0.15, 0.35 ) : 0;
 				const dropA = rand.chance( 0.5 );
-				B.beam( 'wood', [ mx, DK + 0.48 + rand.range( - 0.012, 0.012 ) - ( dropA ? drop : 0 ), za - 0.05 ], [ mx, DK + 0.48 + rand.range( - 0.012, 0.012 ) - ( dropA ? 0 : drop ), zb + 0.05 ], 0.05, 0.14, { tint: tone(), data: pierWood( 0.7, 1 ) } );
+				R.beam( 'wood', [ mx, DK + 0.48 + rand.range( - 0.012, 0.012 ) - ( dropA ? drop : 0 ), za - 0.05 ], [ mx, DK + 0.48 + rand.range( - 0.012, 0.012 ) - ( dropA ? 0 : drop ), zb + 0.05 ], 0.05, 0.14, { tint: tone(), data: pierWood( 0.7, 1 ) } );
 
 			}
-			addBox( px, DK + 0.55, ( za + zb ) / 2, 0.09, 0.55, len / 2, { tag: 'pierRail' } );
+			if ( ! open ) addBox( px, DK + 0.55, ( za + zb ) / 2, 0.09, 0.55, len / 2, { tag: 'pierRail' } );
 
 		}
 
@@ -550,19 +555,21 @@ export function buildPier( { B, terrain, colliders, rand, lights, inst, signB = 
 	// head railings: south edge, west edge, north edge (both sides of the walkway). ((v2.0.1) Open where you step aboard: the
 	// south edge's west bay over the sportfisher's cockpit, the west edge's north half over the console's. A rail there, and
 	// what stood in front of it, had you hop the bench to reach her)
-	const railRun = ( ax, az, bx, bz ) => {
+	const railRun = ( ax, az, bx, bz, to = B ) => {
 
 		const len = Math.hypot( bx - ax, bz - az );
 		const alongX = Math.abs( bx - ax ) > Math.abs( bz - az );
 		const cx = ( ax + bx ) / 2, cz = ( az + bz ) / 2;
-		B.box( 'wood', cx, railTop + 0.022, cz, alongX ? len + 0.16 : 0.2, 0.045, alongX ? 0.2 : len + 0.16, { grain: alongX ? 0 : 2, tint: tone(), data: pierWood( 0.65, 0.9 ) } );
-		B.box( 'wood', cx, DK + 0.48, cz, alongX ? len : 0.05, 0.14, alongX ? 0.05 : len, { grain: alongX ? 0 : 2, tint: tone(), data: pierWood( 0.65, 0.95 ) } );
-		addBox( cx, DK + 0.55, cz, alongX ? len / 2 : 0.09, 0.55, alongX ? 0.09 : len / 2, { tag: 'pierRail' } );
+		to.box( 'wood', cx, railTop + 0.022, cz, alongX ? len + 0.16 : 0.2, 0.045, alongX ? 0.2 : len + 0.16, { grain: alongX ? 0 : 2, tint: tone(), data: pierWood( 0.65, 0.9 ) } );
+		to.box( 'wood', cx, DK + 0.48, cz, alongX ? len : 0.05, 0.14, alongX ? 0.05 : len, { grain: alongX ? 0 : 2, tint: tone(), data: pierWood( 0.65, 0.95 ) } );
+		if ( to === B ) addBox( cx, DK + 0.55, cz, alongX ? len / 2 : 0.09, 0.55, alongX ? 0.09 : len / 2, { tag: 'pierRail' } );
 
 	};
 
 	for ( let k = 1; k < 4; k ++ ) railRun( colsX[ k ], rowsZ[ 2 ], colsX[ k + 1 ], rowsZ[ 2 ] );
-	railRun( colsX[ 0 ], rowsZ[ 1 ], colsX[ 0 ], rowsZ[ 2 ] );
+	// ((M22) nor all the rest of the west edge, the sportfisher's now: her cockpit's by its north half with her bow to the sea, by its
+	// south half brought in bow first. Its rail's worked out and not put up, so what's after it stays as it was)
+	railRun( colsX[ 0 ], rowsZ[ 1 ], colsX[ 0 ], rowsZ[ 2 ], nowhere );
 	railRun( colsX[ 0 ], rowsZ[ 0 ], colsX[ 1 ], rowsZ[ 0 ] );
 	railRun( colsX[ 1 ], rowsZ[ 0 ], X - PIER.pileOff, rowsZ[ 0 ] );
 	railRun( X + PIER.pileOff, rowsZ[ 0 ], colsX[ 3 ], rowsZ[ 0 ] );
@@ -675,8 +682,8 @@ export function buildPier( { B, terrain, colliders, rand, lights, inst, signB = 
 	colliders.addCylinder( 48.75, 37.2, 0.32, DK, DK + 0.9, { tag: 'barrel' } );
 	colliders.addCylinder( 49.4, 37.85, 0.32, DK, DK + 0.9, { tag: 'barrel' } );
 
-	// floats hanging on the west rail
-	buoyString( B, [ hx0 + 0.12, railTop + 0.02, 37.1 ], [ hx0 + 0.12, railTop + 0.02, 38.9 ], 3, rand, 0.18 );
+	// floats hanging on the rail ((M22) the seaward one, by the bench: the west's gone)
+	buoyString( B, [ 51.85, railTop + 0.02, rowsZ[ 2 ] - 0.12 ], [ 53.4, railTop + 0.02, rowsZ[ 2 ] - 0.12 ], 3, rand, 0.18 );
 
 	// head lamps
 	for ( const [ lx, lz, yaw ] of [ [ hx0 + 0.55, z1 - 0.55, 3 * Math.PI / 4 ], [ hx1 - 0.6, z1 - 0.55, - 3 * Math.PI / 4 ], [ hx0 + 0.55, zH + 0.6, Math.PI / 4 ] ] ) {
@@ -712,6 +719,50 @@ export function buildPier( { B, terrain, colliders, rand, lights, inst, signB = 
 	ropeCoil( B, X - 0.8, DK, 4.5, 0.07, 0.26, 4, rand.next(), C.ropeBlue );
 	inst.add( 'crate', X + 0.95, DK, - 40.2, 0.1, [ 1, 0.95, 0.9 ] );
 	colliders.addBox( _v.set( X + 0.95, DK + 0.2, - 40.2 ), _h.set( 0.33, 0.2, 0.24 ), 0.1, { tag: 'crate' } );
+
+	// ------------------------------------------------------------------ (M22) the finger
+	// (its own run of numbers, so nothing built after the pier moves)
+	rand = new Rand( mulberry32( 2206 ) );
+	{
+
+		const xs = X - halfW, mid = ( F.z0 + F.z1 ) / 2, wide = F.z1 - F.z0, inset = PIER.pileR + 0.02;
+		// three pairs of piles, the outer pair standing up as posts to make fast to; across each, a cap beam either side
+		const rows = [ F.x0 + 0.3, ( F.x0 + 0.3 + xs - 3 ) / 2, xs - 3 ];
+		rows.forEach( ( px, k ) => {
+
+			for ( const pz of [ F.z0 + inset, F.z1 - inset ] ) pile( px, pz, k ? capTop : DK + 0.95, { flatTop: ! k, r: 0.14 } );
+			for ( const s of [ - 1, 1 ] ) B.box( 'wood', px + s * ( PIER.pileR + 0.05 ), capBot + PIER.capH / 2, mid, 0.09, PIER.capH, wide + 0.1, { grain: 2, tint: tone(), data: pierWood( 0.7, 0.95 ) } );
+			addBox( px, capBot + PIER.capH / 2, mid, PIER.pileR + 0.1, PIER.capH / 2, wide / 2 + 0.05, { tag: 'pierCap' } );
+
+		} );
+		for ( const sz of [ - 0.62, 0, 0.62 ] ) B.box( 'wood', ( F.x0 + xs ) / 2, stringerTop - PIER.stringerH / 2, mid + sz, xs - F.x0 - 0.04, PIER.stringerH, 0.1, { grain: 0, tint: tone(), data: pierWood( 0.7, 0.95 ) } );
+		const n = Math.round( ( xs - F.x0 ) / pitch );
+		for ( let i = 0; i < n; i ++ ) {
+
+			const newer = rand.chance( 0.2 ); // (put on later than the rest)
+			B.box( 'wood', F.x0 + ( i + 0.5 ) * ( xs - F.x0 ) / n, DK - plankT / 2 - rand.range( 0, 0.012 ), mid + rand.range( - 0.02, 0.02 ), rand.range( 0.198, 0.206 ), plankT, wide + rand.range( - 0.04, 0.06 ), {
+				grain: 2, ry: rand.range( - 0.012, 0.012 ), rz: rand.range( - 0.02, 0.02 ), tint: newer ? freshTone() : tone(), data: WOOD( rand.next(), newer ? 0.35 : rand.range( 0.5, 0.85 ), 0, 7 ),
+			} );
+
+		}
+
+		addBox( ( F.x0 + xs ) / 2, DK - 0.04, mid, ( xs - F.x0 ) / 2 + 0.01, 0.04, wide / 2, { walkable: true, solid: true, tag: 'pierDeck' } );
+		// what she's made fast to, and what keeps her off it, either side; a lamp at its outer end
+		for ( const s of [ - 1, 1 ] ) for ( const cx of [ F.x0 + 2.2, xs - 1.6 ] ) {
+
+			const cz = mid + s * ( wide / 2 - 0.14 );
+			cleat( B, cx, DK, cz, 0, rand.next() );
+			info.bollards.push( new Vector3( cx, DK + 0.1, cz ) );
+			tireFender( B, cx + 1.1, DK - 0.04, mid + s * wide / 2, - s * Math.PI / 2, rand.range( 0.65, 0.85 ), rand.next() );
+
+		}
+
+		const lx = F.x0 + 0.62, lz = F.z0 + 0.14, w = lampPost( B, lx, DK, lz, 0, 3.1, rand.next() );
+		lights.push( { position: w, color: new Color( 1.0, 0.72, 0.42 ), intensity: 5, kind: 'lantern' } );
+		info.lamps.push( w );
+		colliders.addCylinder( lx, lz, 0.1, DK, DK + 3.2, { tag: 'lampPost' } );
+
+	}
 
 	return info;
 

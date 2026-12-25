@@ -6,7 +6,10 @@ import { GameState } from '../src/game/GameState.js';
 import { UPGRADES, UNLOCK, unlockProgress, gearStats, defaultUpgrades, fuelOf, fuelPrice, FUEL_PRICE, HAUL_FEE } from '../src/game/Gear.js';
 import { Hull, HULLS, REPAIR_FULL, repairFee, stormWear, FLOOD_L } from '../src/game/Hull.js';
 import { FLEET, TRADE, SALE, MONTH, MOST_MONTHS, DUES_LEAVE, PAINTS, NAME_MAX, monthly, gearWorth } from '../src/game/fleet/Fleet.js';
-import { BERTHS, ashoreOf, berthOf } from '../src/game/fleet/Berths.js';
+import { BERTHS, approachOf, ashoreOf, atOldBerth, berthOf, lieAt } from '../src/game/fleet/Berths.js';
+import { stemBerth } from '../src/together/Berths.js';
+import { TIDE_LOWEST } from '../src/game/IslandClock.js';
+import { FINGER } from '../src/world/PierPlan.js';
 import { SHAPES, mooredGeometry, standsGeometry } from '../src/game/fleet/MooredModels.js';
 import { fleetRows } from '../src/game/fleet/FleetPanel.js';
 import { FleetDesk } from '../src/game/fleet/FleetDesk.js';
@@ -247,8 +250,41 @@ ok( FLEET.console.price === 1800 && FLEET.lobster.price === 6000 && FLEET.sportf
 	ok( berthOf( 'lobster' ).position === WORLD.boatDock.position, 'the lobster boat\'s is where she\'s always been' );
 	for ( const id of ids ) ok( ! over( box( id ), head ), `${ id }: clear of the pier head` );
 	for ( let i = 0; i < ids.length; i ++ ) for ( let j = i + 1; j < ids.length; j ++ ) ok( ! over( box( ids[ i ] ), box( ids[ j ] ) ), `${ ids[ i ] } and ${ ids[ j ] }: clear of each other` );
-	const sfb = box( 'sportfisher' );
-	ok( sfb.z0 > head.z1 && sfb.z0 - head.z1 < 1.2 && sfb.x1 - sfb.x0 >= 14, 'the sportfisher lies alongside the pier head\'s seaward face' );
+	// ((M22) laid out afresh: docs/m22/harbour.md. The sportfisher bow to the sea on the head's west side; the head's seaward face clear for
+	// fishing off; a place kept by the finger for a boat of 16 m; and a way out for each, clear of the rest)
+	const sfb = box( 'sportfisher' ), F = FINGER, finger = { x0: F.x0, x1: P.x - P.width / 2, z0: F.z0, z1: F.z1 }, kept = { x0: 36.6, x1: 52.6, z0: 16.05, z1: 21.25 };
+	ok( head.x0 - sfb.x1 > 0.8 && head.x0 - sfb.x1 < 1.8 && berthOf( 'sportfisher' ).heading === 0, 'the sportfisher lies on the pier head\'s west side, bow to the sea' );
+	const face = { x0: head.x0, x1: head.x1, z0: head.z1, z1: head.z1 + 30 };
+	ok( ids.every( ( id ) => ! over( box( id ), face ) ), 'nothing\'s kept off the head\'s seaward face, for 30 m out' );
+	ok( ids.every( ( id ) => ! over( box( id ), finger ) && ! over( box( id ), kept ) ) && ! over( kept, finger ), 'the finger\'s clear, and the berth kept beyond it' );
+	const spares = [];
+	for ( let b, i = 0; i < 12 && ( b = stemBerth( spares, i % 2 ? { length: 14.6, beam: 4.8, draft: 1.4 } : { length: 8.2, beam: 2.9, draft: 0.77 }, null ) ); i ++ ) spares.push( b );
+	const spareBox = ( b ) => ( { x0: b.x - b.beam / 2, x1: b.x + b.beam / 2, z0: b.z0, z1: b.z1 } );
+	ok( spares.length > 6 && spares.every( ( b ) => ids.every( ( id ) => ! over( spareBox( b ), box( id ) ) ) && ! over( spareBox( b ), kept ) && ! over( spareBox( b ), finger ) ), `the visitors\' spares are clear of all of them (${ spares.length })` );
+	const T0 = new TerrainData( 7, decodeIsland( new Uint8Array( readFileSync( new URL( '../public/world/island.bin', import.meta.url ) ) ) ) );
+	for ( const id of ids ) {
+
+		const S = SHAPES[ id ], b = berthOf( id ).position, way = [ [ b.x, b.z ], ...approachOf( id ).out ], others = ids.filter( ( k ) => k !== id ).map( box ).concat( kept, finger, head, spares.map( spareBox ) );
+		let near = Infinity, deep = Infinity;
+		for ( let i = 1; i < way.length; i ++ ) for ( let t = 0; t <= 1; t += 0.02 ) {
+
+			const x = way[ i - 1 ][ 0 ] + ( way[ i ][ 0 ] - way[ i - 1 ][ 0 ] ) * t, z = way[ i - 1 ][ 1 ] + ( way[ i ][ 1 ] - way[ i - 1 ][ 1 ] ) * t;
+			if ( i > 1 || t > 0.5 || id !== 'kayak' ) deep = Math.min( deep, TIDE_LOWEST - T0.heightAt( x, z ) );
+			for ( const o of others ) near = Math.min( near, Math.hypot( Math.max( o.x0 - x, 0, x - o.x1 ), Math.max( o.z0 - z, 0, z - o.z1 ) ) - S.beam / 2 );
+
+		}
+
+		const end = way.at( - 1 );
+		ok( near > 0.5 && ( id === 'kayak' || deep > S.draft + 0.4 ) && end[ 1 ] >= 100, `${ id }'s way out: ${ near.toFixed( 1 ) } m clear of everything (at her berth, the pier), ${ deep.toFixed( 1 ) } m under her waterline at the lowest tide` );
+
+	}
+
+	const inBow = lieAt( 'sportfisher', 45.5, 38, Math.PI - 0.3 ), out0 = lieAt( 'sportfisher', 43, 41, 0.4 );
+	ok( out0 && out0.x === 44.5 && out0.z === 39.2 && out0.heading === 0 && inBow && inBow.z === 34.7 && Math.abs( inBow.heading - Math.PI ) < 1e-9, 'come in bow out or bow in, her lines take her to her berth, her cockpit by the pier either way' );
+	ok( [ [ 44.5, 48, 0 ], [ 44.5, 39, 1.5 ], [ 55, 43, 1.57 ] ].every( ( a ) => lieAt( 'sportfisher', ...a ) === null ) && lieAt( 'kayak', 44, - 38, 0 ) === null, 'not from off it, nor lying across it, nor off the head\'s face' );
+	const inBox = { x0: 44.5 - 2.4, x1: 44.5 + 2.4, z0: 34.7 - 7.3, z1: 34.7 + 7.3 };
+	ok( ids.every( ( id ) => id === 'sportfisher' || ! over( box( id ), inBox ) ) && ! over( kept, inBox ) && ! over( finger, inBox ), 'and bow in she\'s clear of the others too' );
+	ok( atOldBerth( 'sportfisher', 55, 43 ) && atOldBerth( 'console', 46, 36 ) && ! atOldBerth( 'lobster', 64.5, 36.5 ) && ids.every( ( id ) => ! atOldBerth( id, berthOf( id ).position.x, berthOf( id ).position.z ) ), 'a save made with her at her old berth is known for it' );
 	for ( const file of [ 'island.bin', 'island-1024.bin' ] ) {
 
 		const T = new TerrainData( 7, decodeIsland( new Uint8Array( readFileSync( new URL( `../public/world/${ file }`, import.meta.url ) ) ) ) );

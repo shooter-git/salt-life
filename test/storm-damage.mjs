@@ -222,7 +222,7 @@ const terrain = new TerrainData( 7, decodeIsland( new Uint8Array( readFileSync( 
 
 	}
 	// the walkway's deck: its boxes end to end from the pier's foot to its head
-	const walk = colliders.boxes.filter( ( b ) => b.tag === 'pierDeck' && b.center.z < PIER.headZ0 ).sort( ( a, b ) => a.center.z - b.center.z );
+	const walk = colliders.boxes.filter( ( b ) => b.tag === 'pierDeck' && b.center.x === PIER.x && b.center.z < PIER.headZ0 ).sort( ( a, b ) => a.center.z - b.center.z );
 	let tiles = Math.abs( walk[ 0 ].center.z - walk[ 0 ].half.z - PIER.zStart ) < 1e-6 && Math.abs( walk[ walk.length - 1 ].center.z + walk[ walk.length - 1 ].half.z - PIER.headZ0 ) < 1e-6;
 	for ( let i = 1; i < walk.length; i ++ ) if ( Math.abs( walk[ i - 1 ].center.z + walk[ i - 1 ].half.z - ( walk[ i ].center.z - walk[ i ].half.z ) ) > 1e-6 ) tiles = false;
 	check( tiles, `the walkway's deck colliders end to end, foot to head (${ walk.length } of them)` );

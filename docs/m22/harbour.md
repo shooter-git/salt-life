@@ -53,3 +53,51 @@ The console and the lobster boat still come with no anchor, as they always have 
 - 42 nights at anchor in random spots in 2.6 to 9 m about the reef: every one that touched was warned of as the anchor went down, and 4 were warned of that didn't touch.
 - The browser run above again, on the fix, left at the same place and hour: "Anchor down in 51 ft of water", and from then until after sunrise (6:40) she lay 12.4 to 12.6 m from it, upright, in 16 m. Never more than a few degrees over.
 - In the water in the browser, off the lobster boat with no anchor aboard: each word seen, the first of them 4 m down in the dark (it reads clearly there), and she was going into the shallows as it said.
+
+## 6. A clear way out and back
+
+**Before:** the sportfisher lay along the pier head's seaward face, heading east, her bow at the lobster boat's. A simple helmsman driving the real controller out of there, at the lowest tide, with every other berth full, hit the lobster boat on a calm day going out and coming back, passed 1.7 m from her in the trades, and in a 23 kt southerly never got clear. The console left 0.24 m past the sportfisher's bow, the lobster boat 0.5 to 0.8 m. She lay across the whole face people fish off.
+
+**Tried, drawn to scale from above and driven** (four winds: 4, 14 and 23 kt of the trades, and 23 kt from the south):
+
+| | the sportfisher's closest to a boat, going out | coming back |
+|---|---|---|
+| As it was | hit; 1.7; 2.9; hit | hit; 0.1; 3.7; hit |
+| Along a finger off the stem, its north side, bow west | 2.5; hit; hit; 3.3 | 1.1; 2.7; hit; 3.3 |
+| The same, its south side | 2.8; 1.7; hit; hit | 1.1; hit; hit; hit |
+| **The head's west side, bow to the sea** | **5.4; 5.6; 6.1; 4.7** | **7.5; 7.1; 7.4; 7.4** |
+
+### The layout
+
+The pier's stem is at x = 55 and its head x 48 to 62, z 33 to 40; the sea is +z. Depths are at the lowest tide the island has (0.62 m under mean).
+
+| Boat | Berth (her middle) | Bow | Depth there | Way out (`approachOf`) |
+|---|---|---|---|---|
+| Sportfisher, 14.6 x 4.8 m, draws 1.4 | (44.5, 39.2), the head's west side | the sea | 3.2 to 3.9 m | straight ahead |
+| Lobster boat | (64.5, 36.5), the head's east side, as ever | the sea | 3.1 m | straight ahead |
+| Console, 7 x 2.6 m | (49, 25.35), the finger's seaward side | west | 2.8 m | west 11 m, then round to the sea |
+| Kayak | (44, -38), on the sand, as ever | the sea | | out past the finger's end |
+| **The crab boat to come, 16 x 5.2 m, draws 2.0** | **(44.6, 18.65), heading west (-pi/2): the finger's other side**, x 36.6 to 52.6, z 16.05 to 21.25 | west | 2.35 m at its shoalest, 0.35 under her | (30, 18.65), (22, 30), (20, 60), (20, 110) |
+
+- **The finger** (`world/PierPlan.js`, built in `Pier.js`): 10.5 m by 1.6 m, off the stem's west side where one bay of its rail's open, six piles, two cleats and two tyres a side, a lamp at its end. 2,470 triangles in the harbour's own meshes, no draw call more. It runs on numbers of its own, so nothing else in the village moves. It's fish habitat as the rest of the pier is, and on the minimap, the chart and the radar.
+- It lies clear of the pieces a hurricane takes (the bay before it can go, which cuts off the head too).
+- **The head's seaward face is clear**, for 30 m out.
+- **For the crab boat's stream:** nothing uses her berth. She's boarded over her port side from the finger (x 43.2 to 53.7, z 21.85), which covers 9.4 m of her from the stern. She needs a line in `BERTHS`, `WAYS` and `MooredModels.SHAPES`; `test/fleet.mjs` has her rectangle as `kept`, and the visitors' spares start past it.
+
+### What else had to follow
+
+- **The visitors' spares** (`together/Berths.js`): the west side of the stem starts at z 14.5, past the finger's berths. That leaves no stretch there for a second big visitor, so she rafts up outside the one on the east side: four sportfishers still fit, as before. `leaving` goes out past what lies at the head's sides and the finger, and round the sportfisher's bow, where it used to pass through your own boats' berths.
+- **Her lines** (`Game.makeFast`, `lieAt`): off her helm within 7 m of her berth and roughly along it, she's worked into it at 0.45 m/s, bow out or bow in. Until now a boat was made fast only as you stepped off, where she'd got to, and with no pier beside her cockpit you couldn't step off but into the water. Bow in, the sportfisher lies 4.5 m further in, so her cockpit's by the pier either way; the rail's gone from the whole of the head's west edge for it, its floats hung on the seaward rail. Not in the plan: judgement, from docking her in the browser.
+- **Saves:** one made with the sportfisher or the console moored at her old berth has her at her new one (`atOldBerth`, `App.pickUp`).
+- **Stepping ashore** (`Player.ashoreTarget`): a spot with a post, a rail or a barrel in it isn't offered. Stepping off by the head's lamp put you in the water.
+- The tow, `Away`, the haul-out, the moored drawings and the fleet's prompts ask `berthOf`, and followed.
+
+### Checked
+
+- **In Node, the final layout** (`approachOf`'s waypoints, the lowest tide, the crab boat's rectangle, two visitors rafted on the east and one on the west): the sportfisher as in the table, 1.6 m or more under her keel, never a knock but a pile brushed by 0.2 m coming in on 23 kt. The console 2.7 m from the nearest boat going out in 4 kt and 2.8 in 14 (0.24 and 0.29 before). The lobster boat 0.9 m from the raft behind her stern as she starts, then nothing (0.5 to 0.8 before, off the sportfisher). A sportfisher's hull stood in for the crab boat's: 1.6 m clear of the boats in 4 and 14 kt, brushing the finger in 14, 0.7 m under her. The same helmsman can't handle the console or the crab boat in 23 kt, nor bring a single screw alongside, before or after: those figures are his.
+- **In the browser, by the keys:** boarded from the pier, out to z 105 in 17 s with nothing within 5 m, round, back in bow first, off the helm, her lines work her in, and ashore on foot, the sportfisher and the console both. No hull wear. (Her deck is crossed by the script: the way to her helm and to her rail is as it was.) Looked at from the pier, the finger, the helm, the sea and above.
+- **Saves** made at both old berths, loaded: each at her new one, you on her deck.
+- **Two games:** `together.mjs berths` 0 failed (its console is steered out of her new berth now), `resume.mjs berth` for both boats 22 ok, `boats.mjs` 2 failed, both a crew's word from her tower and its mark on the map, and the same 2 fail without this change.
+- `test/fleet.mjs`: the berths clear of each other, the finger, the kept berth and the spares; each way out clear and deep enough; bow in and bow out. `test/boarding.mjs`: each boarded from where you can walk to.
+
+**Not checked:** the crab boat herself; the finger in a hurricane; a phone.

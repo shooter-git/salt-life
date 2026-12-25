@@ -105,6 +105,7 @@ async function outThere( id, dx, dz, { upgrades = {}, lines = false } = {} ) {
 
 	const model = await loadBoat( id, 'low' ), query = new WaterQuery( waves, terrain ), b = new BoatController( { model, query, terrain, colliders: null } );
 	b.position.set( R.x + dx, 0, R.z + dz );
+	b.quaternion.setFromAxisAngle( new Vector3( 0, 1, 0 ), id === 'sportfisher' ? Math.PI / 2 : 0 ); // (which way she lies to start with decides which way she works along the wind)
 	b.moored = false;
 	b.beached = false;
 	b.driven = true;

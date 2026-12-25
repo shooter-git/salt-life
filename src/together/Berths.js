@@ -12,7 +12,7 @@ import { mat4, mergePrepared, prepare } from '../world/boat/GeoKit.js';
 // place of her own beside yours, up past the high-water mark; one hauled out in Marta's yard where yours is has a
 // second cradle; and a boat leaving the stem goes out from it and round the head, not through it.
 //   atDock( x, z ) -> is that the pier head's water?
-//   stemBerth( taken, size, groundAt ) -> { kind: 'stem', side, x, z, z0, z1, heading } | null   (taken: the others held)
+//   stemBerth( taken, size, groundAt ) -> { kind: 'stem', side, x, z, z0, z1, beam, heading, raft } | null   (taken: the others held)
 //   spareBerth( i, beam ) -> { x, z, heading }   (M16's four, for the checks that read them)
 //   onTheSand( id, x, z, rest ) -> is that a kayak lying where hers would?   sandBerth( taken, terrain ) -> a place on the sand
 //   yardOf( id ) -> her cradle in the yard   inTheYard( id, x, z ) -> is she on it?   spareYard( id, terrain ) -> the second
@@ -20,15 +20,22 @@ import { mat4, mergePrepared, prepare } from '../world/boat/GeoKit.js';
 //   laidAt( out, p, from, berth, turn, k, swing )   (her position in out: p, moved as she's held at the berth by k; swing: as far as
 //   she moves about it as her pose does: SWING along the stem)
 //   leaving( out, at, p, berth, size, k )   (from where she's laid, at, to p, round the pier head: out)
+// (M22) The west side's from past the finger's berths (fleet/Berths.js): the long one kept there, and its way out. A big visitor with
+// no stretch of the stem left deep enough for her lies alongside another on the east side, rafted up; and a boat
+// leaving goes out past the boats at the head's sides and the finger's, not through where they lie
 //   cradleGeometry( id, waterline, groundAt ) -> her keel blocks and stands, in the props' program
 
 const PIER = { x: 55, half: 1.3, gap: 0.6 }; // (WORLD.pier's stem)
 const HEAD = { x: 55, z: 36, r: 30, half: 7, z0: 33, z1: 40 }; // the water about the pier head; the head itself
-const SPARES = [ [ 1, 18 ], [ - 1, 18 ], [ 1, 2 ], [ - 1, 2 ] ]; // [ side (+x), z ], the deepest first (M16's)
+const SPARES = [ [ 1, 18 ], [ - 1, 6 ], [ 1, 2 ], [ - 1, - 9 ] ]; // [ side (+x), z ], the deepest first (M16's; (M22) the west's past the finger's berths)
 const HOLD = 10, GONE = 40; // m: she's let go from the berth between these as she leaves
 // (M17) along the stem: from the head's back face, a gap clear of it, toward the shore; between two boats; under her keel
 // at the lowest tide
 const STEM = { z1: HEAD.z0 - 1.5, z0: - 40, gap: 1.5, keel: 0.3, step: 0.5 };
+// (M22) the west side's begins here, a gap past the finger's far berth ( 44.6, 18.65: 5.2 m across ); and how far off the stem's
+// middle the outermost thing lying either side of the pier is (the lobster boat's side; that berth's bow), and the furthest out to
+// sea (the sportfisher's bow): a boat leaving goes round them
+const WEST_Z1 = 14.5, OUT = { 1: 10.95, [ - 1 ]: 18.4 }, FACE = 46.5, RAFT = 0.8, RAFTED_L = 10;
 // (M17) the sand: a kayak's place either side of yours, a metre and a half apart, up past the high-water mark as yours is
 // (fleet/Berths.ashoreOf)
 const SAND = [ 1.6, - 1.6, 3.2, - 3.2, 4.8, - 4.8 ];
@@ -54,7 +61,7 @@ export function stemBerth( taken, size, groundAt = null ) {
 	const open = { 1: true, [ - 1 ]: true };
 	for ( let z1 = STEM.z1; z1 - L >= STEM.z0; z1 -= STEM.step ) for ( const side of [ 1, - 1 ] ) {
 
-		if ( ! open[ side ] ) continue;
+		if ( ! open[ side ] || ( side < 0 && z1 > WEST_Z1 ) ) continue;
 		const z0 = z1 - L, x = PIER.x + side * ( PIER.half + PIER.gap + size.beam / 2 );
 		// (shallower toward the shore: past where she'd touch at low water there's nowhere further along this side)
 		if ( groundAt && Math.max( groundAt( x, z0 ), groundAt( x + side * size.beam / 2, z0 ) ) > under ) {
@@ -65,7 +72,18 @@ export function stemBerth( taken, size, groundAt = null ) {
 		}
 
 		if ( taken.some( ( t ) => t && t.kind === 'stem' && t.side === side && z0 < t.z1 + STEM.gap && z1 > t.z0 - STEM.gap ) ) continue;
-		return { kind: 'stem', side, x, z: ( z0 + z1 ) / 2, z0, z1, heading: 0 };
+		return { kind: 'stem', side, x, z: ( z0 + z1 ) / 2, z0, z1, beam: size.beam, heading: 0 };
+
+	}
+
+	// ((M22) rafted up outside one of the east side's)
+	if ( L >= RAFTED_L ) for ( const t of taken ) {
+
+		if ( ! t || t.kind !== 'stem' || t.side !== 1 || ! t.beam || t.raft ) continue;
+		const x = t.x + t.beam / 2 + RAFT + size.beam / 2, z1 = t.z1, z0 = z1 - L;
+		if ( groundAt && Math.max( groundAt( x, z0 ), groundAt( x + size.beam / 2, z0 ) ) > under ) continue;
+		if ( taken.some( ( q ) => q && q.raft && z0 < q.z1 + STEM.gap && z1 > q.z0 - STEM.gap ) ) continue;
+		return { kind: 'stem', raft: true, side: 1, x, z: ( z0 + z1 ) / 2, z0, z1, beam: size.beam, heading: 0 };
 
 	}
 
@@ -164,7 +182,8 @@ export function leaving( out, at, p, berth, size, k ) {
 	out.x = at.x;
 	out.z = at.z;
 	if ( k >= 1 ) return out;
-	const s = berth.side, wide = HEAD.half + ROUND + size.beam / 2, back = HEAD.z0 - size.length / 2 - ROUND, front = HEAD.z1 + size.length / 2 + ROUND;
+	// ((M22) out past what lies at the head's sides and the finger, and round in front of the sportfisher's bow)
+	const s = berth.side, wide = OUT[ s ] + ROUND + size.beam / 2, far = OUT[ - s ] + ROUND + size.beam / 2, back = HEAD.z0 - size.length / 2 - ROUND, front = FACE + size.length / 2 + ROUND;
 	// (out past the head's end: while she's not already out there on her side; round its face: while she's not past it)
 	const north = MathUtils.smoothstep( p.z, back - 10, back ), outside = MathUtils.smoothstep( s * ( p.x - HEAD.x ), wide, wide + 10 );
 	_o.x = at.x + ( HEAD.x + s * wide - at.x ) * north;
@@ -174,8 +193,8 @@ export function leaving( out, at, p, berth, size, k ) {
 	const round = north * ( 1 - outside );
 	_b.x = _a.x;
 	_b.z = _a.z + ( front - _a.z ) * round;
-	const across = round * MathUtils.smoothstep( - s * ( p.x - HEAD.x ), - wide, wide ) * ( 1 - MathUtils.smoothstep( p.z, front, front + 10 ) );
-	_c.x = _b.x + ( HEAD.x - s * wide - _b.x ) * across;
+	const across = round * MathUtils.smoothstep( - s * ( p.x - HEAD.x ), - wide, far ) * ( 1 - MathUtils.smoothstep( p.z, front, front + 10 ) );
+	_c.x = _b.x + ( HEAD.x - s * far - _b.x ) * across;
 	_c.z = _b.z;
 	// (along the way at her share of it)
 	const way = [ at, _o, _a, _b, _c, p ];

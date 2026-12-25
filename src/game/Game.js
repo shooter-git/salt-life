@@ -68,6 +68,8 @@ import { Mate } from './rigs/Mate.js';
 import { atHook, pickOnRig, waitOnRig } from './rigs/Presentation.js';
 import { AnchorWatch, driftAhead, lowAhead, swingClear } from './AnchorWatch.js';
 import { ableOf, SOCK_DRIFT } from './Seaworthy.js';
+import { lieAt } from './fleet/Berths.js';
+import { FINGER } from '../world/PierPlan.js';
 import { inWreck } from '../world/wreck/WreckPlan.js';
 import { RODE_SLACK } from '../player/BoatController.js';
 
@@ -82,6 +84,7 @@ const UPWIND = { x: - NORTH.dir.x, z: - NORTH.dir.y };
 // and it goes down once the boat is slower than this (m/s)
 const BERTH_M = 14;
 const ANCHOR_SPEED = 2.5;
+const LINES_V = 0.45, LINES_W = 0.12; // (M22) how fast her dock lines bring her in (m/s, rad/s: makeFast)
 const DRIFT_S = 12; // (M22) s her way's averaged over, adrift (watchAnchor)
 // (M19) the console's trolling motor wants this much water under its prop (m); her Power-Poles take this long to run down (s:
 // a Blade's 4.0, Power-Pole's)
@@ -943,6 +946,7 @@ export class Game {
 		this.updateAnchor( b.driven && ! this._wasDriven, left );
 		this._wasDriven = b.driven;
 		this.watchAnchor( dt, left );
+		this.makeFast( dt, left );
 
 		if ( ( p.mode === 'boat' || p.mode === 'deck' ) && s.stats.finder ) {
 
@@ -1308,6 +1312,40 @@ export class Game {
 			ahead,
 		} );
 		if ( said ) this.toast( said.text, said.ms );
+
+	}
+
+	// (M22) Back at her berth: off her helm within reach of it and along it, her dock lines are passed and she's worked into it, slowly,
+	// so she's there to step off, whichever way round you brought her in (fleet/Berths.js' lieAt). Before, she was made fast only as
+	// you stepped off her, wherever she'd got to, and with no pier beside her there was no stepping off
+	makeFast( dt, left ) {
+
+		const b = this.app.boatCtl, M = b.mooring;
+		if ( b.driven || b.hauled ) this._lines = null;
+		else if ( left && ! b.moored && ! b.anchor ) this._lines = { due: 4 };
+		const L = this._lines;
+		if ( ! L ) return;
+		if ( ! L.at ) {
+
+			if ( ( L.due -= dt ) < 0 ) this._lines = null;
+			if ( b.speed > 1.5 ) return;
+			L.at = lieAt( b.model.id, b.position.x, b.position.z, b.getYaw() );
+			if ( ! L.at ) return;
+			b.moored = true;
+			M.anchor.set( b.position.x, 0, b.position.z );
+			M.heading = b.getYaw();
+			this._lines = L;
+			this.toast( 'Her lines are fast · she\'s being worked into her berth', 2600 );
+
+		}
+
+		// (hauled in hand over hand: LINES_V m/s, LINES_W rad/s)
+		const dx = L.at.x - M.anchor.x, dz = L.at.z - M.anchor.z, d = Math.hypot( dx, dz ), k = d > 0 ? Math.min( 1, LINES_V * dt / d ) : 1;
+		const turn = Math.atan2( Math.sin( L.at.heading - M.heading ), Math.cos( L.at.heading - M.heading ) );
+		M.anchor.x += dx * k;
+		M.anchor.z += dz * k;
+		M.heading += Math.max( - LINES_W * dt, Math.min( LINES_W * dt, turn ) );
+		if ( d < 0.02 && Math.abs( turn ) < 0.01 ) this._lines = null;
 
 	}
 
@@ -1927,7 +1965,7 @@ export class Game {
 		const P = this._pier;
 		const rect = ( x0, x1, z0, z1 ) => Math.hypot( Math.max( x0 - b.x, 0, b.x - x1 ), Math.max( z0 - b.z, 0, b.z - z1 ) );
 		const walk = rect( P.x - P.width / 2, P.x + P.width / 2, P.zStart, P.zEnd );
-		const head = rect( P.x - P.headWidth / 2, P.x + P.headWidth / 2, P.zEnd - P.headDepth, P.zEnd );
+		const head = Math.min( rect( P.x - P.headWidth / 2, P.x + P.headWidth / 2, P.zEnd - P.headDepth, P.zEnd ), rect( FINGER.x0, P.x, FINGER.z0, FINGER.z1 ) ); // ((M22) and its finger)
 		// ((M15) out past the island: how steeply the bottom falls away there, across the offshore map's 32 m
 		// texels; the bank's patch reefs, on its top, the only water that shallow that far out; and what's
 		// found out there)

@@ -358,7 +358,12 @@ if ( PART === 'stem' || PART === 'berths' ) {
 	await con.game.evaluate( () => { const p = window.__app.player; p.boardBoat(); p.takeHelm(); } );
 	await frames( con.game, 2 );
 	await con.page.keyboard.down( 'KeyW' );
-	await until( owner.game, `( () => { const o = ${ other }; return o.cur && o.cur.boat && o.cur.boat.pos.z > 110; } )()`, 600000 ).catch( () => {} );
+	// ((M22) she lies along the finger, bow west: out past its end, then her wheel to port till her bow's to the sea)
+	await until( con.game, 'window.__app.boatCtl.position.x < 38', 120000 ).catch( () => {} );
+	await con.page.keyboard.down( 'KeyA' );
+	await until( con.game, 'window.__app.boatCtl.getYaw() > - 0.5', 120000 ).catch( () => {} );
+	await con.page.keyboard.up( 'KeyA' );
+	await until( owner.game, `( () => { const o = ${ other }; return o.cur && o.cur.boat && o.cur.boat.pos.z > 110; } )()`, 300000 ).catch( () => {} );
 	await con.page.keyboard.up( 'KeyW' );
 	const path = await owner.game.evaluate( () => window.__path );
 	const P = { x: 55, half: 1.3, hx: 7, z0: 33, z1: 40 }, S = { beam: 2.6, length: 7 };
