@@ -318,7 +318,7 @@ export class Folk {
 
 		p.talking = true;
 		const asks = this.asksOf( p ), line = p.line || hello( p.id, this._T() ), act = p.said && asks.find( ( a ) => a.id === p.said )?.act;
-		const keys = { gamepad: '<kbd>←</kbd> <kbd>→</kbd> to choose, <kbd>A</kbd> to ask', keyboard: '<kbd>1</kbd> to <kbd>' + asks.length + '</kbd> to ask' }[ hud.device ] || '';
+		const keys = { gamepad: '<kbd>\u2190</kbd> <kbd>\u2192</kbd> to choose, <kbd>A</kbd> to ask', keyboard: '<kbd>1</kbd> to <kbd>' + asks.length + '</kbd> to ask' }[ hud.device ] || '';
 		hud.drawStand( p, `
 			<div class="gm-head"><h2>${ p.name }</h2></div>
 			<div class="gm-list"><p class="gm-say" aria-live="polite">${ line }</p>${ act ? `<button class="gm-btn gm-say-act" data-act>${ act.label }</button>` : '' }
