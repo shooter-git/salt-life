@@ -6,6 +6,7 @@ import { TrapMeshes } from '../world/boat/TrapModel.js';
 import { FISH } from './FishTable.js';
 import { feet, pounds } from './Units.js';
 import { islandTime } from './Weather.js';
+import { Deckhand, secondLook } from './rigs/Mate.js';
 import { buoyColours, buoyGrown, buoyOffset, soakOf } from './Traps.js';
 import { GRAPPLE, GROUNDS, HAUL_SPEED, SORT_S, STRING, aboardPots, baitPot, baitedPots, buyBait, daysSaid, goodness, groundAt, haulS, nextS, ownedPots, potOf, settleStrings, stormTold, stringSaid, whyNot } from './Crab.js';
 
@@ -22,13 +23,14 @@ import { GRAPPLE, GROUNDS, HAUL_SPEED, SORT_S, STRING, aboardPots, baitPot, bait
 // A guest aboard with her owner may do any of it: their press is asked of her owner's game ('crab'), which does it. The catch is hers.
 
 const STAND_M = 1.35; // how near where a job's done from you have to be
-const HOOK_M = 9; // m: how far the boathook and a heaved line reach her buoy from under the davit
+const HOOK_M = 12; // m: how far the boathook and a heaved line reach her buoy from under the davit
 const OFF_M = 70; // m off the line's end, and the warp's off the hauler
 const ABOARD_M = 90, SETTLE_S = 6, ASK_S = 2;
 const PULL = { near: 5, by: 0.22, most: 1.3 }; // m off the next pot, m/s² and m/s: how the hauler draws her along the line
 const REACH = { low: 450, mid: 550, high: 650 }; // a buoy's drawn to here (TrapWork's)
 const T_SET = { slide: 0.8, over: 0.7, sink: 4 }, T_HOOK = 0.9, T_SWING = 1.0, T_STACK = 0.7;
 const BAIT_S = [ 0, 5, 2.6 ]; // s for her hands to bait one, by how many she has
+const CREW = [ 'helm', 'crab-hauler', 'crab-table', 'crab-table2', 'crab-bait', 'crab-launch', 'crab-rest0', 'crab-rest1' ]; // (as sent)
 const PHASES = [ 'hook', 'drag', 'up', 'swing', 'rail', 'sort', 'stack' ];
 
 const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _p = new Vector3(), _e = new Vector3(), _s = new Vector3( 1, 1, 1 ), _y = new Vector3( 0, 1, 0 );
@@ -681,7 +683,9 @@ export class CrabWork {
 
 		const c = this.crab, up = this.game.state.upgrades;
 		if ( ! c.bait || baitedPots( c, up ) >= aboardPots( c, up ) || this.app.boatCtl.moored ) return void ( this._baitT = 0 );
-		if ( ( this._baitT += dt ) < BAIT_S[ this.hands ] ) return;
+		const free = this.hands - ( this.app.boatCtl.helmsman === 'hand' ? 1 : 0 );
+		if ( free < 1 ) return void ( this._baitT = 0 );
+		if ( ( this._baitT += dt ) < BAIT_S[ free ] ) return;
 		this._baitT = 0;
 		baitPot( c, up );
 		this.game.state.save();
@@ -689,15 +693,54 @@ export class CrabWork {
 
 	}
 
-	// where each of her hands is and what at, for whoever draws them (rigs/Mate.js' Deckhand): the i-th's spot (crabber's crewSpots)
-	spotOf( i ) {
+	// where each of her hands is and what at ( rigs/Mate.js' Deckhand ): [ { where: 'helm' | 'crab-' + one of crewSpots, work: { phase, t, total }
+	// for his hands (crew/BuoyHook.handsAt), or null } ]. At her berth they're ashore
+	crewOf() {
 
-		const C = this._boat && this._boat.crewSpots, j = this.job;
-		if ( ! C ) return null;
-		if ( j && j.kind === 'set' ) return i ? C.bait : C.launch;
-		if ( j ) return i === 0 ? ( j.phase === 'rail' || j.phase === 'sort' ? C.table : C.hauler ) : j.phase === 'stack' || j.phase === 'sort' ? C.table2 || C.bait : C.bait;
-		if ( i === ( this.hands > 1 ? 1 : 0 ) && this._baitT > 0 ) return C.bait;
-		return C.rest[ i ] || C.rest[ 0 ];
+		const b = this.app.boatCtl, n = this.hands, j = this.job, out = this._crew || ( this._crew = [] );
+		out.length = 0;
+		if ( ! n || b.moored || b.hauled ) return out;
+		const helm = !! b.helmsman && b.helmsman !== 'gear', first = helm ? 1 : 0, put = ( where, phase = null, t = 0, total = 1 ) => out.push( { where: `crab-${ where }`, work: phase ? { phase, t, total } : null } );
+		if ( helm ) out.push( { where: 'helm', work: null } );
+		for ( let i = first; i < n; i ++ ) {
+
+			const k = i - first, going = this.falling.at( - 1 );
+			if ( j && j.kind === 'set' ) k ? put( 'bait' ) : put( 'launch', going && going.t < T_SET.slide ? 'launch' : null, going ? going.t : 0 );
+			else if ( j && ( j.phase === 'rail' || j.phase === 'sort' || j.phase === 'stack' ) ) put( k ? 'table2' : 'table', j.phase === 'sort' ? 'sort' : null, j.t + k * 0.7, j.total );
+			else if ( j && ! k ) put( 'hauler', j.phase === 'hook' || j.phase === 'drag' ? 'draw' : j.phase, j.t, j.total );
+			else if ( j ) this._tally && this._tally.pots ? put( 'table2' ) : put( 'bait' );
+			else if ( this._baitT > 0 && i === n - 1 ) put( 'bait', 'bait', this._baitT );
+			else put( `rest${ i ? 1 : 0 }` );
+
+		}
+
+		return out;
+
+	}
+
+	// a string by its mark on your chart, as whoever steers for it wants it ( crew/Hands.js ): where its buoy's end lies, or null
+	at( id ) {
+
+		const s = this.crab.strings.find( ( x ) => x.mark === id ), l = s && s.pots.at( - 1 );
+		return l ? { x: l.x, z: l.z, buoy: s.buoy } : null;
+
+	}
+
+	// a copy of someone else's her: her hands drawn on her deck, as her owner's pose has them (cp: wire's)
+	drawHands( boat, cur, dt ) {
+
+		const u = boat.userData, n = Array.isArray( cur.cp ) ? cur.cp.length : 0;
+		if ( ! n && ! u.hands ) return;
+		u.hands = u.hands || [];
+		for ( let i = 0; i < Math.max( n, u.hands.length ); i ++ ) {
+
+			const h = u.hands[ i ] || ( u.hands[ i ] = new Deckhand( this.app, i ? secondLook( this.app ) : undefined ) ), where = i < n ? CREW[ cur.cp[ i ] ] || null : null;
+			const phase = cur.cw && cur.cw[ 3 ] === 2 ? PHASES[ cur.cw[ 4 ] ] : null;
+			h.t = ( h.t || 0 ) + dt;
+			const at = where === 'crab-table' || where === 'crab-table2' ? phase === 'sort' && 'sort' : where === 'crab-hauler' ? ( phase === 'hook' ? 'draw' : phase ) : where === 'crab-bait' && ! phase ? 'bait' : null;
+			h.update( where, u.model, boat, dt, at ? { phase: at, t: h.t, total: 1 } : null );
+
+		}
 
 	}
 
@@ -762,6 +805,8 @@ export class CrabWork {
 		if ( ! ownedPots( st.upgrades ) && ! j ) return null;
 		const out = { cw: [ aboard, baitedPots( c, st.upgrades ), Math.min( 99, c.bait | 0 ), j ? ( j.kind === 'set' ? 1 : 2 ) : 0, j && j.phase ? PHASES.indexOf( j.phase ) : 0, j ? r2( j.t ) : 0, j ? j.string.pots.length : 0, j && this._ready() ? 1 : 0, j ? r1( this._togo() ) : 0, j && j.pot ? j.pot.crabs.length : 0, near ? r1( near.d + 1 ) : 0, j ? r2( j.total || 0 ) : 0 ] };
 		if ( this.hands ) out.ch = this.hands;
+		const crew = this.crewOf();
+		if ( crew.length ) out.cp = crew.map( ( h ) => CREW.indexOf( h.where ) );
 		if ( near ) out.cs = near.said.slice( 0, 60 );
 		return out;
 

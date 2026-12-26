@@ -2656,6 +2656,7 @@ export class Together {
 		// ((M22) her crab gear: CrabWork.wire)
 		cur.cw = Array.isArray( near.cw ) && near.cw.length < 16 && near.cw.every( Number.isFinite ) ? near.cw : null;
 		cur.ch = Number.isInteger( near.ch ) ? MathUtils.clamp( near.ch, 0, 2 ) : 0;
+		cur.cp = Array.isArray( near.cp ) && near.cp.length < 3 && near.cp.every( Number.isInteger ) ? near.cp : null;
 		cur.cs = typeof near.cs === 'string' ? near.cs.slice( 0, 60 ) : '';
 		cur.anchored = near.A === 1;
 		cur.flood = MathUtils.clamp( Number( near.L ) || 0, 0, 1 ); // ((M14) her floodlights' lenses)
@@ -2748,6 +2749,7 @@ export class Together {
 			boat.userData.floodOn.value = c.flood;
 			this._spin( boat, c.rpm, dt );
 			this._mate( boat, c.mate, dt, c.mate === 'rail' && this.app.game.traps ? this.app.game.traps.workOf( o.person.id ) : null );
+			if ( this.app.game && this.app.game.crab ) this.app.game.crab.drawHands( boat, c, dt ); // ((M22))
 
 		}
 

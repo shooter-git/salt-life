@@ -18,7 +18,7 @@ import { soleAt, keepOnDeck, buildColliders } from './CrabberDecks.js';
 // sources and figures.
 //   new CrabberModel( tier )   'low': the phones' version, fewer of everything and what moves out of sight held still
 //   work            where her gear is, for whoever works it (game/CrabWork.js): { hauler, block, rack, table, hold, bait, launch, pot, stow( i ) }
-//   crewSpots       where her hands stand to each job: { hauler, table, bait, launch, rest: [ ... ] }, each { x, y, z, yaw }
+//   crewSpots       where her hands stand to each job: { hauler, table, table2, bait, launch, rest0, rest1 }, each { x, y, z, yaw }
 //   turnSheave( a ) the hauler's sheave on by a (rad)
 //   setAnchorStowed( on )
 
@@ -158,7 +158,9 @@ export class CrabberModel extends Vessel {
 			table: { x: TABLE.x1 + 0.34, y: CB.deck, z: ( TABLE.z0 + TABLE.z1 ) / 2, yaw: - Math.PI / 2 },
 			bait: { x: 0.5, y: CB.deck, z: BAIT.z0 + 0.3, yaw: Math.PI / 2 },
 			launch: { x: 0.42, y: CB.deck, z: LAUNCH.z + 0.75, yaw: Math.PI - 0.5 },
-			rest: [ { x: 0.35, y: CB.deck, z: 0.95, yaw: Math.PI - 0.3 }, { x: - 0.95, y: CB.deck, z: 1.25, yaw: - 2.3 } ],
+			table2: { x: - 0.92, y: CB.deck, z: TABLE.z0 - 0.36, yaw: 0 },
+			rest0: { x: - 0.75, y: CB.deck, z: 1.12, yaw: - 2.5 },
+			rest1: { x: 0.42, y: CB.deck, z: - 0.75, yaw: 2.4 },
 		};
 
 		// ---- what the rest of the game asks

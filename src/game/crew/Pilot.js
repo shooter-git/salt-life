@@ -26,6 +26,9 @@ export const SKIPPER = {
 	lobster: { cruise: 6.2, slow: 2.6, lane: 1.5, turn: 11, kick: 0.55, backs: 0, screws: false, brake: 0.35, lay: 21, leave: 15 },
 	console: { cruise: 9.5, slow: 2.4, lane: 1.4, turn: 9, kick: 0.5, backs: 1, screws: false, swings: true, brake: 0.35, lay: 12, leave: 12 },
 	sportfisher: { cruise: 10, slow: 3, lane: 1.4, turn: 11, kick: 0.45, backs: 1, screws: true, brake: 0.3, lay: 13, leave: 13 },
+	// ((M22) the crab boat: 16 m on one screw, heavy, slow to turn and slow to stop. gently, ahead: brought back on to the way in a harbour
+	// by a little less than the others, going by where she'll be further on, or she swings past it and back; slack: and not waved off for being a little to one side, her lines will do the rest: test/pilot.mjs)
+	crabber: { cruise: 4.7, slow: 2.4, lane: 1.3, turn: 14, kick: 0.6, backs: 0, screws: false, brake: 0.2, lay: 10, leave: 10, gently: 0.45, ahead: 5, slack: 2 },
 };
 export const PILOT = {
 	lead: 0.9, back: 0.44, soon: 0.9, // close to: s ahead along the way he steers by, and how hard he brings her back onto it
@@ -298,7 +301,7 @@ export class Pilot {
 		if ( B && last && ! L.back && toGo < PILOT.wave[ 0 ] && toGo > PILOT.wave[ 1 ] ) {
 
 			const way = this._way( L, this.s ), soon = off + ( b.velocity.x * Math.cos( way ) - b.velocity.z * Math.sin( way ) );
-			if ( Math.abs( soon ) > PILOT.wave[ 2 ] * hard || Math.abs( turnTo( yaw - this._way( L, this.s + 2 ) ) ) > PILOT.wave[ 3 ] ) return this._end( 'lost' );
+			if ( Math.abs( soon ) > PILOT.wave[ 2 ] * ( S.slack ?? 1 ) * hard || Math.abs( turnTo( yaw - this._way( L, this.s + 2 ) ) ) > PILOT.wave[ 3 ] ) return this._end( 'lost' );
 
 		}
 
@@ -326,7 +329,7 @@ export class Pilot {
 
 			const lead = this.s + Math.abs( u ) * PILOT.lead, along = this._way( L, this.s );
 			// (by where she'll be in a moment, as she's going across it)
-			const soon = off + ( b.velocity.x * Math.cos( along ) - b.velocity.z * Math.sin( along ) ) * PILOT.soon, way = this._way( L, lead ) - clamp( Math.atan( soon * PILOT.back / ( 0.8 + Math.abs( u ) ) ), - 0.6, 0.6 ), bend = turnTo( this._way( L, lead + 3 ) - this._way( L, lead - 3 ) ) / 6;
+			const soon = off + ( b.velocity.x * Math.cos( along ) - b.velocity.z * Math.sin( along ) ) * PILOT.soon * ( S.ahead ?? 1 ), way = this._way( L, lead ) - clamp( Math.atan( soon * PILOT.back * ( S.gently ?? 1 ) / ( 0.8 + Math.abs( u ) ) ), - 0.6, 0.6 ), bend = turnTo( this._way( L, lead + 3 ) - this._way( L, lead - 3 ) ) / 6;
 			want = close < 1 ? want + turnTo( way - want ) * close : way;
 			turn = bend * close;
 

@@ -98,7 +98,7 @@ export function mateHelm( b, at, distance, landAt, Hs, out = { th: 0, st: 0, err
 // his look and its two clips; how far off he's drawn (m): on low as the traders are there (App.nearDetail's 60), elsewhere as far
 // as another player is (Together's PERSON_SEE); his clip played within `moving` m, his pose held further off
 export const DECKHAND = {
-	look: 'player-m1', stand: 'idle_neutral_01', helm: 'trolley_idle',
+	look: 'player-m1', stand: 'idle_neutral_01', helm: 'trolley_idle', walk: 'walk_neutral_01', pace: 1.25, // ((M22) m/s, about a crab boat's deck)
 	far: { low: 60, mid: 800, high: 800 }, moving: 120,
 };
 
@@ -113,6 +113,8 @@ export function mateSpot( M, where ) {
 	if ( where === 'cockpit' ) return M.mateSpot || null;
 	// ((M22) at the lobster boat's hauler: BoatModel.mateSpot.rail)
 	if ( where === 'rail' ) return ( M.mateSpot && M.mateSpot.rail ) || null;
+	// ((M22) at one of the crab boat's jobs: CrabberModel.crewSpots)
+	if ( where && where.startsWith( 'crab-' ) ) return ( M.crewSpots && M.crewSpots[ where.slice( 5 ) ] ) || null;
 	if ( where !== 'helm' ) return null;
 	if ( M.mateSpot && M.mateSpot.helm ) return M.mateSpot.helm;
 	if ( ! M.helm ) return null;
@@ -140,32 +142,35 @@ const canLoad = ( app ) => canShow( app ) && typeof app.loadPerson === 'function
 // compiled and first used and its textures uploaded before it's drawn, the clips but his two let go, its shape on the GPU
 // alone). -> a promise of { scene, animations } (each deck hand a skinned clone of it), or of null if it didn't load
 const LOOKS = new WeakMap();
-export function deckhandLook( app ) {
+export function deckhandLook( app, look = DECKHAND.look ) {
 
-	if ( LOOKS.has( app ) ) return LOOKS.get( app );
-	const D = DECKHAND, clips = [ D.stand, D.helm ];
-	const own = () => app.loadPerson( `models/characters/${ D.look }.glb`, clips ).then( ( c ) => ( { scene: c.group, animations: [ ...c.clips.values() ] } ) );
-	const T = app.together, worn = T && T._looks && T._looks.get( D.look );
+	const had = LOOKS.get( app ) || LOOKS.set( app, new Map() ).get( app ); // ((M22) by look: the crab boat has two of them)
+	if ( had.has( look ) ) return had.get( look );
+	const D = DECKHAND, clips = [ D.stand, D.helm, D.walk ];
+	const own = () => app.loadPerson( `models/characters/${ look }.glb`, clips ).then( ( c ) => ( { scene: c.group, animations: [ ...c.clips.values() ] } ) );
+	const T = app.together, worn = T && T._looks && T._looks.get( look );
 	const p = ( worn ? worn.then( ( g ) => g ? { scene: g.scene, animations: g.animations.filter( ( a ) => clips.includes( a.name ) ) } : own() ) : own() ).catch( ( e ) => {
 
 		console.warn( 'The deck hand\'s look didn\'t load; his stand-in stays', e );
 		return null;
 
 	} );
-	LOOKS.set( app, p );
+	had.set( look, p );
 	return p;
 
 }
 
 const _w = new Vector3(), _r = new Vector3(), _l = new Vector3();
-const BUSY = new Set( [ 'throw', 'draw', 'gaff', 'up', 'swing' ] ); // ((M22) the work at her rail his hands are in)
+const BUSY = new Set( [ 'throw', 'draw', 'gaff', 'up', 'swing', 'sort', 'bait', 'launch' ] ); // ((M22) the work at her rail his hands are in)
 const GRIP_SHORT = 0.05; // m: the wrist that far shy of the rim (the hand closes round it)
 
 export class Deckhand {
 
-	constructor( app ) {
+	constructor( app, look = DECKHAND.look ) {
 
 		this.app = app;
+		this.look = look;
+		this._at = null; // ((M22) where he's walked to, on a deck he walks about: { x, y, z, yaw, M })
 		this.root = new Group();
 		this.root.name = 'Deckhand'; // (left out of a copy made from your boat: BoatCopies._template)
 		this.root.visible = false;
@@ -188,13 +193,15 @@ export class Deckhand {
 			// (out of her too: a boat you've left is let go (App.setBoat), and he'd hold on to her)
 			r.visible = false;
 			r.removeFromParent();
+			this._at = null;
 			return;
 
 		}
 
 		if ( r.parent !== parent ) parent.add( r );
-		r.position.set( spot.x, spot.y, spot.z );
-		r.rotation.set( 0, spot.yaw, 0 );
+		const walking = this._step( where, spot, M, dt );
+		r.position.set( this._at.x, this._at.y, this._at.z );
+		r.rotation.set( 0, this._at.yaw, 0 );
 		// (near enough to be drawn: her frame now, not as last drawn: a game that isn't drawing hasn't one)
 		parent.updateWorldMatrix( true, false );
 		_w.set( spot.x, spot.y, spot.z ).applyMatrix4( parent.matrixWorld );
@@ -205,13 +212,14 @@ export class Deckhand {
 		if ( ! this.character && ! this._loading && canLoad( app ) ) {
 
 			this._loading = true;
-			deckhandLook( app ).then( ( look ) => look && this._dress( look ) );
+			deckhandLook( app, this.look ).then( ( look ) => look && this._dress( look ) );
 
 		}
 
-		if ( where !== this.where ) {
+		if ( where !== this.where || walking !== this._walks ) {
 
 			this.where = where;
+			this._walks = walking;
 			this._pose();
 
 		}
@@ -222,9 +230,43 @@ export class Deckhand {
 			// (the players' trolley_idle holds the hands at the hips: his reach out to her wheel's rim after it)
 			if ( where === 'helm' && spot.grips ) this._grip( spot.grips, parent );
 			// ((M22) his hands to what he's at: a hooked line thrown and drawn in, the hauler's lever: crew/BuoyHook.js)
-			else if ( where === 'rail' && work && BUSY.has( work.phase ) ) this._work( work );
+			else if ( ( where === 'rail' || where.startsWith( 'crab-' ) ) && ! walking && work && BUSY.has( work.phase ) ) this._work( work );
 
 		}
+
+	}
+
+	// (M22) from one of her jobs to the next on the crab boat's deck, on foot, round nothing but over her hatch; anywhere else, and the first
+	// time, he's just there. -> whether he's walking
+	_step( where, spot, M, dt ) {
+
+		const A = this._at, on = where.startsWith( 'crab-' );
+		if ( ! A || ! on || ! A.on || A.M !== M ) {
+
+			this._at = { x: spot.x, y: spot.y, z: spot.z, yaw: spot.yaw, M, on };
+			return false;
+
+		}
+
+		const dx = spot.x - A.x, dz = spot.z - A.z, d = Math.hypot( dx, dz ), go = DECKHAND.pace * dt, walking = d > 0.06;
+		if ( d <= go ) {
+
+			A.x = spot.x;
+			A.z = spot.z;
+
+		} else {
+
+			A.x += dx / d * go;
+			A.z += dz / d * go;
+
+		}
+
+		const H = M.work && M.work.hold;
+		A.y = spot.y;
+		if ( H && A.x > H.x0 - 0.15 && A.x < H.x1 + 0.15 && A.z > H.z0 - 0.15 && A.z < H.z1 + 0.15 ) A.y = H.y;
+		const want = walking ? Math.atan2( dx, dz ) : spot.yaw, e = Math.atan2( Math.sin( want - A.yaw ), Math.cos( want - A.yaw ) );
+		A.yaw += e * Math.min( 1, dt * 7 );
+		return walking;
 
 	}
 
@@ -250,7 +292,7 @@ export class Deckhand {
 		const helm = this.where === 'helm', c = this.character;
 		if ( c ) {
 
-			const clip = helm ? DECKHAND.helm : DECKHAND.stand;
+			const clip = helm ? DECKHAND.helm : this._walks ? DECKHAND.walk : DECKHAND.stand;
 			if ( c.current !== clip ) c.play( clip, { fade: 0, loop: helm ? 'pingpong' : true, from: Math.random() * c.clipDuration( clip ) } );
 
 		} else if ( this.standIn ) this.standIn.material.uniforms.avLimbs.value.set( 0, 0, helm ? 0.75 : 0.05, helm ? 0.75 : 0.05 );
@@ -325,12 +367,16 @@ export class Deckhand {
 const _at = new Vector3();
 const _helm = { th: 0, st: 0, err: 0, astern: false };
 
+// (M22) the other of two: another face, but on a phone, where another look's textures are 6 MB it hasn't got
+export const secondLook = ( app ) => app.tier === 'low' ? DECKHAND.look : 'player-m2';
+
 export class Mate {
 
 	constructor( game ) {
 
 		this.game = game;
 		this.hand = null; // ((M21) him, seen: a Deckhand, made the first time he's aboard)
+		this.second = null; // ((M22) and the crab boat's other one)
 		this._said = false;
 
 	}
@@ -369,7 +415,7 @@ export class Mate {
 	get where() {
 
 		const b = this.app.boatCtl;
-		if ( b && b.helmsman && this.crew ) return 'helm';
+		if ( b && b.helmsman && b.helmsman !== 'gear' && this.crew ) return 'helm'; // ('gear': nobody at it, left in gear: CrabWork)
 		return ! this.aboard ? null : this.work ? 'rail' : 'cockpit';
 
 	}
@@ -426,7 +472,18 @@ export class Mate {
 	// ((M21) him, where he is on her: made the first time he's aboard, and in the boat you're in now (App.setBoat builds her again)
 	_seen( dt ) {
 
-		const app = this.app, M = app.boat, where = this.where;
+		const app = this.app, M = app.boat, crab = this.game.crab && this.game.crab.on ? this.game.crab.crewOf() : null;
+		if ( crab || this.second ) {
+
+			// ((M22) the crab boat's, each at a job of his own)
+			const g = M && M.group, [ a = null, b = null ] = crab || [];
+			if ( a || this.hand ) ( this.hand = this.hand || new Deckhand( app ) ).update( a && a.where, M, g, dt, a && a.work );
+			if ( b || this.second ) ( this.second = this.second || new Deckhand( app, secondLook( app ) ) ).update( b && b.where, M, g, dt, b && b.work );
+			if ( crab ) return;
+
+		}
+
+		const where = this.where;
 		if ( ! where && ! this.hand ) return;
 		this.hand = this.hand || new Deckhand( app );
 		this.hand.update( where, M, M && M.group, dt, this.work );
@@ -498,7 +555,7 @@ export class Mate {
 		const paid = st.money >= owe;
 		if ( paid ) st.money -= owe;
 		else st.dues.owed += owe;
-		this.game.toast( `Your ${ H.name }'s day: $${ owe }${ paid ? '' : ', on Marta\'s tab' }`, 2400 );
+		this.game.toast( `Your ${ H.name }${ ( s.hands | 0 ) > 1 ? 's\'' : '\'s' } day: $${ owe }${ paid ? '' : ', on Marta\'s tab' }`, 2400 );
 		st.save();
 		st.emit();
 
