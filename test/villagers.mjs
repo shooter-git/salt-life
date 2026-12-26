@@ -41,7 +41,7 @@ const pick = ( l ) => l[ Math.floor( rng() * l.length ) ];
 	ok( JSON.stringify( everyone( 9.2, 12 ) ) === JSON.stringify( everyone( 9.2, 12 ) ), 'the same place for everyone, from the hour and the day' );
 	ok( VILLAGER_IDS.every( ( id ) => [ 22, 0, 3, 4.5 ].every( ( h ) => whereIs( id, h, 9 ).doing === 'in' ) ), 'in at night' );
 	ok( VILLAGER_IDS.every( ( id ) => VILLAGERS[ id ].pace >= 0.8 && VILLAGERS[ id ].pace <= 1.4 ), 'at a walking pace' );
-	// a day through, a frame at a time: no jump further than their pace takes them, but from the door to their seats
+	// a day through, a frame at a time: no jump further than their pace takes them
 	let worst = 0, late = [], met = Infinity, meets = 0, through = 0;
 	for ( const day of [ 5, 6 ] ) {
 
@@ -52,7 +52,7 @@ const pick = ( l ) => l[ Math.floor( rng() * l.length ) ];
 			if ( last ) for ( const id of VILLAGER_IDS ) {
 
 				const a = last[ id ], b = now[ id ], m = Math.hypot( a.x - b.x, a.z - b.z );
-				if ( ( a.doing === 'sit' ) === ( b.doing === 'sit' ) ) worst = Math.max( worst, m / ( VILLAGERS[ id ].pace * 0.25 ) );
+				worst = Math.max( worst, m / ( VILLAGERS[ id ].pace * 0.25 ) );
 
 			}
 

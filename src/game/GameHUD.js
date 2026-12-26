@@ -177,6 +177,7 @@ const CSS = /* css */`
 .gm-foot .gm-btn { flex: none; white-space: nowrap; }
 /* ((M22) a villager's panel: what they say, and what you can ask) */
 .gm-say { margin: 0 0 var(--tw-3); font-size: var(--tw-fs-lg); line-height: 1.4; min-height: 4.2em; }
+@media (min-width: 900px) and (min-height: 501px) { .gm-panel:has(.gm-say) { left: max(calc(210 * var(--tw-u) + var(--tw-edge)), calc(50% - 270 * var(--tw-u))); } } /* (to one side of whoever's talking) */
 .gm-say-act { margin: 0 0 var(--tw-3); }
 .gm-asks { display: grid; gap: var(--tw-1); }
 .gm-asks .gm-btn { text-align: left; border-radius: var(--tw-r-md); }

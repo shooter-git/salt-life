@@ -17,21 +17,21 @@ import { WAYS } from './VillagerWays.js';
 export const SPOTS = {
 	ezraDoor: { x: 37.65, z: - 70.0, yaw: Math.PI, door: true },
 	nets: { x: 41.95, z: - 63.5, yaw: - 2.9 }, // (the gill net on its rack, west of the pier foot)
-	plazaBench: { x: 36.2, z: - 108.2, yaw: 0.9, seat: [ 36.62, - 107.87 ] },
+	plazaBench: { x: 36.62, z: - 107.87, yaw: 0.9 }, // (a bench's: their feet, just in front of it)
 	boats: { x: 45.4, z: - 63.2, yaw: 0.5 }, // (the rowboats on the sand)
-	pierBench: { x: 54.75, z: 39.05, yaw: 0, seat: [ 54.75, 38.45 ] },
-	inezDoor: { x: 26.35, z: - 109.3, yaw: Math.PI, door: true },
+	pierBench: { x: 54.75, z: 38.45, yaw: 0 },
+	inezDoor: { x: 26.4, z: - 109.2, yaw: Math.PI, door: true },
 	stall: { x: 40.4, z: - 114.1, yaw: 0.05 },
 	strand: { x: 28, z: - 56.5, yaw: 0.6 }, // (the tide line, for shells)
 	cleveDoor: { x: 67.9, z: - 62.0, yaw: Math.PI, door: true },
-	berth: { x: 60.7, z: 35.2, yaw: 1.4 }, // (the pier head's boat side)
+	table: { x: 58.3, z: 38.35, yaw: 0 }, // (the cleaning table on the pier head)
 	yard: { x: 82.6, z: - 57.4, yaw: 1.2 }, // (outside Marta's)
 	lunch: { x: 43.6, z: - 110.4, yaw: - 2.6 }, // (in front of the stall)
 	west: { x: 49.7, z: 34.9, yaw: - 1.5 },
 	lounge: { x: 56.9, z: - 78.6, yaw: - 1.5 }, // (across the boardwalk from Joe)
-	tobyDoor: { x: 26.65, z: - 109.25, yaw: Math.PI, door: true },
+	tobyDoor: { x: 26.4, z: - 109.2, yaw: Math.PI, door: true },
 	line: { x: 56.0, z: 2.4, yaw: Math.PI / 2 }, // (his morning place along the pier)
-	nan: { x: 42.7, z: - 112.6, yaw: - 2.1 }, // (by his grandmother's stall)
+	aunt: { x: 42.7, z: - 112.6, yaw: - 2.1 }, // (by his aunt's stall)
 	sand: { x: 33.5, z: - 58.5, yaw: 0.2 },
 	line2: { x: 54.0, z: 22.6, yaw: - Math.PI / 2 },
 };
@@ -40,14 +40,14 @@ export const SPOTS = {
 // doing: 'in' | 'stand' | 'work' | 'sit' | 'fish'. pace: m/s, real seconds. scale: their stride's against a grown-up's. radius: how near
 // you talk to them (Inez across her counter)
 export const VILLAGERS = {
-	ezra: { name: 'Ezra', what: 'Old fisherman', model: 'models/characters/villager-ezra.glb', pace: 0.95, scale: 1, radius: 2.4,
+	ezra: { name: 'Ezra', what: 'Fisherman', model: 'models/characters/villager-ezra.glb', pace: 0.95, scale: 1, radius: 2.4,
 		day: [ [ 5, 'nets', 'work' ], [ 8.6, 'plazaBench', 'sit' ], [ 11, 'ezraDoor', 'in' ], [ 14.2, 'boats', 'stand' ], [ 15.6, 'pierBench', 'sit' ], [ 19.1, 'ezraDoor', 'in' ] ] },
 	inez: { name: 'Inez', what: 'Fruit and shells', model: 'models/characters/villager-inez.glb', pace: 1.1, scale: 1, radius: 3.2,
 		day: [ [ 6.4, 'stall', 'work' ], [ 12.1, 'strand', 'stand' ], [ 13.6, 'stall', 'work' ], [ 18.2, 'inezDoor', 'in' ] ] },
 	cleve: { name: 'Cleve', what: 'Boatman', model: 'models/characters/villager-cleve.glb', pace: 1.2, scale: 1, radius: 2.4,
-		day: [ [ 5.4, 'berth', 'work' ], [ 9.6, 'yard', 'stand' ], [ 11.6, 'lunch', 'stand' ], [ 13, 'west', 'work' ], [ 17.2, 'lounge', 'stand' ], [ 19.8, 'cleveDoor', 'in' ] ] },
-	toby: { name: 'Toby', what: 'Inez\'s grandson', model: 'models/characters/villager-toby.glb', pace: 1.2, scale: 0.79, radius: 2.4,
-		day: [ [ 6.8, 'line', 'fish' ], [ 11.4, 'nan', 'stand' ], [ 13.1, 'sand', 'stand' ], [ 14.6, 'line2', 'fish' ], [ 18.8, 'tobyDoor', 'in' ] ] },
+		day: [ [ 5.4, 'table', 'work' ], [ 9.6, 'yard', 'stand' ], [ 11.6, 'lunch', 'stand' ], [ 13, 'west', 'stand' ], [ 17.2, 'lounge', 'stand' ], [ 19.8, 'cleveDoor', 'in' ] ] },
+	toby: { name: 'Toby', what: 'Inez\'s nephew', model: 'models/characters/villager-toby.glb', pace: 1.2, scale: 0.79, radius: 2.4,
+		day: [ [ 6.8, 'line', 'fish' ], [ 11.4, 'aunt', 'stand' ], [ 13.1, 'sand', 'stand' ], [ 14.6, 'line2', 'fish' ], [ 18.8, 'tobyDoor', 'in' ] ] },
 };
 export const VILLAGER_IDS = Object.keys( VILLAGERS );
 
@@ -110,9 +110,8 @@ export function whereIs( id, hour, day, back = 0, out = {} ) {
 	out.walking = gone < w.length;
 	if ( ! out.walking ) {
 
-		const at = S.seat && doing === 'sit' ? S.seat : null;
-		out.x = at ? at[ 0 ] : S.x;
-		out.z = at ? at[ 1 ] : S.z;
+		out.x = S.x;
+		out.z = S.z;
 		out.yaw = S.yaw;
 		out.doing = doing;
 		return out;

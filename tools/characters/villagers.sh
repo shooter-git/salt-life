@@ -12,7 +12,7 @@ mkdir -p "$WORK" && cd "$WORK"
 AVATARS=(
 	"Adults/Male_Adult_05:m:villager-ezra:work_mid@1-121 sit_chair_idle_relaxed_01@1-121"
 	"Adults/Female_Adult_03:f:villager-inez:work_table@1-121"
-	"Adults/Male_Adult_12:m:villager-cleve:work_mid@1-121"
+	"Adults/Male_Adult_12:m:villager-cleve:work_table@1-121"
 	"Children/Male_Child_02:m:villager-toby:umbrella_idle_01@1-121"
 )
 STATIC=( idle_neutral_01@1-121 gestic_talk_relaxed_01@1-151 wave_01 )

@@ -21,7 +21,7 @@ const upper = ( t ) => t.charAt( 0 ).toUpperCase() + t.slice( 1 );
 
 const VOICES = {
 	toby: {
-		hello: [ 'Shh, they\'re right under us. What?', 'Hi! I had one this long yesterday. It got off.', 'Nan says I can stay till the lamps come on.' ],
+		hello: [ 'Shh, they\'re right under us. What?', 'Hi! I had one this long yesterday. It got off.', 'Auntie says I can stay till the lamps come on.' ],
 		biting: [ '{F}! Loads, {W}.{S}', 'It\'s {F} today, {W}. I counted.{S}', '{F}, {W}. I nearly had one.{S}' ],
 		also: [ ' And {X} if you\'re quick.', ' There\'s {X} too.', ' I saw {X} as well.' ],
 		run: [ ' They\'re only like this from {R}.', ' Best time of the year for them, {R}.' ],
@@ -32,7 +32,7 @@ const VOICES = {
 		hand: [ 'I\'d use {G}, {Q}. You\'ve got some!', '{G}. You\'ve got that on you. Put it {Q}.' ],
 		sold: [ '{G}. {V} sells it. Put it {Q}.', 'You want {G}, {Q}. {V} has it.' ],
 		net: [ 'Throw your net for {G} first. They go mad for a live one, {Q}.', '{G}! You have to net it. Then {Q}.' ],
-		none: { rough: 'Nan says nobody\'s to go near the water with that coming.', windy: 'It\'s too windy. My line goes sideways.', far: 'I only know the pier.' },
+		none: { rough: 'Auntie says nobody\'s to go near the water with that coming.', windy: 'It\'s too windy. My line goes sideways.', far: 'I only know the pier.' },
 	},
 	inez: {
 		hello: [ 'Morning, love. Everything on the table\'s from this island.', 'Come and look, it\'s free to look.', 'You\'ve salt in your hair already. Good.' ],
@@ -49,7 +49,7 @@ const VOICES = {
 		none: { rough: 'Nobody\'s going anywhere in what\'s coming. Stay in, love.', windy: 'Not in this wind, not in anything small. The water\'s all stirred up.', far: 'That\'s further than I walk, love.' },
 	},
 	ezra: {
-		hello: [ 'You\'ll not hurry a net. Sit, if you like.', 'I fished that reef sixty years. It\'s still there.', 'Hm. You\'ve the look of someone with a question.' ],
+		hello: [ 'You\'ll not hurry a net. Sit, if you like.', 'I\'ve fished that reef forty years. It\'s still there.', 'Hm. You\'ve the look of someone with a question.' ],
 		biting: [ '{F}. {W}.{S}', 'I\'d go for {F}, {W}.{S}', '{F} will be there, {W}. They generally are.{S}' ],
 		also: [ ' {X}, too, if the first lot won\'t have you.', ' You\'ll meet {X} while you wait.', ' And {X}, some.' ],
 		run: [ ' {R} is when they gather. It always was.', ' It\'s their time, {R}.' ],

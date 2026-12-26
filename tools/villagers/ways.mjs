@@ -39,6 +39,9 @@ const got = await p.evaluate( ( { SPOTS, list } ) => {
 
 	}
 
+	// (well clear of a step's or a deck's edge: they'd be half off it)
+	for ( let k = W; k < N - W; k ++ ) if ( cost[ k ] && [ 1, - 1, W, - W ].some( ( d ) => y[ k ] - y[ k + d ] > 0.3 ) ) cost[ k ] *= 4;
+
 	const cell = ( [ x, z ] ) => {
 
 		// (the nearest there's room at: a place may be right up against what they're working at)

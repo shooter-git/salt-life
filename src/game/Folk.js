@@ -23,7 +23,7 @@ import { G } from '../core/Globals.js';
 //     (one more thing to ask one of them, below the three, and something to do about it once they've said it: a button under the line.
 //      `say` is asked each time the panel's drawn, so one that's null isn't offered. Ezra's traps are one: _own)
 export const FOLK = {
-	far: { low: 60, mid: 220, high: 260 }, near: 70, // m: drawn within, loaded within (low: as the traders are drawn there)
+	far: { low: 45, mid: 220, high: 260 }, near: 70, // m: drawn within, loaded within (low: nearer than the traders' 60: there are more of them)
 	moving: 90, // m: their clip played within
 	talk: 7, // m: this near, what they'd say is worked out, a little each frame
 	makeUp: 0.45, // m/s: what they add to their pace, to make up for the time you kept them
@@ -31,7 +31,7 @@ export const FOLK = {
 	stride: 1.214, // m: a grown-up's stride in the walk's one time round (convert.py's: what it took out of the pelvis)
 };
 const CLIPS = { stand: 'idle_neutral_01', walk: 'walk_neutral_01', talk: 'gestic_talk_relaxed_01', greet: 'wave_01', sit: 'sit_chair_idle_relaxed_01', fish: 'umbrella_idle_01' };
-const WORK = { ezra: 'work_mid', cleve: 'work_mid', inez: 'work_table' };
+const WORK = { ezra: 'work_mid', cleve: 'work_table', inez: 'work_table' };
 const SEAT_Y = - 0.02; // m: the chair's clip on a bench's seat
 const BUDGET = 2.5; // ms a frame of working out what they'd say
 
@@ -172,7 +172,7 @@ export class Folk {
 
 		const app = this.app;
 		if ( this._loading || p.failed || ! app._started || ! app._peopleIn || typeof app.loadPerson !== 'function' ) return;
-		this._loading = app.loadPerson( p.V.model ).then( ( c ) => {
+		this._loading = app.loadPerson( p.V.model, [ CLIPS.stand, CLIPS.walk, CLIPS.talk, CLIPS.greet, CLIPS.sit, CLIPS.fish, WORK[ p.id ] ].filter( Boolean ) ).then( ( c ) => {
 
 			c.group.traverse( ( o ) => {
 
