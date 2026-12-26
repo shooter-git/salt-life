@@ -1293,17 +1293,29 @@ export class SoundScape {
 		const info = BANK[ bank ];
 		const buf = this._want( bank );
 		if ( ! buf || ! info ) return null;
-		const n = info.slices.length;
+		// ((M22) a bed (one long loop, no slices: a band drawn back is the line's creak) gives a piece of itself, eased in and out. It
+		// had none to give, and threw: each band drawn was silent and cost its frame)
+		const slices = info.slices || [ [ 0.1, Math.min( 0.75, buf.duration - 0.2 ) ] ], lufs = info.slices ? info.lufs : [ info.lufs ];
+		const n = slices.length;
 		let i = pick >= 0 && pick < n ? pick : Math.floor( Math.random() * n );
 		if ( pick < 0 && n > 1 && i === this._last[ bank ] ) i = ( i + 1 + Math.floor( Math.random() * ( n - 1 ) ) ) % n;
 		this._last[ bank ] = i;
-		const [ start, dur ] = info.slices[ i ];
+		const [ start, dur ] = slices[ i ];
 		const c = this.ctx, t = Math.max( c.currentTime + 0.005, at );
 		const src = c.createBufferSource();
 		src.buffer = buf;
 		src.playbackRate.value = rate;
 		const g = c.createGain();
-		g.gain.value = dB( clamp( targetLufs - info.lufs[ i ], - 80, 24 ) ) * ( buf.numberOfChannels === 1 && ! whole ? MONO : 1 );
+		const level = g.gain.value = dB( clamp( targetLufs - lufs[ i ], - 80, 24 ) ) * ( buf.numberOfChannels === 1 && ! whole ? MONO : 1 );
+		if ( ! info.slices ) {
+
+			g.gain.setValueAtTime( 0.0001, t );
+			g.gain.linearRampToValueAtTime( level, t + 0.06 );
+			g.gain.setValueAtTime( level, t + dur / rate - 0.12 );
+			g.gain.linearRampToValueAtTime( 0.0001, t + dur / rate );
+
+		}
+
 		src.connect( g ).connect( dest );
 		src.start( t, start, dur );
 

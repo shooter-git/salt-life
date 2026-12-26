@@ -190,6 +190,35 @@ const run = ( gun, s, env = {} ) => {
 
 }
 
+// ---- (M22) the sounds it plays: each there, and each of a kind it can be played as (a band drawn back asked a loop for a slice
+// of itself, and threw)
+{
+
+	const { BANK } = await import( '../src/audio/soundBank.js' ), { SoundScape, MIX } = await import( '../src/audio/SoundScape.js' );
+	const played = [], node = () => ( { gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} }, playbackRate: { value: 1 }, connect( d ) { return d || this; }, disconnect() {}, start( t, at, dur ) { played.push( dur ); }, stop() {} } );
+	const s = Object.assign( Object.create( SoundScape.prototype, { enabled: { value: true } } ), { maxVoices: 14, limits: {}, _voices: {}, _last: {}, _fading: [], near: {}, under: {}, rod: {}, ctx: { currentTime: 0, createBufferSource: node, createGain: node }, _playing: () => 0, _want: ( b ) => ( BANK[ b ] ? { duration: 2, numberOfChannels: 1 } : null ) } );
+	let threw = 0;
+	for ( const f of [ () => s.bandStretch(), () => s.spearShot( 2 ), ...[ 'fish', 'steel', 'sand', 'ground', 'pile', 'glance', 'tore' ].map( ( w ) => () => s.spearHit( w ) ) ] ) {
+
+		const n = played.length;
+		try {
+
+			f();
+
+		} catch ( e ) {
+
+			threw ++;
+
+		}
+
+		if ( played.length === n ) threw ++;
+
+	}
+
+	check( threw === 0 && MIX.spearClank < 0, `every sound of the gun's plays (${ played.length } recordings for nine of them)` );
+
+}
+
 // ---- (M22) a diver's light after dark
 {
 
