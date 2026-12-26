@@ -120,7 +120,8 @@ export function shelter( field, dir, { near = 150, far = 1200, step = 16, fan = 
 // (M12) the ground under a field already solved (its depths, at its cells' middles, (M17) under the sea level it was
 // solved at, `level`), as the solve reads the terrain: so another swell's field can be solved from it (in a worker:
 // shore/ShoreWorker) without the terrain's arrays, at the same cells
-export function fieldGround( { depth, res, size, origin, originZ = origin, level: seaLevel = 0, calm = null } ) {
+// ((M22) or heights: the ground's at the cells' middles, as they are: sampledGround's)
+export function fieldGround( { depth, heights = null, res, size, origin, originZ = origin, level: seaLevel = 0, calm = null } ) {
 
 	const h = size / res;
 	return {
@@ -130,10 +131,20 @@ export function fieldGround( { depth, res, size, origin, originZ = origin, level
 		heightAt: ( x, z ) => {
 
 			const i = Math.min( res - 1, Math.max( 0, Math.floor( ( x - origin ) / h ) ) ), j = Math.min( res - 1, Math.max( 0, Math.floor( ( z - originZ ) / h ) ) );
-			return seaLevel - depth[ j * res + i ];
+			return heights ? heights[ j * res + i ] : seaLevel - depth[ j * res + i ];
 
 		},
 	};
+
+}
+
+// (M22) the island's ground where its own field's solved from it, for a worker to solve it (shore/ShoreWorker): the same field to
+// the bit as computeShoreField( terrain, { res } ) here
+export function sampledGround( terrain, res ) {
+
+	const { size, origin } = terrain, h = size / res, heights = new Float64Array( res * res );
+	for ( let j = 0; j < res; j ++ ) for ( let i = 0; i < res; i ++ ) heights[ j * res + i ] = terrain.heightAt( origin + ( i + 0.5 ) * h, origin + ( j + 0.5 ) * h );
+	return { heights, res, size, origin, calm: terrain.flatsCalm };
 
 }
 

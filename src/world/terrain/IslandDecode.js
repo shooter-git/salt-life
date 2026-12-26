@@ -1,5 +1,6 @@
 import { unzlibSync } from 'fflate';
 import { MAGIC } from './IslandBake.js';
+import { inflate } from '../../core/Inflate.js';
 import { freeNow } from '../../core/FreeNow.js';
 
 // Reads the island bake (IslandBake.js writes it; the format is described there).
@@ -13,7 +14,8 @@ export function readIslandHeader( bytes ) {
 }
 
 // -> { res, heights: Float32Array, rock: Float32Array, sand…scarp: Uint8Array, rockSites }, for new TerrainData( seed, baked )
-export function decodeIsland( bytes ) {
+// ((M22) fields: each one's bytes, inflated already: decodeIslandAsync)
+export function decodeIsland( bytes, fields = null ) {
 
 	const { header, dataStart } = readIslandHeader( bytes );
 	const n = header.res * header.res;
@@ -22,8 +24,8 @@ export function decodeIsland( bytes ) {
 
 		// (inflated straight into a buffer of the field's size: left to grow, the inflater's buffers
 		// come to several times the island, all garbage a phone's script memory has to hold at once)
-		const size = f.encoding === 'u16-row-delta' ? n * 2 : n;
-		const raw = unzlibSync( bytes.subarray( dataStart + f.offset, dataStart + f.offset + f.length ), { out: new Uint8Array( size ) } );
+		const size = sizeOf( f, n );
+		const raw = fields ? fields.shift() : unzlibSync( bytes.subarray( dataStart + f.offset, dataStart + f.offset + f.length ), { out: new Uint8Array( size ) } );
 		if ( f.encoding === 'u16-row-delta' ) {
 
 			const q = new Uint16Array( raw.buffer, raw.byteOffset, n );
@@ -56,5 +58,16 @@ export function decodeIsland( bytes ) {
 	}
 
 	return out;
+
+}
+
+const sizeOf = ( f, n ) => f.encoding === 'u16-row-delta' ? n * 2 : n;
+
+// (M22) the same, inflated by the browser's own code (core/Inflate.js), the fields side by side: they're all in memory at once,
+// so not on low
+export async function decodeIslandAsync( bytes ) {
+
+	const { header, dataStart } = readIslandHeader( bytes ), n = header.res * header.res;
+	return decodeIsland( bytes, await Promise.all( header.fields.map( ( f ) => inflate( bytes.subarray( dataStart + f.offset, dataStart + f.offset + f.length ), sizeOf( f, n ) ) ) ) );
 
 }

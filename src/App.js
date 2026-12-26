@@ -7,7 +7,7 @@ import { G } from './core/Globals.js';
 import { Input } from './core/Input.js';
 import { SaveStore } from './core/SaveStore.js';
 import { TerrainData } from './world/TerrainData.js';
-import { decodeIsland } from './world/terrain/IslandDecode.js';
+import { decodeIsland, decodeIslandAsync } from './world/terrain/IslandDecode.js';
 import { NAMES } from './game/Chart.js';
 import { Offshore, decodeSeabed } from './world/terrain/Offshore.js';
 import { setDetailData, releaseDetailData } from './world/terrain/DetailTextures.js';
@@ -30,7 +30,7 @@ import { SEABED } from './world/terrain/SeabedModel.js';
 import { findsAbout, hurricaneWake } from './game/Finds.js';
 import { CHECK_SPOTS, checkSpotAt } from './game/CheckSpots.js';
 import { Flotsam } from './world/Flotsam.js';
-import { computeShoreField, fieldGround, shelter } from './world/ShoreField.js';
+import { computeShoreField, fieldGround, sampledGround, shelter } from './world/ShoreField.js';
 import ShoreWorker from './world/shore/ShoreWorker.js?worker&inline';
 import { classicWorker } from './core/ClassicWorker.js';
 import { Player } from './player/Player.js';
@@ -251,7 +251,7 @@ export class App {
 		const part = ( name ) => performance.mark( `part: ${ name }` );
 		const offshore = new Offshore( decodeSeabed( new Uint8Array( seabed ) ) );
 		part( 'seabed' );
-		let island = decodeIsland( new Uint8Array( bytes ) );
+		let island = tier === 'low' ? decodeIsland( new Uint8Array( bytes ) ) : await decodeIslandAsync( new Uint8Array( bytes ) );
 		part( 'island decoded' );
 		this.terrainData = new TerrainData( 7, island, { offshore } );
 		island = null; // (what it didn't keep, let go)
@@ -421,6 +421,9 @@ export class App {
 		part( 'stalls' );
 		// ((M22) with a graphics card the plants placed in a worker from here on, while the page makes the rocks, the sea, the
 		// boat and the rest of what's before them)
+		const shoreRes = SHORE_RES[ tier ] ?? SHORE_RES.low, swell = [ WORLD.swellDir.x, WORLD.swellDir.y ];
+		// (and the shore's waves' field solved in another)
+		const shoreSolved = this.cpuGL ? null : this.solveShoreField( swell, TIDE_FIELDS[ 0 ], false, sampledGround( this.terrainData, shoreRes ), true );
 		const placed = this.cpuGL ? null : Vegetation.place( { terrain: this.terrainData, village: this.village, tier } );
 		this.askForShaders();
 		this.terrain = new Terrain( { scene, terrainData: this.terrainData, tier } );
@@ -443,7 +446,8 @@ export class App {
 		this.waves = new Waves( { tier, terrain: this.terrainData } );
 		// the breaking shore waves: their phase from the wave travel-time field around the island ((M17) at low water:
 		// high water's is solved after the start, solveTideField)
-		this.shoreField = computeShoreField( this.terrainData, { res: SHORE_RES[ tier ] ?? SHORE_RES.low, swellDir: [ WORLD.swellDir.x, WORLD.swellDir.y ], seaLevel: TIDE_FIELDS[ 0 ] } );
+		this.shoreField = shoreSolved ? await shoreSolved : computeShoreField( this.terrainData, { res: shoreRes, swellDir: swell, seaLevel: TIDE_FIELDS[ 0 ] } );
+		part( 'shore field' );
 		this.shore = new ShoreWaves( { field: this.shoreField } );
 		this.query = new WaterQuery( this.waves, this.terrainData, this.shore );
 		// ((v2.1.5) lean, it's loaded with a plain sea too, the whole one put in after the start: fullSea)
@@ -627,10 +631,15 @@ export class App {
 
 			this.holdForLater();
 			this.askForShaders();
+			// ((M22) the reef and its fish, whose models are made in a worker, side by side with the plants, the animals and the
+			// debris, which wait for theirs)
+			const reef = this.reefGrows();
 			await this.plantsGrow();
 			this.askForShaders();
 			this.askForShadows();
 			await this.lifeAndDebris();
+			await reef;
+			this.releaseMasks();
 
 		}
 
@@ -2167,8 +2176,6 @@ export class App {
 		await this.lifeArrives();
 		await this.pause();
 		await this.debrisLands();
-		// (with a graphics card the reef and its fish too; drawn on the CPU, they come last: start())
-		if ( ! this.cpuGL ) await this.reefGrows();
 		this._plantsGrown = true;
 		this.releaseMasks();
 
@@ -2851,7 +2858,7 @@ export class App {
 	// (M13) at the sea level seaLevel; (M14) a wind sea's, its lee taken out), in a worker where there is
 	// one, else on the page; (M15) or over another square's depths, `over` ({ depth, res, size, origin,
 	// originZ }: the bank's)
-	solveShoreField( swellDir, seaLevel = 0, lee = false, over = null ) {
+	solveShoreField( swellDir, seaLevel = 0, lee = false, over = null, keep = false ) {
 
 		const home = this.shoreField;
 		const ground = over || { depth: home.depth, res: home.res, size: home.size, origin: home.origin, level: home.seaLevel, calm: this.terrainData.flatsCalm };
@@ -2873,14 +2880,14 @@ export class App {
 
 			};
 
-			worker.postMessage( { ground, swellDir, seaLevel, lee } );
+			worker.postMessage( { ground, swellDir, seaLevel, lee, keep } );
 
 		} ).catch( ( e ) => {
 
 			console.warn( 'Shore: a swell\'s field solved on the page (no worker)', e && e.message );
 			const field = computeShoreField( fieldGround( ground ), { res: ground.res, swellDir, seaLevel } );
 			if ( lee ) shelter( field, swellDir );
-			delete field.depth; // ((M16) as the worker's: only the island's own are solved from)
+			if ( ! keep ) delete field.depth; // ((M16) as the worker's: only the island's own are solved from)
 			return field;
 
 		} );
