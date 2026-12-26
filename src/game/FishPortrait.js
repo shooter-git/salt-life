@@ -166,10 +166,10 @@ export class FishPortrait {
 	}
 
 	// (M22) the room's light made as the game loads, its programs asked for first, with a graphics card: drawn at once after the start,
-	// each held the page till it was made. (As PMREMGenerator draws it: into half floats, no tone mapping)
-	async makeStudio( renderer, programs ) {
+	// each held the page till it was made. (As PMREMGenerator draws it: into half floats, no tone mapping) -> what draws it
+	askForStudio( renderer, programs ) {
 
-		if ( this.lite ) return;
+		if ( this.lite ) return () => {};
 		const room = new RoomEnvironment(), into = new WebGLRenderTarget( 1, 1, { type: HalfFloatType } );
 		const was = renderer.getRenderTarget(), tone = renderer.toneMapping;
 		renderer.toneMapping = NoToneMapping;
@@ -178,8 +178,8 @@ export class FishPortrait {
 		renderer.setRenderTarget( was );
 		renderer.toneMapping = tone;
 		into.dispose();
-		await programs.ready( programs.of( room ) );
-		this._drawStudio( renderer, room );
+		const asked = programs.of( room );
+		return () => programs.ready( asked ).then( () => this._drawStudio( renderer, room ) );
 
 	}
 

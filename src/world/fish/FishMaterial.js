@@ -1135,7 +1135,7 @@ const PROP_SURFACE = /* glsl */`
 const cut = ( code, only ) => ! only ? code : withoutFalse( code
 	.replace( /\( pat >= ([\d.]+) && pat <= ([\d.]+) \)/g, ( all, a, b ) => only.patterns.some( ( p ) => p >= a && p <= b ) ? all : '( false )' )
 	.replace( /\bpat >= ([\d.]+) && pat <= ([\d.]+)/g, ( all, a, b ) => only.patterns.some( ( p ) => p >= a && p <= b ) ? all : 'false' )
-	.replace( /\b(pat|P) == ([\d.]+)/g, ( all, of, n ) => ( only[ of === 'P' ? 'parts' : 'patterns' ]?.includes( Number( n ) ) ?? true ) ? all : 'false' )
+	.replace( /\b(pat|P) == ([\d.]+)/g, ( all, of, n ) => only[ of === 'P' ? 'parts' : 'patterns' ].includes( Number( n ) ) ? all : 'false' )
 	.replace( /(\bfalse|\( false \)) \|\| /g, '' ).replace( / \|\| (false\b|\( false \))/g, '' ) );
 // and taken out: `if ( false ) { ... } else rest` is the rest, `else if ( false ) { ... }` nothing
 function withoutFalse( code ) {
@@ -1252,10 +1252,7 @@ const OUT_OF_WATER_SHEEN = '\n\ttotalEmissiveRadiance += fishOut * vec3( 0.78, 0
 
 // The material of the swimming fish (batch: the KindBatch of the fish kinds; ground: the Terrain,
 // for the shared underwater shading).
-// half: ((M22) 0 or 1: every other pattern's fish only, so two programs half as long are made side by side, not one that takes a slow
-// compiler longest of all; null: all of them)
-export const halfOf = ( model ) => SPECIES[ model ].pattern % 2;
-export function createSwimMaterial( batch, { ground, lite = false, half = null } ) {
+export function createSwimMaterial( batch, { ground, lite = false } ) {
 
 	const m = new THREE.MeshStandardMaterial( { roughness: 0.4, metalness: 0, side: THREE.DoubleSide } );
 	m.name = 'Fish';
@@ -1270,11 +1267,11 @@ export function createSwimMaterial( batch, { ground, lite = false, half = null }
 			.replace( '#include <begin_vertex>', 'vec3 transformed = fishWorld;' );
 		shader.fragmentShader = shader.fragmentShader
 			.replace( '#include <common>', '#include <common>\n' + FISH_GLSL + LOD_FADE_GLSL + UNDERWATER_GLSL + FRAG_GLSL )
-			.replace( '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + cut( SURFACE + OUT_OF_WATER, half === null ? null : { patterns: NAMES.map( ( n ) => PATTERN[ n ] ).filter( ( n ) => n % 2 === half ), parts: null } ) + '\tnormal = normalize( ( viewMatrix * vec4( fishN, 0.0 ) ).xyz );\n\tdiffuseColor.rgb = uwShade( fishAlbedo, vFishP, fN );\n\troughnessFactor = fishRough;\n\tmetalnessFactor = fishMetal;' )
+			.replace( '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + SURFACE + OUT_OF_WATER + '\tnormal = normalize( ( viewMatrix * vec4( fishN, 0.0 ) ).xyz );\n\tdiffuseColor.rgb = uwShade( fishAlbedo, vFishP, fN );\n\troughnessFactor = fishRough;\n\tmetalnessFactor = fishMetal;' )
 			.replace( '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += uwShade( fishTrans, vFishP, vec3( 0.0, 1.0, 0.0 ) ) * fishSunColor * 0.5;' + OUT_OF_WATER_SHEEN );
 
 	};
-	m.customProgramCacheKey = () => 'fish' + ( lite ? 'Lite' : '' ) + ( half ?? '' );
+	m.customProgramCacheKey = () => 'fish' + ( lite ? 'Lite' : '' );
 	return m;
 
 }

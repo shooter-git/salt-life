@@ -28,10 +28,10 @@ export function earlyStandIns( { tier, coverage, cover, rocks, ground } ) {
 		scene: new THREE.Scene(), waves: new Waves( { tier } ), terrain: { heightGlsl: HEIGHT_GLSL, heightUniforms: {} },
 		shore: new ShoreWaves( { field } ), cover, rocks, tier,
 	} );
-	const fish = [ 0, 1 ].map( ( half ) => createSwimMaterial( { texture: null, glsl: ( name ) => KindBatch.prototype.glsl.call( { stride: 4 }, name ) }, { ground: { uniforms: {} }, lite: tier === 'low', half } ) );
+	const fish = createSwimMaterial( { texture: null, glsl: ( name ) => KindBatch.prototype.glsl.call( { stride: 4 }, name ) }, { ground: { uniforms: {} }, lite: tier === 'low' } );
 	return [
 		{ mesh: sea.mesh, sea: true },
-		...fish.map( ( m ) => ( { mesh: new THREE.Mesh( like( 'position', 'normal' ), m ), cheap: false } ) ),
+		{ mesh: new THREE.Mesh( like( 'position', 'normal' ), fish ), cheap: false },
 		{ mesh: new THREE.InstancedMesh( like( 'position', 'normal', 'uv' ), vegMaterial( PLANT_LEAF, null, { coverage } ), 1 ), cheap: true },
 	];
 
