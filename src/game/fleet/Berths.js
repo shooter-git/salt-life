@@ -8,8 +8,8 @@ import { TIDE_HIGHEST } from '../IslandClock.js';
 //   was round her)
 //   the sportfisher on the pier head's west side, bow to the sea and nothing ahead of her, her cockpit by the open rail;
 //   the center console on the seaward side of the finger off the stem's west side, bow out;
-//   (kept for a boat of 16 m by 5.2 m drawing 2 m, the crab boat to come: along the finger's other side, ( 44.6, 18.65 ), bow out.
-//   So nothing else goes there: the visitors' spares along the stem start past it, together/Berths.js)
+//   the crab boat along the finger's other side, bow out (16 m by 5 m, drawing 1.5 m). Nothing else goes there, whether you've one or
+//   not: the visitors' spares along the stem start past it, together/Berths.js
 //   the kayak at the water's edge by the pier's foot, bow to the sea: nobody ties a kayak to a pier. She lies up the sand from
 //   there, clear of the wash (ashore: world/boat/kayak/Shore.js, from this point; ashoreOf below, what's drawn of her).
 // Each a { position, heading }, her origin at the waterline.
@@ -18,6 +18,7 @@ export const BERTHS = {
 	console: { position: new Vector3( 49, 0, 25.35 ), heading: - Math.PI / 2 },
 	lobster: { position: WORLD.boatDock.position, heading: WORLD.boatDock.heading },
 	sportfisher: { position: new Vector3( 44.5, 0, 39.2 ), heading: 0 },
+	crabber: { position: new Vector3( 44.6, 0, 18.65 ), heading: - Math.PI / 2 },
 };
 
 export const berthOf = ( id ) => BERTHS[ id ] || BERTHS.lobster;
@@ -30,6 +31,7 @@ const WAYS = {
 	console: [ [ 38, 25.35 ], [ 29, 34 ], [ 27, 60 ], [ 27, 110 ] ],
 	lobster: [ [ 64.5, 52 ], [ 66, 80 ], [ 66, 110 ] ],
 	sportfisher: [ [ 44.5, 60 ], [ 44.5, 85 ], [ 44.5, 110 ] ],
+	crabber: [ [ 30, 18.65 ], [ 22, 30 ], [ 20, 60 ], [ 20, 110 ] ],
 };
 export const approachOf = ( id ) => ( { out: ( WAYS[ id ] || WAYS.lobster ).map( ( p ) => p.slice() ) } );
 

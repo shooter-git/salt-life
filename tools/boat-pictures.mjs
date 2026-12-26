@@ -15,7 +15,7 @@ const page = await browser.newPage();
 page.on( 'pageerror', ( e ) => console.log( 'page:', e.message ) );
 await page.goto( `http://127.0.0.1:${ port }/tools/boat-pictures/page.html` );
 await page.waitForFunction( () => window.ready );
-for ( const id of ids.length ? ids : [ 'kayak', 'console', 'lobster', 'sportfisher' ] ) {
+for ( const id of ids.length ? ids : [ 'kayak', 'console', 'lobster', 'sportfisher', 'crabber' ] ) {
 
 	const url = await page.evaluate( ( i ) => window.picture( i ), id );
 	const bytes = Buffer.from( url.split( ',' )[ 1 ], 'base64' );

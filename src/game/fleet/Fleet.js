@@ -15,6 +15,9 @@ export const FLEET = {
 	console: { price: 1800, slip: 35, upkeep: 15, haul: 35, paintJob: 120, what: 'Your first engine: gasoline outboards. Fast, out to the reef, the wrecks and the near offshore. No cabin: a squall soaks you.' },
 	lobster: { price: 6000, slip: 40, upkeep: 50, haul: 40, paintJob: 200, what: 'Diesel and a wheelhouse: the first real shelter from the weather, a big hold, nearshore and the reef\'s edge.' },
 	sportfisher: { price: 25000, slip: 72, upkeep: 208, haul: 90, paintJob: 900, what: 'Twin diesels, bunks and a tower. Past the reef for the bluewater fish, days at a time.' },
+	// ((M22) between the two: what's earned on the lobster boat buys her, and she earns for the sportfisher. Real ones were put at about
+	// $200,000 with $100,000 of traps and chilled tanks on top, 2010: docs/m22/crab.md)
+	crabber: { price: 14000, slip: 78, upkeep: 117, haul: 95, paintJob: 600, what: 'A 52 ft workboat for golden crab, a quarter to half a mile down past the drop-off. A long deck, a chilled hold and room for two hands and twenty pots.' },
 };
 
 // a month, in the island's days; and how many of them she'll bill at once (a room days ahead of you, or a long time gone)

@@ -131,7 +131,7 @@ export function inTheYard( id, x, z ) {
 // visitor's is the third cradle, THIRD_YARD, and past that there's none)
 export function spareYard( id, terrain, n = 0 ) {
 
-	const c = yardOf( id ), s = [ SPARE_YARD, THIRD_YARD ][ n ]?.[ id ], L = { kayak: 3.7, console: 7, lobster: 8.2, sportfisher: 14.6 }[ id ];
+	const c = yardOf( id ), s = [ SPARE_YARD, THIRD_YARD ][ n ]?.[ id ], L = { kayak: 3.7, console: 7, lobster: 8.2, sportfisher: 14.6, crabber: 15.9 }[ id ];
 	if ( ! c || ! s ) return null;
 	const under = ( p ) => {
 

@@ -111,7 +111,7 @@ export function martaSays( s ) {
 
 export function fleetRows( hud ) {
 
-	const s = hud.game.state, ids = Object.keys( BOATS ), M = monthly( s.fleet ), day = s.dues.day;
+	const s = hud.game.state, ids = Object.keys( BOATS ).sort( ( a, b ) => FLEET[ a ].price - FLEET[ b ].price ), M = monthly( s.fleet ), day = s.dues.day;
 	const owned = ids.filter( ( id ) => s.fleet[ id ] ), sale = ids.filter( ( id ) => ! s.fleet[ id ] );
 	const tab = s.dues.owed > 0 ? `<div class="gm-shop-row"><span>You owe Marta ${ money( s.dues.owed ) }<small>Your slips and upkeep · no more boats till it's settled</small></span><button class="gm-btn" data-settle ${ s.money < 1 ? 'disabled' : '' }>Settle · ${ money( Math.min( s.dues.owed, s.money ) ) }</button></div>` : '';
 	const bill = M ? `<small>${ money( M ) } a month in slips and upkeep${ day !== null ? `, next on day ${ day + MONTH }` : '' }</small>` : '';

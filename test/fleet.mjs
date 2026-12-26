@@ -256,7 +256,7 @@ ok( FLEET.console.price === 1800 && FLEET.lobster.price === 6000 && FLEET.sportf
 	ok( head.x0 - sfb.x1 > 0.8 && head.x0 - sfb.x1 < 1.8 && berthOf( 'sportfisher' ).heading === 0, 'the sportfisher lies on the pier head\'s west side, bow to the sea' );
 	const face = { x0: head.x0, x1: head.x1, z0: head.z1, z1: head.z1 + 30 };
 	ok( ids.every( ( id ) => ! over( box( id ), face ) ), 'nothing\'s kept off the head\'s seaward face, for 30 m out' );
-	ok( ids.every( ( id ) => ! over( box( id ), finger ) && ! over( box( id ), kept ) ) && ! over( kept, finger ), 'the finger\'s clear, and the berth kept beyond it' );
+	ok( ids.every( ( id ) => ! over( box( id ), finger ) && ( id === 'crabber' || ! over( box( id ), kept ) ) ) && ! over( kept, finger ) && box( 'crabber' ).x0 >= kept.x0 && box( 'crabber' ).z1 <= kept.z1, 'the finger\'s clear, and the crab boat in the berth kept beyond it' );
 	const spares = [];
 	for ( let b, i = 0; i < 12 && ( b = stemBerth( spares, i % 2 ? { length: 14.6, beam: 4.8, draft: 1.4 } : { length: 8.2, beam: 2.9, draft: 0.77 }, null ) ); i ++ ) spares.push( b );
 	const spareBox = ( b ) => ( { x0: b.x - b.beam / 2, x1: b.x + b.beam / 2, z0: b.z0, z1: b.z1 } );
@@ -264,7 +264,7 @@ ok( FLEET.console.price === 1800 && FLEET.lobster.price === 6000 && FLEET.sportf
 	const T0 = new TerrainData( 7, decodeIsland( new Uint8Array( readFileSync( new URL( '../public/world/island.bin', import.meta.url ) ) ) ) );
 	for ( const id of ids ) {
 
-		const S = SHAPES[ id ], b = berthOf( id ).position, way = [ [ b.x, b.z ], ...approachOf( id ).out ], others = ids.filter( ( k ) => k !== id ).map( box ).concat( kept, finger, head, spares.map( spareBox ) );
+		const S = SHAPES[ id ], b = berthOf( id ).position, way = [ [ b.x, b.z ], ...approachOf( id ).out ], others = ids.filter( ( k ) => k !== id ).map( box ).concat( id === 'crabber' ? [] : kept, finger, head, spares.map( spareBox ) );
 		let near = Infinity, deep = Infinity;
 		for ( let i = 1; i < way.length; i ++ ) for ( let t = 0; t <= 1; t += 0.02 ) {
 

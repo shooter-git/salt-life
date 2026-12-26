@@ -20,6 +20,7 @@ export const YARD = {
 	kayak: { x: 92.5, z: - 96, yaw: 0 },
 	console: { x: 88.5, z: - 98, yaw: 0 },
 	sportfisher: { x: 112, z: - 113, yaw: 0 },
+	crabber: { x: 126.5, z: - 116.5, yaw: 0 }, // ((M22) past the sportfisher's second place, the next ground level over her 16 m)
 };
 // (M17) and a second place for each, for a guest's boat hauled out while yours is on hers (together/Berths.js): drawn only on
 // a screen where both are, on blocks of their own. The lobster boat's beside the cradle, the kayak's and the console's behind
@@ -29,6 +30,7 @@ export const SPARE_YARD = {
 	kayak: { x: 92.5, z: - 101, yaw: 0 },
 	console: { x: 88.5, z: - 107, yaw: 0 },
 	sportfisher: { x: 118.5, z: - 113, yaw: 0 },
+	crabber: { x: 133, z: - 118.5, yaw: 0 },
 };
 // (M19) and a third, for a second guest's of the same kind: on the yard's level ground clear of the others (each within 0.15 m
 // along her length, and 1.6 m or more from the next boat), behind or beside the rest
@@ -37,6 +39,7 @@ export const THIRD_YARD = {
 	kayak: { x: 96.5, z: - 96, yaw: 0 },
 	console: { x: 84, z: - 107, yaw: 0 },
 	sportfisher: { x: 105.5, z: - 113, yaw: 0 },
+	crabber: { x: 139.5, z: - 119, yaw: 0 },
 };
 // a boat's keel blocks hold her this far off the highest ground under her
 const BLOCKS = 0.35;

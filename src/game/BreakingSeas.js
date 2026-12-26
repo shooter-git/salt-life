@@ -29,7 +29,7 @@ export const breakingLitres = ( hs, boat = 'lobster' ) => ( hs < FROM ? 0 : HULL
 // (M17) what's said as one comes aboard her: litres, what it put in her bilge; bilge, what's in it now (L). A kayak's bilge is the sea:
 // it breaks over you. The others' by where it comes: over the lobster boat's low rail aft and down round her engine box, over the
 // console's bow, into the sportfisher's cockpit, and what of it her scuppers don't clear
-const WHERE = { lobster: 'over her rail', console: 'over her bow', sportfisher: 'into her cockpit' };
+const WHERE = { lobster: 'over her rail', console: 'over her bow', sportfisher: 'into her cockpit', crabber: 'over her rail' };
 export function seaAboardSaid( boat, litres, bilge = 0 ) {
 
 	if ( boat === 'kayak' ) return 'A sea broke over you';

@@ -83,6 +83,8 @@ export const HULLS = {
 	console: { engine: true, bilge: true, floodL: 200, bilgeMax: 500, rain: 0.02, green: 6, greenFrom: 0.75, leak: 0.3, slam: 0.012, hit: 0.005, storm: 0.0025, sea: 15, knock: 0.7, repair: 90 },
 	lobster: { engine: true, bilge: true, floodL: FLOOD_L, bilgeMax: BILGE_MAX, rain: RAIN_LS, green: GREEN_L, greenFrom: GREEN_FROM, leak: WORN_LEAK, slam: SLAM_K, hit: HIT_K, storm: STORM_K, sea: 60, knock: 0.5, repair: REPAIR_FULL },
 	sportfisher: { engine: true, bilge: true, floodL: 1500, bilgeMax: 3500, rain: 0.05, green: 40, greenFrom: 0.95, leak: 1, slam: 0.005, hit: 0.003, storm: 0.0012, sea: 30, knock: 0.25, repair: 900 },
+	// ((M22) heavier than the sportfisher and slower into it, her deck clear by its scuppers and the opening in her stern)
+	crabber: { engine: true, bilge: true, floodL: 1400, bilgeMax: 3200, rain: 0.05, green: 60, greenFrom: 0.95, leak: 1, slam: 0.004, hit: 0.003, storm: 0.0012, sea: 45, knock: 0.25, repair: 600 },
 };
 const figures = ( boat ) => HULLS[ boat ] || HULLS.lobster;
 

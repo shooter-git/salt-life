@@ -37,6 +37,7 @@ export const SIZE = {
 	console: { length: 7, beam: 2.6, air: 2.8, bare: 2.1, free: 0.9, draft: 0.45, color: 0xe6e8e6 },
 	lobster: { length: 8.2, beam: 2.9, air: 4.05, free: 1.05, draft: 0.55, color: 0xdfe3e2 },
 	sportfisher: { length: 14.6, beam: 4.8, air: 11, bare: 5.65, free: 1.9, draft: 1.1, color: 0xeef0ee },
+	crabber: { length: 15.9, beam: 4.9, air: 5.45, free: 1.45, draft: 1.52, color: 0x9fbfb2 }, // ((M22))
 };
 export const sizeOf = ( id ) => SIZE[ id ] || SIZE.lobster;
 // (M17) is she without what stands up high on her (her tower, her T-top)? f: fitWire's (null: as she came, with it)
@@ -62,6 +63,7 @@ const FITS = {
 	// ((M19) the lobster boat, nothing that comes and goes, but her anchor off her roller while it's down (and the console's, above):
 	// a copy shows it so. A game from before M19 has no reader for her and draws it on her roller, as it did)
 	lobster: { send: () => [], stats: () => ( {} ), now: [ 'anchorDown' ] },
+	crabber: { send: () => [], stats: () => ( {} ), now: [ 'anchorDown' ] }, // ((M22) as the lobster boat's)
 };
 const PAINT_SHIFT = 4, NOW_SHIFT = 8, EXTRA_SHIFT = 12;
 export const STILL = ( 1 << NOW_SHIFT ) - 1;
@@ -165,6 +167,7 @@ export function standInGeometry( id, bare = false ) {
 	if ( id === 'console' ) parts.push( box( 0.9, 1.05, 0.8, top, 0.02 * L, white ) );
 	if ( id === 'console' && ! bare ) parts.push( box( 1.5, 0.08, 2, S.air - 0.08, 0, white ) );
 	else if ( id === 'lobster' ) parts.push( box( 1.9, S.air * 0.42, 2.1, top, 0.07 * L, white ), box( 0.08, S.air - top - S.air * 0.42, 0.08, top + S.air * 0.42, 0, dark ) );
+	else if ( id === 'crabber' ) parts.push( box( 3.7, 1.65, 3.4, top + 0.35, 0.2 * L, white ), box( 4, 0.12, 4.7, top + 2, 0.19 * L, dark ), box( 0.08, S.air - top - 2.1, 0.08, top + 2.1, 0.15 * L, dark ), box( 4.2, 0.6, 3.2, top - 0.35, - 0.36 * L, 0x4a4c46 ) );
 	else if ( id === 'sportfisher' ) {
 
 		parts.push( box( 3.6, 1.5, 5, top, 0.08 * L, white ), box( 3, 1.15, 2.6, top + 1.5, 0.05 * L, dark ) );

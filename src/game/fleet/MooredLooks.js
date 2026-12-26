@@ -34,6 +34,7 @@ export const LOOK_PARTS = {
 		anchorStowed: { always: true, when: () => true },
 	},
 	lobster: {},
+	crabber: {}, // ((M22))
 	// (SportfisherModel's fittedOf: one she has no track for yet is shown)
 	sportfisher: {
 		tower: { when: has( 'tower' ) },

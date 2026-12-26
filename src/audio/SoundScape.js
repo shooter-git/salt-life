@@ -216,6 +216,7 @@ export const ENGINES = {
 	console: { starter: 'outboard_start', idle: 'outboard_idle', run: 'outboard_run', fade: [ 0.18, 0.4 ], db: [ - 28, - 21 ], rate: [ 0.76, 0.48 ], lp: [ 1800, 8000 ] },
 	twin: { starter: 'outboard_start', idle: 'twin_idle', run: 'twin_run', fade: [ 0.18, 0.4 ], db: [ - 27, - 20 ], rate: [ 0.74, 0.46 ], lp: [ 1800, 8000 ] },
 	sportfisher: { starter: 'diesels_start', idle: 'diesels_idle', run: 'diesels_run', fade: [ 0.18, 0.42 ], db: [ - 32, - 23 ], rate: [ 0.74, 0.5 ], lp: [ 600, 4200 ] },
+	crabber: { starter: 'diesels_start', idle: 'diesels_idle', run: 'diesels_run', fade: [ 0.2, 0.46 ], db: [ - 30, - 23 ], rate: [ 0.6, 0.4 ], lp: [ 500, 2600 ] }, // ((M22) one slow diesel under her deck: the sportfisher's, turned down)
 	kayak: null,
 };
 // (M16) an outboard going by (passingOutboard): her recording, m she's heard to, m where she's at its level, its level (LUFS) at idle (a

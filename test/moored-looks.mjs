@@ -24,7 +24,7 @@ const ok = ( c, what ) => {
 };
 
 // the most a boat's look is let have, every part of her fitted (tools/moored-bake.mjs TARGET), and a floor: she's more than her stand-in
-const MOST = { kayak: 1500, console: 3800, lobster: 3800, sportfisher: 4800 };
+const MOST = { kayak: 1500, console: 3800, lobster: 3800, sportfisher: 4800, crabber: 5000 };
 // ((M19) and M19's: the console's trolling motor, Power-Poles and radar, the kayak's pedal drive and pole)
 const ALL = { tTop: true, twin: true, diveLadder: true, tankRack: true, tower: true, outriggers: true, chair: true, holdKg: 99, finder: true, trolley: true, anchorM: 10, trollingN: 498, stakeM: 2.4, radar: true, pedal: true };
 const NONE = { tTop: false, twin: false, diveLadder: false, tankRack: false, tower: false, outriggers: false, chair: false, holdKg: 12, finder: false, trolley: false, anchorM: 0, trollingN: 0, stakeM: 0, radar: false, pedal: false };
