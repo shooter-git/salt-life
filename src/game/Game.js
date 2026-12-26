@@ -881,6 +881,7 @@ export class Game {
 	prompt() {
 
 		const rod = this.rod, p = this.app.player;
+		if ( this.hud && this.hud.catchOpen ) return null; // ((M22) a card's up, with keys of its own: one out of a trap had the rod's prompt over them)
 		if ( this.gun.equipped ) return this.spearPrompt();
 		if ( this.net.equipped ) return this.netPrompt();
 		if ( this.tools.equipped ) return this.lobsterPrompt();

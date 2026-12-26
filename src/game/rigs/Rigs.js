@@ -913,7 +913,9 @@ export class Rigs {
 		rod.setState( 'floating' );
 		g.hookBait = L.bait;
 		this._lent = kit && L.bait ? L.bait : null; // (hers: if it's left on the hook, it goes back to her owner)
-		g.bite = { phase: 'take', t: 3, species: L.on.species, kg: L.on.kg, place: L.on.place, at: L.on.at };
+		// ((M22) the one with a name's still that in your hands; and riding along, what comes to her lines may be yours: LegendHunt.riding)
+		const own = L.on.legend ? L.on.species : kit && g.legends ? g.legends.riding( L ) : null;
+		g.bite = { phase: 'take', t: 3, species: own || L.on.species, kg: own ? LEGENDS[ own ].kg : L.on.kg, legend: !! own, place: L.on.place, at: L.on.at };
 		rod.lineOut = L.len;
 		this._fightOut = L.len;
 		this._fightLeader = L.on.leader;

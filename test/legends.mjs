@@ -26,7 +26,7 @@ import { bottomAt } from '../src/game/Traps.js';
 import { RUNS, seasonWeight, seasonAt, closedOn, yearDay } from '../src/game/Season.js';
 import { weatherAt } from '../src/game/Weather.js';
 import {
-	LEGENDS, LEGEND_IDS, SETS, LOST, OPEN, MOST, REST, FACTS, about, wants, hear, learn, heard, openOnes, nextTale, cluesOf, owedBy, meets, lose, land, claim, canReach, resting,
+	LEGENDS, LEGEND_IDS, SETS, LOST, OPEN, MOST, SLOW, REST, FACTS, about, wants, hear, learn, heard, openOnes, nextTale, cluesOf, owedBy, meets, lose, land, claim, canReach, resting,
 	taleOf, clueOf, factsOf, fightOf, legendCm, said, setOf, newHunt, cleanHunt, hoursIn, inWater, byWay, onBait,
 } from '../src/game/Legends.js';
 
@@ -349,6 +349,27 @@ const WHO = [ 'toby', 'inez', 'ezra', 'cleve', 'joe', 'marta', 'pearl' ];
 	waits.sort( ( a, b ) => a - b );
 	const mean = waits.reduce( ( a, b ) => a + b, 0 ) / waits.length;
 	ok( mean > 120 && mean < 360 && waits[ waits.length - 1 ] <= MOST + 44, `met in ${ ( mean / 60 ).toFixed( 1 ) } min of fishing it right, on average, half of them in ${ ( waits[ 2000 ] / 60 ).toFixed( 1 ) }, and never more than ${ ( waits[ waits.length - 1 ] / 60 ).toFixed( 1 ) }` );
+	// and towed: a strike a minute or so on two lines, two in three of them taken up by what else is there
+	const tow = [];
+	for ( let i = 0; i < 2000; i ++ ) {
+
+		const H = newHunt();
+		hear( H, 'tuna', 'cleve', 1 );
+		let t = 0;
+		for ( ;; ) {
+
+			const dt = 15 + rng() * 45;
+			t += dt + 45; // (and the fight with whatever it was)
+			if ( meets( H, 'tuna', dt * SLOW.troll, rng ) ) break;
+
+		}
+
+		tow.push( t );
+
+	}
+
+	tow.sort( ( a, b ) => a - b );
+	ok( tow[ 1000 ] < 360 && tow[ 1999 ] < 1000, `trolling, half in ${ ( tow[ 1000 ] / 60 ).toFixed( 1 ) } min with the other fish fought between, and never more than ${ ( tow[ 1999 ] / 60 ).toFixed( 1 ) }` );
 	const S = newHunt();
 	let n = 0;
 	for ( let i = 0; i < 4000; i ++ ) if ( meets( S, 'grunt', 20, rng ) ) n ++;

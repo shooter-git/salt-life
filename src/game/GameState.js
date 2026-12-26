@@ -422,8 +422,9 @@ export class GameState {
 		const bag = max ? { n: this.bagged( species, day ), max, full } : null;
 		const why = release || ( FISH[ species ].protected ? 'protected' : null );
 		const aboard = laden ? { max: most } : null;
-		// ((M22) legend: { x, z }, where a legend was had: it's in the hunt's book in this same save, kept or let go)
-		if ( legend ) landLegend( this.legends, species, { kg, cm, day, place, x: legend.x, z: legend.z, method, kept } );
+		// ((M22) legend: { x, z, day }, where a legend was had, and the clock's own day: it's in the hunt's book in this same save, kept
+		// or let go)
+		if ( legend ) landLegend( this.legends, species, { kg, cm, day: legend.day ?? day, place, x: legend.x, z: legend.z, method, kept } );
 		this.lastCatch = { species, legend: !! legend, kg, cm, value, newSpecies, record, prevBestKg, prevBestCm, kept, released, why, method, bag, aboard, at: timeOfDay, day, place, firstAt, cls, clsRecord };
 		// ((M19) told to whoever's listening: Pearl's challenges, the line-class records. rig: the rig it took ('fly'...);
 		// cls: its line's IGFA class)

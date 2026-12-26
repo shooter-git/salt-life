@@ -399,6 +399,9 @@ export function learn( H, id, day ) {
 // How long it takes with everything right: each bite's it by how long the line's been in since the last (one in TAU s), and past MOST s
 // of fishing just as it should be, kept from day to day, the next is. Someone who's heard nothing may still have it, a quarter as soon
 export const TAU = 200, MOST = 420, STUMBLE = 4;
+// (what's towed, hung from a kite or dropped deep gets a strike to a float's three or four, and most of the hour goes on what else takes
+// it: each second of theirs counts for this many. With none, 15 minutes' trolling in the game itself didn't meet one)
+export const SLOW = { troll: 2.5, kite: 2.5, drop: 2.5 };
 export const REST = 14; // island hours it's off its water after you've lost it
 export function meets( H, id, dt, rng = Math.random ) {
 

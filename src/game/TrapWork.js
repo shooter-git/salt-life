@@ -1161,7 +1161,7 @@ export class TrapWork {
 
 			const species = x.lobster ? 'lobster' : x.species;
 			const release = x.lobster && ! x.legend ? lobsterBack( x.cm, x.berried, game.yearDay, FISH.lobster.minCm ) : null; // ((M22) every one in the closed season)
-			const entry = st.addFish( species, x.kg, game.hour, { method: 'trap', cm: x.cm ?? null, day: game.tradeDay, release, place: j.place, legend: x.legend ? { x: j.trap.x, z: j.trap.z } : null } );
+			const entry = st.addFish( species, x.kg, game.hour, { method: 'trap', cm: x.cm ?? null, day: game.tradeDay, release, place: j.place, legend: x.legend ? game.legends.spot( j.trap ) : null } );
 			const info = st.lastCatch;
 			if ( info.legend ) game.legends.landed( info );
 			game.charted( species, info.place, _a.set( j.trap.x, 0, j.trap.z ) );

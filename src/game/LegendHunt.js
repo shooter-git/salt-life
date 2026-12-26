@@ -7,7 +7,7 @@ import { placeName, farName } from './Places.js';
 import { lb, inches, feet } from './Units.js';
 import { G } from '../core/Globals.js';
 import {
-	LEGENDS, LEGEND_IDS, SETS, LOST, MOST, nameIn, about, wants, inWater, byWay, onBait, meets, lose, hear, learn, heard, openOnes, nextTale, cluesOf, owedBy, payer, resting,
+	LEGENDS, LEGEND_IDS, SETS, LOST, MOST, SLOW, nameIn, about, wants, inWater, byWay, onBait, meets, lose, hear, learn, heard, openOnes, nextTale, cluesOf, owedBy, payer, resting,
 	taleOf, clueOf, factsOf, fightOf, legendCm, said, setOf, baitless,
 } from './Legends.js';
 
@@ -24,6 +24,7 @@ const SIGN = 14, SIGN_SWIM = 7; // s in its water before what's to be found ther
 const SWIRL = [ 24, 46 ]; // s between its swirls at the top, with it about and you in its water
 const SWIRLS = new Set( [ 'float', 'troll', 'kite', 'fly', 'net' ] ); // (one that's had near the top)
 const NIGHT_S = 260; // s of fishing a night of a baited trap's worth, set where it lives
+const RIDING = 90; // s of fishing it right that a strike on someone else's lines is worth
 const FROM = 95; // m: this near its circle's edge, one that swims there is put in the water
 const FISHER = { buyer: 'joe', shop: 'marta', camp: 'pearl' };
 
@@ -81,6 +82,13 @@ export class LegendHunt {
 
 	}
 
+	// the day by the island's clock (the log's others go by Joe's trading day)
+	get day() {
+
+		return Math.max( 1, Math.floor( this.app.settings.day ) || 1 );
+
+	}
+
 	env() {
 
 		return { T: this.T(), weather: this.game.weatherNow };
@@ -120,6 +128,17 @@ export class LegendHunt {
 		}
 
 		if ( game.fight && game.fight.legend ) this._on = game.fight;
+		// and one on a rod in its holder that nobody got to
+		const held = game.rigs.lines && game.rigs.lines.find( ( L ) => L.on && L.on.legend );
+		if ( held ) this._held = held.on.species;
+		else if ( this._held ) {
+
+			const id = this._held;
+			this._held = null;
+			if ( ! this._on || this._on.species !== id ) this.lost( id, 'threw' );
+
+		}
+
 		this._line( dt );
 		if ( ( this._t -= dt ) > 0 ) return;
 		this._t = LOOK;
@@ -152,7 +171,7 @@ export class LegendHunt {
 		}
 
 		if ( ! this.for ) return;
-		this.right += dt;
+		this.right += dt * ( SLOW[ this._way ] || 1 );
 		// (fished for long enough, just as it should be: the next bite's not far off)
 		const on = this.H.on[ this.for ];
 		if ( on && on.by && ( on.right || 0 ) + this.right >= MOST ) {
@@ -172,7 +191,7 @@ export class LegendHunt {
 
 			if ( ! inWater( id, x, z ) || ! byWay( id, hook.kind || hook.way ) || ! onBait( id, bait ) || ! about( this.H, id, env ) ) continue;
 			// (and its kind would take it: the depth, the speed it's towed at)
-			if ( hookWeight( id, h.hook, this.game.hour, h.moon ) * rigWeight( h.hook, id ) > 0.04 ) return id;
+			if ( hookWeight( id, h.hook, this.game.hour, h.moon ) * rigWeight( h.hook, id ) > 0.04 ) return this._way = hook.kind || hook.way, id;
 
 		}
 
@@ -211,6 +230,15 @@ export class LegendHunt {
 
 		const id = this.for;
 		return id && live.includes( this._towLine ) && this._meets( id ) ? { id, L: this._towLine } : null;
+
+	}
+
+	// a fish off a rod of hers, riding along (the strike was rolled in her owner's game): is it one of your own? -> its kind, or null
+	riding( L ) {
+
+		const at = L.on.at || L.p, env = this.env();
+		for ( const id of LEGEND_IDS ) if ( inWater( id, at.x, at.z ) && byWay( id, 'troll' ) && onBait( id, L.bait ) && about( this.H, id, env ) ) return meets( this.H, id, RIDING ) ? id : null;
+		return null;
 
 	}
 
@@ -379,7 +407,7 @@ export class LegendHunt {
 
 			on.seen = true;
 			this.game.state.save();
-			if ( ! this._quiet() ) this.game.toast( 'Something turned over at the top, just there: far too big for its kind', 3600 );
+			if ( ! this._quiet() ) this.game.toast( 'Something big turned over at the top, just there', 3600 );
 
 		}
 
@@ -405,7 +433,7 @@ export class LegendHunt {
 	// ---- told, learned, lost, had
 	hear( id, who ) {
 
-		if ( ! hear( this.H, id, who, this.game.tradeDay ) ) return;
+		if ( ! hear( this.H, id, who, this.day ) ) return;
 		this._saidIn = null;
 		this.game.state.save();
 		this.game.state.emit();
@@ -415,7 +443,7 @@ export class LegendHunt {
 
 	learn( id, found = false ) {
 
-		if ( ! learn( this.H, id, this.game.tradeDay ) ) return;
+		if ( ! learn( this.H, id, this.day ) ) return;
 		this.game.state.save();
 		this.game.state.emit();
 		if ( found ) this.game.toast( `${ clueOf( id, this.locale ) } · it's in your log`, 10000 );
@@ -427,7 +455,7 @@ export class LegendHunt {
 
 		if ( this._on && this._on.species === id ) this._on = null;
 		if ( this.H.done[ id ] ) return;
-		lose( this.H, id, how, this.T(), this.game.tradeDay );
+		lose( this.H, id, how, this.T(), this.day );
 		this.game.state.save();
 		const name = heard( this.H, id ) ? LEGENDS[ id ].name : `That was no ordinary ${ FISH[ id ].name.toLowerCase() }`;
 		setTimeout( () => this.game.toast( how === 'missed' ? `${ name }: it's still about` : `${ name }: ${ LOST[ how ] } · it'll be back`, 4200 ), 2300 );
@@ -446,7 +474,7 @@ export class LegendHunt {
 	// where one was had, for GameState.addFish's legend
 	spot( p ) {
 
-		return { x: p.x, z: p.z };
+		return { x: p.x, z: p.z, day: this.day };
 
 	}
 
@@ -618,7 +646,7 @@ export class LegendHunt {
 			else if ( resting( H, id, this.T() ) ) lines.push( 'Gone off for the day, after last time' );
 			else if ( now === null ) lines.push( '<b>It\'s about now</b>' );
 			if ( facts.length && baitless( id, st ) ) lines.push( 'You\'ve none of what it takes' );
-			if ( on.lost ) lines.push( `Lost ${ on.lost.n > 1 ? `${ on.lost.n } times, last ` : '' }${ on.lost.day !== null ? `on day ${ on.lost.day + 1 }` : '' }: ${ LOST[ on.lost.how ] }` );
+			if ( on.lost ) lines.push( `Lost ${ on.lost.n > 1 ? `${ on.lost.n } times, last ` : '' }${ on.lost.day !== null ? `on day ${ on.lost.day }` : '' }: ${ LOST[ on.lost.how ] }` );
 			out.push( item( `${ L.name }<small>${ FISH[ id ].name }</small>`, lines.join( '<br>' ) ) );
 
 		}
@@ -626,7 +654,7 @@ export class LegendHunt {
 		for ( const id of had ) {
 
 			const L = LEGENDS[ id ], d = H.done[ id ];
-			out.push( item( `${ L.name }<small>${ FISH[ id ].name }</small>`, `${ lb( d.kg ) } · ${ inches( d.cm ) } · ${ [ d.day !== null ? `day ${ d.day + 1 }` : '', d.place ? farName( d.place, st.found ) : '' ].filter( Boolean ).join( ', ' ) }${ d.kept ? '' : ', let go' } · ${ d.paid ? `$${ L.pays } from ${ W( payer( H, id ) ) }` : `<b>tell ${ W( payer( H, id ) ) }: $${ L.pays }</b>` }`,
+			out.push( item( `${ L.name }<small>${ FISH[ id ].name }</small>`, `${ lb( d.kg ) } · ${ inches( d.cm ) } · ${ [ d.day !== null ? `day ${ d.day }` : '', d.place ? farName( d.place, st.found ) : '' ].filter( Boolean ).join( ', ' ) }${ d.kept ? '' : ', let go' } · ${ d.paid ? `$${ L.pays } from ${ W( payer( H, id ) ) }` : `<b>tell ${ W( payer( H, id ) ) }: $${ L.pays }</b>` }`,
 				`<button class="gm-mini" data-legend="${ id }">See it</button>` ) );
 
 		}
@@ -651,7 +679,7 @@ export class LegendHunt {
 	cardNote( info ) {
 
 		const id = info.species, L = LEGENDS[ id ], d = this.H.done[ id ], who = info.legendOf.charAt( 0 ).toUpperCase() + info.legendOf.slice( 1 );
-		const where = [ info.place ? placeName( info.place ) : '', Number.isInteger( info.day ) ? `day ${ info.day + 1 }` : '' ].filter( Boolean ).join( ', ' );
+		const where = [ info.place ? placeName( info.place ) : '', d && d.day !== null ? `day ${ d.day }` : '' ].filter( Boolean ).join( ', ' );
 		const kept = FISH[ id ].protected ? ' Let go alive, as it must be.' : info.kept || info.legendView ? '' : info.why === 'legend' ? ' Let go: nobody\'d cut that one up for bait.' : ' It goes back.';
 		return `<b>${ L.name }</b>${ where ? `, ${ where }` : '' }. ${ L.line }${ kept } ${ d && d.paid ? `${ who } paid you $${ L.pays } for it.` : `${ who } will want to hear: there's <b>$${ L.pays }</b> in it.` }`;
 
