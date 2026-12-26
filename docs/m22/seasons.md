@@ -97,7 +97,7 @@ One still comes about every forty days whatever the season. Moving them into Jun
 | | Who | Where, by the clock | What they know |
 |---|---|---|---|
 | **Ezra** | A fisherman, forty years on the reef. Slow and dry | Mending the net by the boats at dawn, on the plaza's bench, in for the noon heat, on the pier's end at dusk | The reef and the windward reef, and the crawfish |
-| **Inez** | Sells fruit and shells. Warm and quick | The market stall, along the tide line for shells at noon, the stall again | The village shallows, the north beach's surf, the flats, the creek |
+| **Inez** | Keeps the market stall. Warm and quick | The market stall, along the tide line for shells at noon, the stall again | The village shallows, the north beach's surf, the flats, the creek |
 | **Cleve** | A boatman. As few words as he can | Cutting bait on the pier head, Marta's yard, lunch by the stall, the pier, across from Joe's of an evening | The bay, the shelf, the drop-off, the blue and the north ledge |
 | **Toby** | Inez's nephew, with a hand line. All at once | The pier, morning and afternoon; by the stall and on the sand between | The pier |
 

@@ -193,7 +193,7 @@ const hoursText = ( h ) => {
 function seasonLines( T ) {
 
 	const s = seasonAt( T ), run = runningOn( yearDay( T ), 3 ).map( ( k ) => FISH[ k ].name.toLowerCase() );
-	return `<p class="gm-time-sub gm-time-wx"><b>${ s.name }, day ${ s.day } of ${ s.of }</b> · as ${ s.monthName }</p>
+	return `<p class="gm-time-sub gm-time-wx"><b>${ s.name }, day ${ s.day } of ${ s.of }</b> · the fishing as in ${ s.monthName }</p>
 			${ run.length ? `<p class="gm-time-sub">Running: ${ run.join( ', ' ) }</p>` : '' }${ seasonNews( T ).map( ( n ) => `<p class="gm-time-sub gm-time-news${ n.shut ? ' is-warn' : '' }">${ n.text }</p>` ).join( '' ) }`;
 
 }

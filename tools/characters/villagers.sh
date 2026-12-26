@@ -1,6 +1,6 @@
 #!/bin/bash
 # (M22) Rebuild the villagers (game/Villagers.js: who lives on the island beside the traders) from Microsoft Rocketbox (MIT,
-# https://github.com/microsoft/Microsoft-Rocketbox): an old fisherman, a woman with shells and fruit to sell, a boatman and a boy.
+# https://github.com/microsoft/Microsoft-Rocketbox): an old fisherman, the woman at the market stall, a boatman and a boy.
 # One file each for every tier: 512² textures compressed for the graphics card (ktx2.mjs), the clothes' normals at 256² and the head's colour at 1024², as
 # it's their faces you talk to. Needs what players.sh needs.
 #   tools/characters/villagers.sh [workdir]

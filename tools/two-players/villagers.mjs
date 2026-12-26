@@ -71,15 +71,18 @@ const talk = async ( p, x ) => {
 
 	}, x );
 	await p.page.waitForTimeout( 1500 );
-	await p.game.locator( 'body' ).press( 'KeyE' );
+	const press = async ( key ) => { await p.page.keyboard.down( key ); await p.page.waitForTimeout( 150 ); await p.page.keyboard.up( key ); };
+	await p.game.evaluate( () => { window.focus(); document.body.focus(); } );
+	await press( 'KeyE' );
 	await p.page.waitForTimeout( 800 );
-	await p.game.locator( 'body' ).press( 'Digit1' );
+	await press( 'Digit1' );
 	await p.page.waitForTimeout( 800 );
 
 };
 await talk( robin, 39.6 );
 await talk( sam, 41.6 );
 const told = await both( () => { const a = window.__app, h = a.game.hud; return { open: h.standOpen && h.vendor.id, line: a.game.folk.byId.inez.line, yd: a.game.yearDay, back: a.game.folk._back.inez }; } );
+if ( ! told.every( ( t ) => t.open ) ) console.log( '    ', JSON.stringify( await both( () => { const a = window.__app, P = a.player; return { prompt: P.prompt && P.prompt.text, me: P.position.toArray(), at: a.game.folk.at.inez, on: a.input.enabled, seen: a.game.folk.byId.inez.root.visible }; } ) ) );
 say( told.every( ( t ) => t.open === 'inez' && t.line ), `both talking to Inez at once: "${ told[ 0 ].line }" and "${ told[ 1 ].line }"` );
 say( told[ 0 ].yd === 3 && told[ 1 ].yd === 3, 'the same day of the year for both' );
 for ( const [ p, n ] of [ [ robin, 'robin' ], [ sam, 'sam' ] ] ) { await p.page.bringToFront(); await p.page.waitForTimeout( 600 ); await p.page.screenshot( { path: `${ out }/folk-${ n }.jpg`, type: 'jpeg', quality: 75 } ); }

@@ -2094,7 +2094,7 @@ export class Game {
 		// ((M16) on a lead, not till it's down: Rigs.update)
 		this.bite = this.rod.rig === 'bottom' ? null : { phase: 'wait', t: waitOnRig( this.habitat(), this.hour, Math.random, this.hookBait ) };
 		// ((M19) a fly's landing: how hard it came down, and the fly line laid heavier than mono: FlyCast)
-		const fly = this.rod.rig === 'fly' ? this.flyCast.landing : null;
+		const fly = this.rod.rig === 'fly' ? this.flyCast.landing : undefined; // (none, not null: landed reads what's in it, (M22) and threw on every cast but a fly's)
 		// ((M19) on the flats with no flats licence: nothing there takes your bait or fly (what lands on them still spooks them))
 		if ( ! this.flats.licensed( this.rod.bobber.x, this.rod.bobber.z ) ) {
 

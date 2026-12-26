@@ -42,7 +42,7 @@ export const SPOTS = {
 export const VILLAGERS = {
 	ezra: { name: 'Ezra', what: 'Fisherman', model: 'models/characters/villager-ezra.glb', pace: 0.95, scale: 1, radius: 2.4,
 		day: [ [ 5, 'nets', 'work' ], [ 8.6, 'plazaBench', 'sit' ], [ 11, 'ezraDoor', 'in' ], [ 14.2, 'boats', 'stand' ], [ 15.6, 'pierBench', 'sit' ], [ 19.1, 'ezraDoor', 'in' ] ] },
-	inez: { name: 'Inez', what: 'Fruit and shells', model: 'models/characters/villager-inez.glb', pace: 1.1, scale: 1, radius: 3.2,
+	inez: { name: 'Inez', what: 'Market stall', model: 'models/characters/villager-inez.glb', pace: 1.1, scale: 1, radius: 3.2,
 		day: [ [ 6.4, 'stall', 'work' ], [ 12.1, 'strand', 'stand' ], [ 13.6, 'stall', 'work' ], [ 18.2, 'inezDoor', 'in' ] ] },
 	cleve: { name: 'Cleve', what: 'Boatman', model: 'models/characters/villager-cleve.glb', pace: 1.2, scale: 1, radius: 2.4,
 		day: [ [ 5.4, 'table', 'work' ], [ 9.6, 'yard', 'stand' ], [ 11.6, 'lunch', 'stand' ], [ 13, 'west', 'stand' ], [ 17.2, 'lounge', 'stand' ], [ 19.8, 'cleveDoor', 'in' ] ] },

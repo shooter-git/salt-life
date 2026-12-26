@@ -55,7 +55,7 @@ const VOICES = {
 		run: [ ' {R} is when they gather. It always was.', ' It\'s their time, {R}.' ],
 		soon: [ ' The {N} will be along {D}. I can wait.', ' {D} you\'ll have {N}. Not before.' ],
 		now: [ 'Now would do. Till {B}, or thereabouts.', 'You\'re stood here in the best of it. It\'s done by {B}.' ],
-		later: [ '{A}, and not before. Pack up by {B}.', 'Sleep first. {A}, till {B}.' ],
+		later: [ '{A}, and not before. Pack up by {B}.', 'Not yet. {A}, till {B}.' ],
 		why: { front: ' Weather\'s coming. They know it before we do.', tide: ' The tide says so.', dusk: ' They come up off the bottom as the light goes.', dawn: ' First light. I never missed one.', dark: ' It\'s a night\'s work, that.', day: ' They want light to feed by.' },
 		hand: [ '{G}, {Q}. You have it on you.', 'What you\'ve got will do. {G}, {Q}.' ],
 		sold: [ '{G}, {Q}. {V} will sell you some.', 'See {V} for {G}. Then {Q}.' ],
