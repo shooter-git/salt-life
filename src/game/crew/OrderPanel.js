@@ -63,7 +63,7 @@ const escape = ( t ) => String( t ).replace( /[&<>"']/g, ( c ) => ( { '&': '&amp
 const upper = ( t ) => t.charAt( 0 ).toUpperCase() + t.slice( 1 );
 // what each is asked for as, under its name
 const SAY = {
-	retrieve: ( N ) => `Your buoy, ${ leftSaid( N.buoy ? N.buoy.m : 0 ) } off her rail: he hooks it in and puts it on the hauler`,
+	retrieve: ( N ) => `Your buoy, ${ leftSaid( N.buoy ? N.buoy.m : 0 ) } off her rail: he hooks it in and puts it on the hauler${ N.shut ? ` · ${ N.shut }` : '' }`,
 	dock: ( N ) => `Home and made fast: ${ leftSaid( N.metresHome ) } as the gull goes`,
 	offshore: () => 'The short way to deep water, then straight on out',
 	marker: () => 'By the water deep enough for her',

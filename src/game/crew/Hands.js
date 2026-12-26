@@ -6,6 +6,7 @@ import { ableOf, burnOf, seaHere, strainOf, windOn } from '../Seaworthy.js';
 import { fuelOf } from '../Gear.js';
 import { tideAt } from '../IslandClock.js';
 import { approachOf, lieAt } from '../fleet/Berths.js';
+import { shutSaid } from '../Season.js';
 import { buoyOffset } from '../Traps.js';
 import { CrewOrder, LIMIT, ORDERS, handsOf, leftSaid } from './CrewOrders.js';
 import { plan, run, seaChart } from './SeaRoute.js';
@@ -112,6 +113,7 @@ export class Hands {
 		N.pilot = this.pilot ? this.pilot.state : null;
 		N.left = this.pilot ? this.pilot.left : null;
 		N.set = tr.traps.set.length;
+		N.shut = shutSaid( g.yearDay ); // (in the crawfish's closed season: what's in it goes back)
 		N.buoy = this._buoy( N );
 		return N;
 
