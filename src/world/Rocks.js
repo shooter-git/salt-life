@@ -1,3 +1,5 @@
+import { classicWorker } from '../core/ClassicWorker.js';
+import OverhangWorker from './terrain/OverhangWorker.js?worker&inline';
 import * as THREE from '../engine/index.js';
 import { Noise2D, mulberry32, smoothstep as sstep } from '../util/Noise.js';
 import { WORLD } from './WorldLayout.js';
@@ -34,6 +36,7 @@ const RAIN_REACHES = - 3; // m: (M14) the rocks topping out above this are those
 // ((M14) the overhangs' grids: near (the low tier's coarser) and far, m)
 const SHAPE_NEAR = 300; // (M15) m
 const OVERHANG_CELL = { near: 0.25, lite: 0.3, far: 0.5 };
+const overhangSites = ( { lazyCaves = false, coarseCaves = false } ) => [ ...OVERHANGS, ...SEA_CAVE_SITES ].map( ( site ) => ( { site, opts: { cell: OVERHANG_CELL.far * ( coarseCaves ? 2 : 1 ), lightLater: lazyCaves && site.kind === 'seacave' } } ) );
 // ((M15) a sea cave's sheltered faces: the sky's light on them this many times the world's (as the wreck's FILL);
 // the sun's thrown in off the sea and the rock, with what its walls throw on again)
 const CAVE_FILL = 10, CAVE_BOUNCE = 3.0;
@@ -44,6 +47,39 @@ const afterFrame = () => new Promise( ( resolve ) => typeof requestAnimationFram
 
 export class Rocks {
 
+	// (M22) The overhangs' and the sea caves' first shapes, two thirds of what the rocks take to make, made in a worker while the page
+	// makes the ground's maps -> a promise for the constructor's `made` (null: to be made on the page). The ground as it is now
+	static overhangs( terrain, options ) {
+
+		return new Promise( ( resolve, reject ) => {
+
+			const worker = classicWorker( OverhangWorker ), T = terrain;
+			worker.onmessage = ( e ) => {
+
+				worker.terminate();
+				if ( e.data.error ) reject( new Error( e.data.error ) );
+				else resolve( e.data.made );
+
+			};
+
+			worker.onerror = ( e ) => {
+
+				worker.terminate();
+				reject( e );
+
+			};
+
+			worker.postMessage( { sites: overhangSites( options ), ground: { res: T.res, texel: T.texel, origin: T.origin, size: T.size, heights: T.heights } } );
+
+		} ).catch( ( e ) => {
+
+			console.warn( 'Rocks: the overhangs made on the page (no worker)', e && e.message );
+			return null;
+
+		} );
+
+	}
+
 	// terrain: the Terrain (its maps and detail texture shade the rocks like the ground's rock).
 	// castShadow: the near LOD (rocks within ~60-80 m) casts shadow-map shadows; far rocks never do.
 	// lite: the low tier's cheaper surface (no triplanar detail).
@@ -52,7 +88,7 @@ export class Rocks {
 	// the 150 of script memory it's allowed, and more while they're made.
 	// coarseCaves: (M15) a device that draws on its CPU: every overhang's far shape twice as coarse too, an eighth of
 	// the cells to make in the load.
-	constructor( { scene, terrain, village = null, colliders = null, seed = 4242, castShadow = true, lite = false, lazyCaves = false, coarseCaves = false } ) {
+	constructor( { scene, terrain, village = null, colliders = null, seed = 4242, castShadow = true, lite = false, lazyCaves = false, coarseCaves = false, made = null } ) {
 
 		this.scene = scene;
 		this.terrain = terrain;
@@ -77,7 +113,8 @@ export class Rocks {
 		// ((M14) and the overhangs to shelter under, placed by hand (terrain/Overhangs.js): made coarse now
 		// (their far shape, and from it what's in the way of standing under them), their near shape after the
 		// start (refineOverhangs); the scattered rocks where they stand taken away, the rest as they were)
-		this.overhangs = [ ...OVERHANGS, ...SEA_CAVE_SITES ].map( ( site ) => buildOverhang( site, this.terrainData, ( { cell: OVERHANG_CELL.far * ( coarseCaves ? 2 : 1 ), lightLater: lazyCaves && site.kind === 'seacave' } ) ) );
+		// ((M22) made: Rocks.overhangs', their shapes made in a worker already)
+		this.overhangs = overhangSites( { lazyCaves, coarseCaves } ).map( ( { site, opts }, k ) => buildOverhang( site, this.terrainData, { ...opts, made: made && made[ k ] } ) );
 		this.lazyCaves = lazyCaves;
 		this.instances = this.instances.filter( ( r ) => ! this.overhangs.some( ( o ) => this._crowds( o, r ) ) );
 		// ((M15) nor on the way over to the north beach: terrain/NorthTrail.js)

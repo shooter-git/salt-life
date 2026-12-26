@@ -426,6 +426,8 @@ export class App {
 		const shoreRes = SHORE_RES[ tier ] ?? SHORE_RES.low, swell = [ WORLD.swellDir.x, WORLD.swellDir.y ];
 		// (and the shore's waves' field solved in another)
 		const shoreSolved = this.cpuGL ? null : this.solveShoreField( swell, TIDE_FIELDS[ 0 ], false, sampledGround( this.terrainData, shoreRes ), true );
+		// (and the rocks' overhangs' shapes in a third)
+		const overhangs = this.cpuGL ? null : Rocks.overhangs( this.terrainData, { lazyCaves: tier === 'low' } );
 		const placed = this.cpuGL ? null : Vegetation.place( { terrain: this.terrainData, village: this.village, tier } );
 		this.askForShaders();
 		this.terrain = new Terrain( { scene, terrainData: this.terrainData, tier } );
@@ -434,11 +436,18 @@ export class App {
 		// program they're making. Low's memory can't wait)
 		if ( this.cpuGL || tier === 'low' ) uploadTextures( renderer, [ this.terrain.heightTexture, this.terrain.normalTexture, this.terrain.splatTexture ] );
 		part( 'ground\'s maps up' );
-		// boulders, blocks, talus and outcrops (shaded like the ground's rock)
-		this.rocks = new Rocks( { scene, terrain: this.terrain, colliders: this.colliders, village: this.village, castShadow: tier !== 'low', lite: tier === 'low', lazyCaves: tier === 'low', coarseCaves: this.cpuGL } );
-		part( 'rocks' );
-		this.askForShaders();
-		this.vegetation = new Vegetation( { scene, terrain: this.terrainData, ground: this.terrain, renderer, tier, village: this.village, rocks: this.rocks, smallBakes: this.cpuGL, bakeSlot: () => this.frameSlot(), coverage: ! this.cpuGL, leafAtlas, placed } );
+		// ((M22) with a graphics card the rocks come after the sea and the boat, below: their overhangs are being made meanwhile)
+		const rocksAndPlants = async () => {
+
+			// boulders, blocks, talus and outcrops (shaded like the ground's rock)
+			this.rocks = new Rocks( { scene, terrain: this.terrain, colliders: this.colliders, village: this.village, castShadow: tier !== 'low', lite: tier === 'low', lazyCaves: tier === 'low', coarseCaves: this.cpuGL, made: await overhangs } );
+			part( 'rocks' );
+			this.askForShaders();
+			this.vegetation = new Vegetation( { scene, terrain: this.terrainData, ground: this.terrain, renderer, tier, village: this.village, rocks: this.rocks, smallBakes: this.cpuGL, bakeSlot: () => this.frameSlot(), coverage: ! this.cpuGL, leafAtlas, placed } );
+
+		};
+
+		if ( this.cpuGL ) await rocksAndPlants();
 		// (WebGL drawn on the CPU: the plants grow in once the game has started, in start(); their
 		// programs and bakes take seconds there, and a creation has 45 s to load. ((M22) With a graphics card, after the game's
 		// made, below: they're being placed meanwhile))
@@ -548,6 +557,7 @@ export class App {
 		smoothed( this.post ? this.post.samples : renderer.getContext().getContextAttributes()?.antialias ? 4 : 0 );
 		if ( this.post && ! this.cpuGL ) this.post.ask(); // ((M22) their programs, made meanwhile)
 		this.smoothing = this.post && ! this.cpuGL ? new Smoothing( ( n ) => smoothed( this.post.samples = n ) ) : null;
+		if ( ! this.cpuGL ) await rocksAndPlants();
 		this.player = new Player( { camera, input: this.input, terrain: this.terrainData, colliders: this.colliders, query: this.query, boat: this.boatCtl } );
 		this.player.rocks = this.rocks; // ((M15) the sea caves' roofs to walk on)
 		// ((M13) the wind you stand in, in the gusts the sea shows: a hurricane's pushes you along)
