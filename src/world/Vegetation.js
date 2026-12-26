@@ -124,7 +124,7 @@ export class Vegetation {
 	// smallBakes: the leaf atlas and the impostors baked at half size (WebGL drawn on the CPU).
 	// bakeSlot: () => a promise that resolves when a bake may draw (the app's: a frame without the
 	// world, so no frame counts both; by default the next task)
-	constructor( { scene, terrain, renderer, tier = 'low', ground = null, village = null, rocks = null, smallBakes = false, bakeSlot = null, coverage = false } ) {
+	constructor( { scene, terrain, renderer, tier = 'low', ground = null, village = null, rocks = null, smallBakes = false, bakeSlot = null, coverage = false, leafAtlas = null } ) {
 
 		this.scene = scene;
 		this.terrain = terrain;
@@ -135,6 +135,7 @@ export class Vegetation {
 		this.tier = TIERS[ tier ] ? tier : 'low';
 		this.cfg = TIERS[ this.tier ];
 		this.smallBakes = smallBakes;
+		this.leafAtlas = leafAtlas; // ((M22) made and its program asked for already: its bake's, and the impostors', are left to bakes)
 		this.coverage = coverage; // ((v2.10.0) the leaves' edges anti-aliased: VegMaterials' coverage)
 		this.bakeSlot = bakeSlot || ( () => new Promise( ( resolve ) => setTimeout( resolve, 0 ) ) );
 		this.ready = false;
@@ -223,7 +224,8 @@ export class Vegetation {
 
 		// materials: one per LOD level (factories take the level's LOD window uniform)
 		const plantMat = ( lodRange ) => this._keep( vegMaterial( PLANT_LEAF, lodRange, this ) );
-		this.leafAtlas = new LeafAtlas( this.smallBakes ? { size: 512 } : {} );
+		const later = !! this.leafAtlas;
+		if ( ! later ) this.leafAtlas = new LeafAtlas( this.smallBakes ? { size: 512 } : {} );
 		const canopyDef = canopyMaterialDef( this.leafAtlas );
 		const canopyMat = ( lodRange ) => this._keep( vegMaterial( canopyDef, lodRange, this ) );
 		uCanopyNear.value.set( cfg.treeNear, cfg.shrubNear );
@@ -369,6 +371,21 @@ export class Vegetation {
 		};
 		this.timings.build = performance.now() - slice;
 		performance.mark( 'part: plants built' );
+		if ( ! later ) await this.bakes();
+		else this.atlas.ask( this.renderer );
+
+		this.group.updateMatrixWorld( true );
+		this.scene.add( this.group );
+		this.ready = true;
+		this.timings.longestSlice = Math.max( longest, this.timings.build, this.timings.leafBake || 0, this.timings.impostorBake || 0 );
+		this.timings.total = performance.now() - t0;
+
+	}
+
+	// the leaves' and the far crowns' pictures. ((M22) With a graphics card at the end of the load, once their programs are
+	// made: App.init)
+	async bakes() {
+
 		// (each bake's drawing in a slot of its own: bakeSlot)
 		await this.bakeSlot();
 
@@ -391,12 +408,6 @@ export class Vegetation {
 		this.timings.impostorBake = Math.max( this.timings.impostorBake, performance.now() - tb );
 		this.bakeMaterials.albedo.dispose();
 		this.bakeMaterials.normal.dispose();
-
-		this.group.updateMatrixWorld( true );
-		this.scene.add( this.group );
-		this.ready = true;
-		this.timings.longestSlice = Math.max( longest, this.timings.build, this.timings.leafBake, this.timings.impostorBake );
-		this.timings.total = performance.now() - t0;
 
 	}
 

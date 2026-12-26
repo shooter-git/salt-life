@@ -703,6 +703,7 @@ export class VillageTextures {
 	// then the passes are drawn; the GPU runs them while the game keeps loading. slot: a promise for a
 	// frame of each set's own (after the start: App.frameSlot), or all of them at once; ready: once the
 	// programs are compiled, their first use before they're drawn (App.useNewPrograms)
+	// ((M22) asked for already, if ask was called: only waited for)
 	async bake( renderer, { slot = null, ready = null } = {} ) {
 
 		if ( this.baked ) return;
@@ -710,6 +711,14 @@ export class VillageTextures {
 		const t0 = performance.now();
 		await this._bake( renderer, this.jobs, { slot, ready } );
 		this.bakeMs = performance.now() - t0;
+
+	}
+
+	// (M22) the programs asked for now, for bake to draw with later: with a graphics card at the start of the load, made in the
+	// background while the island's built, not waited for there and then
+	ask( renderer ) {
+
+		if ( ! this.baked && ! this._asked ) this._asked = this._passes( renderer, this.jobs );
 
 	}
 
@@ -761,8 +770,8 @@ export class VillageTextures {
 
 	}
 
-	// the sets of `jobs`, rendered (bake, ensure)
-	async _bake( renderer, jobs, { slot = null, ready = null } = {} ) {
+	// the passes of `jobs`' sets, their programs asked for ( `made`: once they are)
+	_passes( renderer, jobs ) {
 
 		const camera = new THREE.Camera();
 		const tri = new THREE.BufferGeometry();
@@ -790,7 +799,18 @@ export class VillageTextures {
 		} );
 
 		const deriveScene = quad( derive ), copyScene = quad( copy );
-		await Promise.all( [ ...steps.map( ( s ) => s.scene ), deriveScene, copyScene ].map( ( s ) => renderer.compileAsync( s, camera ) ) );
+		const made = Promise.all( [ ...steps.map( ( s ) => s.scene ), deriveScene, copyScene ].map( ( s ) => renderer.compileAsync( s, camera ) ) );
+		return { camera, tri, derive, copy, steps, deriveScene, copyScene, made };
+
+	}
+
+	// the sets of `jobs`, rendered (bake, ensure)
+	async _bake( renderer, jobs, { slot = null, ready = null } = {} ) {
+
+		const asked = jobs === this.jobs && this._asked || this._passes( renderer, jobs );
+		this._asked = null;
+		const { camera, tri, derive, copy, steps, deriveScene, copyScene, made } = asked;
+		await made;
 		if ( ready ) await ready();
 		performance.mark( 'part: village shaders' ); // ((M22) App's part)
 

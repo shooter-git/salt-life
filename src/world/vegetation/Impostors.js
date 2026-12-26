@@ -120,6 +120,21 @@ export class ImpostorAtlas {
 
 	}
 
+	// (M22) their programs asked for now, for bakeSteps to draw with later (App.askForBakes)
+	ask( renderer ) {
+
+		if ( this._made || this.baked ) return;
+		const camera = new THREE.Camera();
+		const { scene, meshes } = this._made = this._bakeScene();
+		for ( const mat of [ this.bakeMaterials.albedo, this.bakeMaterials.normal ] ) {
+
+			for ( const m of meshes ) m.material = mat;
+			renderOffscreen( renderer, this.rtA, ( r ) => r.compile( scene, camera ) );
+
+		}
+
+	}
+
 	// Renders both atlases with the renderer: one orthographic view of the whole atlas plane (cells
 	// in radius units), one render per atlas (three then builds its mipmaps). A generator: yields
 	// between the two atlases, so a caller can spread the work over two tasks.
@@ -130,19 +145,8 @@ export class ImpostorAtlas {
 		camera.lookAt( 0, 0, - 1 );
 		camera.updateMatrixWorld();
 		camera.updateProjectionMatrix();
-		const scene = new THREE.Scene();
-		const meshes = [];
-		for ( const g of this.groups ) g.variants.forEach( ( geo, vi ) => {
-
-			const mats = this._frameMatrices( g, vi );
-			const mesh = new THREE.InstancedMesh( geo, this.bakeMaterials.albedo, mats.length );
-			mats.forEach( ( m, k ) => mesh.setMatrixAt( k, m ) );
-			mesh.frustumCulled = false;
-			scene.add( mesh );
-			meshes.push( mesh );
-
-		} );
-		scene.updateMatrixWorld( true );
+		const { scene, meshes } = this._made || this._bakeScene();
+		this._made = null;
 
 		let first = true;
 		for ( const [ rt, mat ] of [ [ this.rtA, this.bakeMaterials.albedo ], [ this.rtB, this.bakeMaterials.normal ] ] ) {
@@ -156,6 +160,26 @@ export class ImpostorAtlas {
 
 		for ( const m of meshes ) m.dispose();
 		this.baked = true;
+
+	}
+
+	// every crown, from every side it's drawn from
+	_bakeScene() {
+
+		const scene = new THREE.Scene();
+		const meshes = [];
+		for ( const g of this.groups ) g.variants.forEach( ( geo, vi ) => {
+
+			const mats = this._frameMatrices( g, vi );
+			const mesh = new THREE.InstancedMesh( geo, this.bakeMaterials.albedo, mats.length );
+			mats.forEach( ( m, k ) => mesh.setMatrixAt( k, m ) );
+			mesh.frustumCulled = false;
+			scene.add( mesh );
+			meshes.push( mesh );
+
+		} );
+		scene.updateMatrixWorld( true );
+		return { scene, meshes };
 
 	}
 

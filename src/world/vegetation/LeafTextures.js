@@ -94,8 +94,17 @@ vec4 vegLeafSample( vec2 st, float tile ) {
 
 	}
 
-	// renders the atlas into its render target (a fullscreen triangle pair; mipmaps by three)
-	bake( renderer ) {
+	// (M22) its program asked for now, for bake to draw with later (App.askForBakes)
+	ask( renderer ) {
+
+		if ( this._asked || this.baked ) return;
+		this._asked = this._pass();
+		renderOffscreen( renderer, this.rt, ( r ) => r.compile( this._asked.scene, _camera ) );
+
+	}
+
+	// what draws the atlas
+	_pass() {
 
 		const px = 1 / ( this.size / 2 ); // texel size in tile uv
 		// 2 x 2 supersampling, except in a smaller atlas (WebGL drawn on the CPU): the program is a
@@ -158,6 +167,15 @@ ${ body }
 		quad.frustumCulled = false;
 		const scene = new THREE.Scene();
 		scene.add( quad );
+		return { scene, quad, material };
+
+	}
+
+	// renders the atlas into its render target (a fullscreen triangle pair; mipmaps by three)
+	bake( renderer ) {
+
+		const { scene, quad, material } = this._asked || this._pass();
+		this._asked = null;
 		renderOffscreen( renderer, this.rt, ( r ) => r.render( scene, _camera ) );
 		quad.geometry.dispose();
 		material.dispose();
