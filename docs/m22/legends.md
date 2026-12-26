@@ -114,6 +114,7 @@ How big each is is judgement: the big kinds' are under the all-tackle records as
 
 ## Checked
 
+- **Two real games** (`tools/two-players/legends.mjs`): one player's Canary is told of by name on the other's, is the golden one on her line there, and is done in her log and not in his. A guest's own, off a rod of the boat they're riding, is by reading only.
 - **`test/legends.mjs`**, for all 41: its circle is water its kind lives in, on the real island and seabed, as deep as how it's taken goes, and no further than its least boat; its season, hours, tide, moon and weather come together at least six hours a year and never more than 40 days apart, over ten island years; its kind feeds then and isn't scarce or closed; each bait's one it takes, on one of its ways; the gear's sold, for that boat; a careful hand lands it on that gear three times in four or more; the look comes back out of the seed; and what's said has the row's own facts in it and no other season or hour. Then all of them told of, narrowed down, lost once, met again, had and paid for with the save read back at every step, two older copies of the game trying to be paid as well, and nonsense in a save.
 - **Played in the real game, on the graphics card, by its own keys and mouse**, the clock and the place scripted and not the catch:
 
