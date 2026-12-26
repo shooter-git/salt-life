@@ -680,7 +680,7 @@ export class LegendHunt {
 
 		const id = info.species, L = LEGENDS[ id ], d = this.H.done[ id ], who = info.legendOf.charAt( 0 ).toUpperCase() + info.legendOf.slice( 1 );
 		const where = [ info.place ? placeName( info.place ) : '', d && d.day !== null ? `day ${ d.day }` : '' ].filter( Boolean ).join( ', ' );
-		const kept = FISH[ id ].protected ? ' Let go alive, as it must be.' : info.kept || info.legendView ? '' : info.why === 'legend' ? ' Let go: nobody\'d cut that one up for bait.' : ' It goes back.';
+		const kept = FISH[ id ].protected ? ' Let go alive, as it must be.' : info.kept || info.legendView ? '' : info.why === 'legend' ? ' Let go: nobody\'d cut that one up for bait.' : this.game.state.roomFor( info ) ? '' : ' It goes back.';
 		return `<b>${ L.name }</b>${ where ? `, ${ where }` : '' }. ${ L.line }${ kept } ${ d && d.paid ? `${ who } paid you $${ L.pays } for it.` : `${ who } will want to hear: there's <b>$${ L.pays }</b> in it.` }`;
 
 	}
