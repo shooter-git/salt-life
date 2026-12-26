@@ -1,4 +1,4 @@
-import { Box3, BufferGeometry, Color, DoubleSide, Euler, Group, Matrix4, Mesh, Vector3 } from '../engine/index.js';
+import { Box3, BufferGeometry, Color, DoubleSide, Euler, Group, Matrix4, Mesh, Sphere, Vector3 } from '../engine/index.js';
 import { mulberry32 } from '../util/Noise.js';
 import { Builder, Batch, setGeometryDetail } from './village/GeoBuilder.js';
 import { createVillageMaterials, ROOF_HOLES, THATCH_HOLES } from './village/VillageMaterials.js';
@@ -11,6 +11,7 @@ import { buildPier, PIER } from './Pier.js';
 import { pieceState, GONE, TARP, NEW } from '../game/StormDamage.js';
 import { G } from '../core/Globals.js';
 import { COVER } from './Cover.js';
+import { biggestFirst } from './SmallThings.js';
 import { hiddenBox } from './SightLine.js';
 import {
 	InstancedProps, Rand, lin, C, WOOD, rowboat, netRack, fishRack, fence, laundryLine, oar, buoy,
@@ -67,6 +68,63 @@ const ROOFS = {
 const CURTAINS = [ lin( 0xe8d6b0 ), lin( 0xd98c7a ), lin( 0x9cc0d8 ), lin( 0xf0e8d8 ), lin( 0xc9d89a ) ];
 
 const _lanternEuler = new Euler();
+
+// (M22) a range of a geometry's triangles put in order of where they are, halved along its longer side until a piece has no more
+// than CHUNK of them -> each piece's range and box ({ start, count, box }). Small ranges are left whole
+const CHUNK = 9000; // triangles
+function chunkRanges( geometry, { start, count } ) {
+
+	if ( count / 3 <= CHUNK * 1.5 ) return [ { start, count } ];
+	const I = geometry.index.array, P = geometry.attributes.position.array, n = count / 3;
+	const mid = new Float32Array( n * 2 );
+	for ( let t = 0; t < n; t ++ ) for ( let k = 0; k < 3; k ++ ) {
+
+		const v = I[ start + t * 3 + k ] * 3;
+		mid[ t * 2 ] += P[ v ] / 3;
+		mid[ t * 2 + 1 ] += P[ v + 2 ] / 3;
+
+	}
+
+	const pieces = [];
+	const halve = ( list ) => {
+
+		if ( list.length <= CHUNK ) return void pieces.push( list.sort() ); // (in the order they were in)
+		const lo = [ Infinity, Infinity ], hi = [ - Infinity, - Infinity ];
+		for ( const t of list ) for ( let a = 0; a < 2; a ++ ) {
+
+			lo[ a ] = Math.min( lo[ a ], mid[ t * 2 + a ] );
+			hi[ a ] = Math.max( hi[ a ], mid[ t * 2 + a ] );
+
+		}
+
+		const a = hi[ 0 ] - lo[ 0 ] > hi[ 1 ] - lo[ 1 ] ? 0 : 1;
+		list.sort( ( s, t ) => mid[ s * 2 + a ] - mid[ t * 2 + a ] );
+		const half = list.length >> 1;
+		halve( list.slice( 0, half ) );
+		halve( list.slice( half ) );
+
+	};
+
+	halve( Uint32Array.from( { length: n }, ( _, t ) => t ) );
+	const was = I.slice( start, start + count ), v = new Vector3();
+	let at = start;
+	return pieces.map( ( list ) => {
+
+		const box = new Box3(), from = at;
+		for ( const t of list ) for ( let k = 0; k < 3; k ++ ) {
+
+			const i = was[ t * 3 + k ];
+			I[ at ++ ] = i;
+			box.expandByPoint( v.fromArray( P, i * 3 ) );
+
+		}
+
+		return { start: from, count: at - from, box };
+
+	} );
+
+}
+
 
 export class Village {
 
@@ -697,14 +755,16 @@ export class Village {
 		const shared = opaque.build();
 		const total = shared.index.count;
 		const meshes = [];
-		for ( const key in ranges ) {
+		// ((M22) low: the wood and the hard parts, most of the village's triangles, in pieces by where they are, each of them culled
+		// by itself: from in among the houses half of it's behind you. The same buffers, a call for each piece: chunkRanges)
+		const drawn = Object.entries( ranges ).flatMap( ( [ key, r ] ) => this.tier === 'low' ? chunkRanges( shared, r ).map( ( c ) => [ key, c ] ) : [ [ key, r ] ] );
+		for ( const [ key, r ] of drawn ) {
 
 			const geo = new BufferGeometry();
 			for ( const name in shared.attributes ) geo.setAttribute( name, shared.attributes[ name ] );
 			geo.setIndex( shared.index );
-			geo.boundingBox = shared.boundingBox;
-			geo.boundingSphere = shared.boundingSphere;
-			const r = ranges[ key ];
+			geo.boundingBox = r.box || shared.boundingBox;
+			geo.boundingSphere = r.box ? r.box.getBoundingSphere( new Sphere() ) : shared.boundingSphere;
 			geo.setDrawRange( r.start, r.count );
 			const mesh = new Mesh( geo, mats[ key ] );
 			mesh.name = 'village_' + key;
@@ -735,6 +795,8 @@ export class Village {
 
 			}
 
+			// ((M22) and each piece's things in order of size, so the smallest aren't drawn from far off: SmallThings, App.farSight)
+			if ( r.box ) mesh.userData.cuts = { all: r.count, sizes: biggestFirst( shared.index.array, shared.attributes.position.array, r.start, r.count ) };
 			meshes.push( mesh );
 
 		}
@@ -799,7 +861,7 @@ export class Village {
 		const box = new Box3();
 		for ( const mesh of meshes ) {
 
-			mesh.geometry.computeBoundingBox();
+			if ( ! mesh.geometry.boundingBox ) mesh.geometry.computeBoundingBox(); // ((M22) a piece's is its own)
 			box.union( mesh.geometry.boundingBox );
 
 		}

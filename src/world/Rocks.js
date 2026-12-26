@@ -139,7 +139,7 @@ export class Rocks {
 		// far, one of it; among the rocks for the rest (the rain's rock cover, the debris kept off it))
 		this.overhangs.forEach( ( o, k ) => {
 
-			const r = { x: o.x, y: o.y, z: o.z, size: 4, sy: ( o.top - o.y ) / 4, style: ROCK_STYLES.length + k, matrix: o.matrix, radius: o.radius, overhang: o.site.kind };
+			const r = { x: o.x, y: o.y, z: o.z, size: 4, sy: ( o.top - o.y ) / 4, style: ROCK_STYLES.length + k, matrix: o.matrix, radius: o.radius, overhang: o.site.kind, top: o.top };
 			this.instances.push( r );
 			bucket( [ r ], o.geometry, o.geometry, `rocks-overhang-${ o.site.kind }` );
 
@@ -724,6 +724,21 @@ float rockBayer4( vec2 pixel ) {
 
 	// ------------------------------------------------------------------ per frame
 
+	// (M22) low: the sea caves, on the coast the far side of the mountain from the village and some 55,000 triangles between
+	// them, not drawn while the ground's in the way of all of them (App.farSight)
+	updateSight( hiddenFrom ) {
+
+		for ( const b of this.buckets ) for ( const r of b.members ) if ( r.overhang === 'seacave' ) {
+
+			const R = r.radius, hidden = hiddenFrom( { min: { x: r.x - R, z: r.z - R }, max: { x: r.x + R, y: r.top, z: r.z + R } } );
+			if ( hidden === !! r.hidden ) continue;
+			r.hidden = hidden;
+			this._lastCam.set( Infinity, 0, 0 ); // (picked again)
+
+		}
+
+	}
+
 	update( camera ) {
 
 		const cam = camera.getWorldPosition( this._tmpV || ( this._tmpV = new THREE.Vector3() ) );
@@ -741,6 +756,7 @@ float rockBayer4( vec2 pixel ) {
 			const nl = b.near.geometry.attributes.iLod, fl = b.far.geometry.attributes.iLod;
 			for ( const r of b.members ) {
 
+				if ( r.hidden ) continue;
 				sph.center.set( r.x, r.y, r.z );
 				sph.radius = r.radius;
 				// keep shadow casters just outside the view a little longer

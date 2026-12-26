@@ -98,6 +98,8 @@ import { Together } from './together/Together.js';
 import { fitStats } from './together/BoatCopies.js';
 import { BoatLamps } from './world/boat/BoatLamps.js';
 import { createGameUI } from './ui/GameUI.js';
+import { hiddenBox } from './world/SightLine.js';
+import { drawnAt } from './world/SmallThings.js';
 import { PostChain } from './post/PostChain.js';
 import { Pixels } from './post/Pixels.js';
 import { Smoothing } from './post/Smoothing.js';
@@ -1042,6 +1044,7 @@ export class App {
 		this.terrain.update( this.camera, this.camera.position.y > this.cameraWaterHeight + 0.6 ? this.waves.reachOf( ...this.waves.sea ) : null );
 		this.village.update( dt );
 		this.village.updateSight( dt, this.camera, this._groundAt || ( this._groundAt = ( x, z ) => this.terrainData.heightAt( x, z ) ) );
+		if ( this.tier === 'low' ) this.farSight( dt );
 		this.rocks.update( this.camera );
 		if ( this.debris ) this.debris.update( this.camera );
 		// ((M15) beachcombing's finds and the north beach's wrack line, once the beach's debris materials are made)
@@ -2494,6 +2497,29 @@ export class App {
 		const r = this.renderer, size = r.getSize( _size ), ratio = r.getPixelRatio();
 		const pixels = size.x * size.y * ratio * ratio;
 		if ( pixels > CPU_PIXELS ) r.setPixelRatio( ratio * Math.sqrt( CPU_PIXELS / pixels ) );
+
+	}
+
+	// (M22) low: the sea caves and the wreck, on the far coasts, left out while the mountain's between you and all of them, as the
+	// village is from the north shore (Village.updateSight): from the beach and the pier they were 80,000 triangles of what a
+	// phone drew, and past its budget
+	farSight( dt ) {
+
+		if ( ( this._farSightT = ( this._farSightT || 0 ) - dt ) > 0 ) return;
+		this._farSightT = 0.5;
+		const c = this.camera.position, ground = this._groundAt || ( this._groundAt = ( x, z ) => this.terrainData.heightAt( x, z ) );
+		const hidden = ( box ) => hiddenBox( ground, c.x, c.y, c.z, box );
+		this.rocks.updateSight( hidden );
+		const w = this.wreck;
+		// (and what's too small to see from here of the village and what's lying about it: world/SmallThings.js)
+		for ( const list of [ this.village.meshes, this.debris ? this.debris.meshes : [] ] ) for ( const m of list ) {
+
+			const cuts = m.userData.cuts;
+			if ( cuts ) m.geometry.drawRange.count = drawnAt( cuts.sizes, m.geometry.boundingBox.distanceToPoint( c ), cuts.all );
+
+		}
+
+		if ( w ) w.group.visible = ! hidden( w.sightBox || ( w.sightBox = new THREE.Box3().setFromObject( w.group ) ) );
 
 	}
 
