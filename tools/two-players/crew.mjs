@@ -725,6 +725,8 @@ if ( PART === 'orders' ) {
 	await frames( owner.game, 6 );
 	const buoy = await owner.game.evaluate( () => { const N = window.__app.game.hands.now(); return N.buoy && { m: + N.buoy.m.toFixed( 1 ), port: N.buoy.port }; } );
 	note( 'her buoy, as he sees it:', JSON.stringify( buoy ) );
+	// (him drawn on Sam's game, once its traders' looks are in: minutes after the start, on a CPU)
+	await until( guest.game, `${ other }.boat && ${ other }.boat.userData.mate && ${ other }.boat.userData.mate.where === 'cockpit' && ${ other }.boat.userData.mate.character`, 300000 ).catch( () => {} );
 	// (Sam looks on from the other side of her deck, aft)
 	await guest.game.evaluate( () => { const p = window.__app.player; p.deckPos.set( 0.35, window.__app.player.boat.model.lines.deckY, - 2.5 ); p.deckVel.set( 0, 0, 0 ); p.deckYaw = - 0.75; p.pitch = - 0.1; } );
 	await press( guest, 'KeyO', 2 );

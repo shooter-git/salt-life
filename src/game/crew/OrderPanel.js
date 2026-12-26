@@ -21,17 +21,24 @@ const CSS = /* css */`
 .op-pick span { flex: 1; text-align: center; font-family: var(--tw-mono); font-size: var(--tw-fs-md); color: var(--tw-sun); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .op-pick button { flex: none; display: grid; place-items: center; width: calc(40 * var(--tw-u)); min-height: calc(30 * var(--tw-u)); padding: 0; font: 700 var(--tw-fs-lg) var(--tw-font); color: var(--tw-ink); background: var(--tw-fill-2); border: 0; border-radius: 999px; cursor: pointer; }
 .op-pick button[disabled] { opacity: 0.35; }
-.op-line { position: absolute; left: var(--tw-edge); top: var(--tw-edge); max-width: min(46vw, calc(330 * var(--tw-u))); padding: var(--tw-2) var(--tw-3); border-radius: var(--tw-r-lg); font: 500 var(--tw-fs-md) var(--tw-font); color: var(--tw-ink);
+/* (All the Spaces' own menu has the corner's 56 px) */
+.op-line { position: absolute; left: calc(56px + var(--tw-2)); top: var(--tw-edge); max-width: min(46vw, calc(330 * var(--tw-u))); padding: var(--tw-2) var(--tw-3); border-radius: var(--tw-r-lg); font: 500 var(--tw-fs-md) var(--tw-font); color: var(--tw-ink);
 	opacity: 0; visibility: hidden; transition: opacity var(--tw-med) var(--tw-ease), visibility 0s linear 300ms; pointer-events: none; }
 .op-line.is-on { opacity: 1; visibility: visible; transition: opacity var(--tw-med) var(--tw-ease); }
 .op-line small { display: block; color: var(--tw-ink-3); font-size: var(--tw-fs-sm); }
 .op-line b { margin-left: 0.35em; font-family: var(--tw-mono); font-weight: 600; color: var(--tw-aqua); white-space: nowrap; }
 .op-line.is-held b { color: var(--tw-sun); }
 .op-line button { display: none; }
-html.is-touch .op-line { top: calc(var(--tw-edge) + 64px); }
-/* (a phone's sounder and finder screens, up in that corner, below it) */
-@media (orientation: landscape) { html.is-touch .tw-root:has(.op-line.is-on) .bm-screen, html.is-touch .tw-root:has(.op-line.is-on) .do-screen { top: calc(var(--tw-edge) + 64px + 84 * var(--tw-u)); } }
+/* a phone: where a tip goes, under the purse or the corner menu, clear of the screen's edges; a tip, or a fight, has the place first */
+html.is-touch .op-line { left: var(--gm-l); top: var(--gm-top); max-width: calc(100vw - 3 * var(--tw-edge) - var(--gm-map) - var(--portal-safe-left, 0px) - var(--portal-safe-right, 0px)); }
 html.is-touch .op-line.is-on button { display: block; margin-top: var(--tw-1); pointer-events: auto; }
+html.is-touch .tw-root:has(.gm-coach.is-on, .gm-fight.is-on) .op-line { visibility: hidden; }
+@media (orientation: landscape) {
+	html.is-touch .op-line { top: calc(64px + var(--portal-safe-top, 0px)); max-width: min(calc(300 * var(--tw-u)), 40vw); }
+	/* (her sounder's and finder's screens, up there too, go below it) */
+	html.is-touch .tw-root:has(.op-line.is-on) :is(.bm-screen, .do-screen) { top: calc(64px + var(--portal-safe-top, 0px) + 96 * var(--tw-u)); }
+}
+@media (max-width: 380px) { .op-pick span { font-size: var(--tw-fs-sm); } html.is-touch .op-pick button { width: calc(36 * var(--tw-u)); } }
 .tw-root:has(.gm-catch.is-on) .op-line, .tw-root:has(.gm-panel.is-open) .op-line { visibility: hidden; }
 @media (max-height: 500px) { .op-row { padding: var(--tw-1) var(--tw-2); } .op-row small { font-size: var(--tw-fs-xs); } }
 `;

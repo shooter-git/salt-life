@@ -1050,8 +1050,9 @@ export class TrapWork {
 
 			}
 
-			// ((M22) her hand stacks it, emptied, if you're not there to)
-			if ( j.hand && ! j.card && ! ( j.queue && j.queue.length ) && ( j.idle = ( p.mode === 'deck' && Math.hypot( p.deckPos.x - this.at.stand.x, p.deckPos.z - this.at.stand.z ) < STAND_M ? 0 : ( j.idle || 0 ) + dt ) ) > 2.5 ) {
+			// ((M22) her hand stacks it, emptied: at once if you're not at her rail, a while on if you are, to bait it first)
+			const near = p.mode === 'deck' && Math.hypot( p.deckPos.x - this.at.stand.x, p.deckPos.z - this.at.stand.z ) < STAND_M;
+			if ( j.hand && ! j.card && ! ( j.queue && j.queue.length ) && ( j.idle = ( j.idle || 0 ) + dt * ( near ? 0.2 : 1 ) ) > 2.5 ) {
 
 				j.phase = 'stack';
 				j.t = 0;
