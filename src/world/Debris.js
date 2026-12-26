@@ -1,3 +1,4 @@
+import { biggestFirst } from './SmallThings.js';
 import { Group, BufferGeometry, BufferAttribute, Mesh, Sphere, Box3, Vector3 } from '../engine/index.js';
 import { releaseGeometry } from '../core/ReleaseAfterUpload.js';
 import { geometryDetail } from './village/GeoBuilder.js';
@@ -254,6 +255,8 @@ export class Debris {
 		mesh.name = name;
 		mesh.receiveShadow = true;
 		mesh.castShadow = false;
+		// ((M22) low: in order of size, the smallest left out from far off: SmallThings, App.farSight)
+		if ( this.tier === 'low' && name !== 'debris_nets' ) mesh.userData.cuts = { all: range.count, sizes: biggestFirst( g.index.array, g.attributes.position.array, range.start, range.count ) };
 		area.meshes.push( mesh );
 		this.meshes.push( mesh );
 		return mesh;

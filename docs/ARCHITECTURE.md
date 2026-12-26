@@ -11,6 +11,13 @@ Salt Life is [Tidewater](https://github.com/dgreenheck/tidewater) rebuilt as an 
 `src/main.js` connects to All the Spaces (`connect()` from `@allthespaces/portal`), then hands the portal to `App`, which it loads alongside (`import()`: most of the download). On its own (`pnpm dev`, GitHub Pages) there's no veil from the app, so `src/ui/LoadingVeil.js` puts one up at once, follows the same stages and lifts at the start; it also picks the device's tier, as All the Spaces would:
 
 1. `App.init(progress)` builds the island behind the loading veil, reporting each stage (`portal.progress`, and a `performance.mark('load: …')` for profiles).
+
+   (M22) With a graphics card ([load-time.md](load-time.md)):
+   - **Shaders are asked for as their part's made** (`App.askForShaders`, `askForShadows`, `PostChain.ask`, `VillageTextures.ask`, `LeafAtlas.ask`, `Environment.ahead`), and the driver makes them in the background while the processor goes on. Nothing waits for one until the end (`programsReady`), and the load's first frame only places things (`App._placing`): drawing it made every program one after another. What's asked for early has to be written as it'll be drawn: lit and wet (`lightUp`), with the sky's reflections there (`Environment.ahead`), and on high for the post chain's buffer (`compileForTheChain`). One that isn't is made twice. To check: count `linkProgram`'s calls, and compare the sources of any two of a name.
+   - **What isn't in your hands or falling** (`holdForLater`: the rod, the guns, the net, the weather's when it's dry) is asked for last and not waited for; `prepareLate` puts it in.
+   - **In workers, from the moment the village stands**: the plants (`Vegetation.place`), the shore's field (`ShoreWorker`), the overhangs' shapes (`terrain/OverhangsAsync.js`); each falls back to the page. All to the bit what the page makes. So the order's the sea, the boat, the rocks, the game, the reef and its fish alongside the plants, the animals, the debris.
+   - **Marks**: every stage and part is a `performance.mark` (`load: …`, `part: …`).
+
 2. `portal.ready()`, then `App.start()`.
 3. After the start, `App` brings in the things a person doesn't need at once, one after another:
    - the plants, where the device draws on its CPU;
@@ -70,7 +77,8 @@ Materials are three's `MeshStandardMaterial` (or `MeshPhysicalMaterial`), with G
 5. **The picture**: the frame, the shafts and the bloom added and toned in one pass, its alpha 1. Then SMAA to the canvas, for the edges samples don't reach (a texture's, a highlight's).
 
 - **Leaves** are cut out by coverage, not a hard test, wherever the drawing is multisampled (`VegMaterials`, `alphaToCoverage`: `vegEdge`, and `vegRow` for a frond's leaflets once they're thinner than a pixel). They're blended so the frame's alpha stays as it was.
-- **The samples follow the frame rate** (`post/Smoothing.js`; `test/smoothing.mjs`): 4, then 2, then none, given up when frames stay slow, before the SDK's `ResolutionGovernor` takes any of the size. They're tried again later, less and less often if it didn't hold.
+- **The samples follow the frame rate** (`post/Smoothing.js`; `test/smoothing.mjs`): 4, then 2, then none, given up when frames stay slow, before `post/Pixels.js` takes any of the size. They're tried again later, less and less often if it didn't hold.
+- **The pixels follow it too** (M22: `post/Pixels.js`; `test/pixels.mjs`), on every tier with a graphics card, aiming at 30 a second: at least 70% of the way across a 1080-line screen, or as many pixels of a bigger one (55% of a 2560 x 1319, never under half). A step down is judged by the frames' mean, once 40% of the pixels have gone: the SDK's `ResolutionGovernor` judged each by the slowest tenth, which a screen's own beat holds at 50 ms for a frame of 36 or of 48, so it put the pixels back and stayed at 16 to 20 frames a second ([load-time.md](load-time.md)).
 - **On a device that draws on its CPU** (`App.cpuGL`) there are no samples and no coverage: four times the pixels there is four times the time.
 - **The seabed too deep to be seen isn't drawn** (`Terrain.update`; `test/deep-seabed.mjs`). From above, the sea's opaque over `SEA_OPAQUE` (4.5 m) of water on every device, so the grid's nodes under that, less the waves' deepest troughs and a metre, are left out. From under the sea, or within 0.6 m over it, they're all drawn, to 40 m. What shows in the frame there before the sea's drawn is the sky's dome, a flat colour well under the horizon.
 - **The sea's grid** (`WaterSurface`: `LOD_GRID`, `LEAF`, `LEVELS`; `test/sea-origin.mjs`) costs more with samples than without: far off its triangles are thinner than a pixel, and each of a pixel's samples they cross is shaded again. So high's is 24 cells a node, not 32, on nodes of 4 m, which keeps the ten metres round you finer than they were. A wave fades out where the grid has fewer than 5 to 2.5 points to its length, so a coarser grid fades the small ones nearer.
@@ -149,6 +157,8 @@ New code that draws from world positions on the GPU takes the same care: a point
 ## What the mountain hides
 
 (M15) `world/SightLine.js` (`sightBlocked`, `hiddenBox`: the ground's heights along a line; `test/phones.mjs`), `Village.updateSight` (`App.frame`, twice a second): a part of the village (`Village.parts`: the harbour, the town, the fish camp, each with its box) isn't drawn while the ground hides all of its top from the camera, its shutters with the harbour and the town.
+
+(M22) On low, `App.farSight` (twice a second) leaves out the sea caves and the wreck the same way (80,000 triangles, from the bay all behind the mountain), and what's too small to see of the village and of what's lying about it (`world/SmallThings.js`, `test/small-things.mjs`): each mesh's things are in order of size, and those that would be under 3 pixels across from its nearest point are left off the end of what's drawn. Low's village is drawn in pieces of up to 9,000 triangles by where they are, over the same buffers, each culled by itself (`Village.js`, `chunkRanges`).
 
 ## The lighthouse
 

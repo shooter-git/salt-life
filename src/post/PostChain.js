@@ -122,6 +122,26 @@ export class PostChain {
 
 	}
 
+	// (M22) the passes' programs asked for now, made in the background while the island is: at the first frame each was asked for
+	// and waited on in turn. (But the output pass's, which three writes as it first draws)
+	ask() {
+
+		const r = this.renderer, was = r.getRenderTarget(), camera = new THREE.OrthographicCamera(), quad = new THREE.BufferGeometry();
+		for ( const [ name, n ] of [ [ 'position', 3 ], [ 'uv', 2 ] ] ) quad.setAttribute( name, new THREE.BufferAttribute( new Float32Array( 3 * n ), n ) );
+		const ask = ( target, ...materials ) => {
+
+			r.setRenderTarget( target );
+			for ( const m of materials ) if ( m ) r.compile( new THREE.Mesh( quad, m ), camera );
+
+		};
+
+		const B = this.bloom, S = this.smaa;
+		ask( this.rays, this.shafts.pass.material, B.materialHighPassFilter, ...B.separableBlurMaterials, B.compositeMaterial, S._materialEdges, S._materialWeights );
+		ask( null, S._materialBlend );
+		r.setRenderTarget( was );
+
+	}
+
 	// how many samples a pixel the world's drawn with (0: one)
 	get samples() {
 

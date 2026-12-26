@@ -1,3 +1,6 @@
+import { classicWorker } from '../core/ClassicWorker.js';
+import ScatterWorker from './vegetation/ScatterWorker.js?worker&inline';
+import { plantsInput, unpacked } from './vegetation/ScatterJob.js';
 import { asItWas } from './terrain/ChangedGround.js';
 import * as THREE from '../engine/index.js';
 import { G } from '../core/Globals.js';
@@ -41,6 +44,8 @@ const variantOf = ( seed, isShrub ) => `vegVariantOf( ${ seed }, ${ isShrub } )`
 // footprints and boardwalks are kept clear; otherwise a default boardwalk polyline is used.
 // Building takes a few hundred ms of scattering: `await init()` spreads it over several tasks and
 // bakes the leaf and impostor atlases (render targets) with the renderer.
+
+const SEED = 99; // the plants' random stream
 
 // Building footprints + boardwalk polylines from a Village instance (duck-typed).
 function villageObstacles( village ) {
@@ -124,7 +129,7 @@ export class Vegetation {
 	// smallBakes: the leaf atlas and the impostors baked at half size (WebGL drawn on the CPU).
 	// bakeSlot: () => a promise that resolves when a bake may draw (the app's: a frame without the
 	// world, so no frame counts both; by default the next task)
-	constructor( { scene, terrain, renderer, tier = 'low', ground = null, village = null, rocks = null, smallBakes = false, bakeSlot = null, coverage = false } ) {
+	constructor( { scene, terrain, renderer, tier = 'low', ground = null, village = null, rocks = null, smallBakes = false, bakeSlot = null, coverage = false, leafAtlas = null, placed = null } ) {
 
 		this.scene = scene;
 		this.terrain = terrain;
@@ -135,6 +140,8 @@ export class Vegetation {
 		this.tier = TIERS[ tier ] ? tier : 'low';
 		this.cfg = TIERS[ this.tier ];
 		this.smallBakes = smallBakes;
+		this.placed = placed; // ((M22) place's)
+		this.leafAtlas = leafAtlas; // ((M22) made and its program asked for already: its bake's, and the impostors', are left to bakes)
 		this.coverage = coverage; // ((v2.10.0) the leaves' edges anti-aliased: VegMaterials' coverage)
 		this.bakeSlot = bakeSlot || ( () => new Promise( ( resolve ) => setTimeout( resolve, 0 ) ) );
 		this.ready = false;
@@ -146,6 +153,42 @@ export class Vegetation {
 		this.grass = null;
 		this.timings = {};
 		this._camPos = new THREE.Vector3();
+
+	}
+
+	// (M22) The placing begun in a worker, before there are rocks or anything else to build the plants with, as soon as the ground's
+	// levelled and the village stands -> a promise for the constructor's `placed` (null: to be done on the page)
+	static place( { terrain, village, tier = 'low' } ) {
+
+		const cfg = TIERS[ tier ] || TIERS.low;
+		return new Promise( ( resolve, reject ) => {
+
+			const { input, transfer } = plantsInput( { terrain, obstacles: villageObstacles( village ), detail: getDetailTexture().image, seed: SEED, ferns: !! cfg.fernFade, grass: !! cfg.grass } );
+			const worker = classicWorker( ScatterWorker );
+			worker.onmessage = ( e ) => {
+
+				worker.terminate();
+				performance.mark( 'part: plants placed (worker)' );
+				if ( e.data.error ) reject( new Error( e.data.error ) );
+				else resolve( e.data.out );
+
+			};
+
+			worker.onerror = ( e ) => {
+
+				worker.terminate();
+				reject( e );
+
+			};
+
+			worker.postMessage( input, transfer );
+
+		} ).catch( ( e ) => {
+
+			console.warn( 'Vegetation: placed on the page (no worker)', e && e.message );
+			return null;
+
+		} );
 
 	}
 
@@ -177,9 +220,12 @@ export class Vegetation {
 
 		vegUniforms.vegDetail.value = getDetailTexture();
 		// ((M15) placed on the ground as it was before the sea caves' floors were cut, as the rocks are)
-		const site = new VegSite( asItWas( terrain ), villageObstacles( this.village ) );
+		// ((M22) by a worker, if it was asked for (place); here if there was none, or it failed)
+		const placed = await this.placed;
+		this.placed = null;
+		const site = placed ? null : new VegSite( asItWas( terrain ), villageObstacles( this.village ) );
 		this.site = site;
-		const recs = await run( scatterSteps( site, 99, { ferns: !! cfg.fernFade } ) );
+		const recs = placed ? unpacked( placed.plants ) : await run( scatterSteps( site, SEED, { ferns: !! cfg.fernFade } ) );
 		// ((M14) none under the rocks' overhangs or in their mouths: taken out after, so the rest are as they were)
 		if ( this.rocks ) for ( const k of Object.keys( recs ) ) if ( Array.isArray( recs[ k ] ) ) recs[ k ] = recs[ k ].filter( ( p ) => ! this.rocks.clears( p.x, p.z ) );
 		// ((M15) nor on the way over to the north beach: terrain/NorthTrail.js, its trees' trunks back from it)
@@ -189,18 +235,18 @@ export class Vegetation {
 		this.records = recs;
 		performance.mark( 'part: plants placed' ); // ((M22) App's part)
 		const t1 = performance.now();
-		const grassMask = cfg.grass ? await run( grassMaskSteps( site ) ) : null;
+		const grassMask = placed ? placed.mask : cfg.grass ? await run( grassMaskSteps( site ) ) : null;
 		// ((M15) nor on the way over's tread: its worn path, as it's not in the ground the site reads)
 		if ( grassMask ) {
 
-			const { data, res } = grassMask, t = site.terrain, texel = t.size / res;
+			const { data, res } = grassMask, t = terrain, texel = t.size / res;
 			trailTexels( res, t.origin, texel, texel * 0.75, ( i, j ) => data.fill( 0, ( j * res + i ) * 4, ( j * res + i ) * 4 + 4 ) );
 
 		}
 		// ((M14) nor any grass there, a texel about it too, so the filtering doesn't bleed in)
 		if ( grassMask && this.rocks ) {
 
-			const { data, res } = grassMask, t = site.terrain, texel = t.size / res, R = this.rocks;
+			const { data, res } = grassMask, t = terrain, texel = t.size / res, R = this.rocks;
 			for ( const o of R.overhangs ) {
 
 				const i0 = Math.floor( ( o.x - o.radius - 2 - t.origin ) / texel ), i1 = Math.ceil( ( o.x + o.radius + 2 - t.origin ) / texel );
@@ -223,7 +269,8 @@ export class Vegetation {
 
 		// materials: one per LOD level (factories take the level's LOD window uniform)
 		const plantMat = ( lodRange ) => this._keep( vegMaterial( PLANT_LEAF, lodRange, this ) );
-		this.leafAtlas = new LeafAtlas( this.smallBakes ? { size: 512 } : {} );
+		const later = !! this.leafAtlas;
+		if ( ! later ) this.leafAtlas = new LeafAtlas( this.smallBakes ? { size: 512 } : {} );
 		const canopyDef = canopyMaterialDef( this.leafAtlas );
 		const canopyMat = ( lodRange ) => this._keep( vegMaterial( canopyDef, lodRange, this ) );
 		uCanopyNear.value.set( cfg.treeNear, cfg.shrubNear );
@@ -369,6 +416,21 @@ export class Vegetation {
 		};
 		this.timings.build = performance.now() - slice;
 		performance.mark( 'part: plants built' );
+		if ( ! later ) await this.bakes();
+		else this.atlas.ask( this.renderer );
+
+		this.group.updateMatrixWorld( true );
+		this.scene.add( this.group );
+		this.ready = true;
+		this.timings.longestSlice = Math.max( longest, this.timings.build, this.timings.leafBake || 0, this.timings.impostorBake || 0 );
+		this.timings.total = performance.now() - t0;
+
+	}
+
+	// the leaves' and the far crowns' pictures. ((M22) With a graphics card at the end of the load, once their programs are
+	// made: App.init)
+	async bakes() {
+
 		// (each bake's drawing in a slot of its own: bakeSlot)
 		await this.bakeSlot();
 
@@ -391,12 +453,6 @@ export class Vegetation {
 		this.timings.impostorBake = Math.max( this.timings.impostorBake, performance.now() - tb );
 		this.bakeMaterials.albedo.dispose();
 		this.bakeMaterials.normal.dispose();
-
-		this.group.updateMatrixWorld( true );
-		this.scene.add( this.group );
-		this.ready = true;
-		this.timings.longestSlice = Math.max( longest, this.timings.build, this.timings.leafBake, this.timings.impostorBake );
-		this.timings.total = performance.now() - t0;
 
 	}
 

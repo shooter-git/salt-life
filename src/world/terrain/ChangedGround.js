@@ -34,3 +34,34 @@ export function asItWas( T ) {
 	return Object.create( U, { changedNear: { value: changedNear }, heightAt: { value: ( x, z ) => changedNear( Math.floor( ( x - o ) / t - 0.5 ), Math.floor( ( z - o ) / t - 0.5 ) ) ? U.heightAt( x, z ) : T.heightAt( x, z ) } } );
 
 }
+
+// (M22) The same ground whole, in arrays of its own, for a worker to place the plants from (vegetation/ScatterJob.js): where it's been
+// changed, what it was
+export function groundAsItWas( T ) {
+
+	const res = T.res, F = T._flats, MB = T._masksBefore;
+	const windowed = ( out, kept ) => {
+
+		const W = kept.W;
+		for ( let q = 0; q < W.changed.length; q ++ ) if ( W.changed[ q ] ) out[ ( W.j0 + Math.floor( q / W.w ) ) * res + W.i0 + q % W.w ] = kept.data[ q ];
+
+	};
+
+	// (what was kept first last: what the flats found had been changed already, some of it)
+	const heights = T.heights.slice();
+	if ( F ) windowed( heights, F.heights );
+	if ( T._uncut ) for ( const [ k, h ] of T._uncut ) heights[ k ] = h;
+	const ground = { res, texel: T.texel, origin: T.origin, size: T.size, heights };
+	for ( const name of [ 'rock', 'sand', 'path', 'gully', 'scarp' ] ) {
+
+		const a = T[ name ], was = a && MB && MB.get( a ), out = ground[ name ] = a && a.slice();
+		if ( ! was ) continue;
+		if ( was instanceof KeptMask ) windowed( out, was.kept );
+		const before = was instanceof KeptMask ? was.before : was;
+		if ( before ) for ( const [ k, v ] of before ) out[ k ] = v;
+
+	}
+
+	return ground;
+
+}

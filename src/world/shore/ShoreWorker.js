@@ -8,13 +8,14 @@ self.onmessage = ( e ) => {
 
 	try {
 
-		const { ground, swellDir, seaLevel = 0, lee = false } = e.data;
+		const { ground, swellDir, seaLevel = 0, lee = false, keep = false } = e.data;
 		const field = computeShoreField( fieldGround( ground ), { res: ground.res, swellDir, seaLevel } );
 		// ((M14) a wind sea's: its lee taken out)
 		if ( lee ) shelter( field, swellDir );
 		// ((M16) its depths stay here: nothing's solved from them, only from the island's own)
-		delete field.depth;
-		self.postMessage( { field }, [ field.data.buffer ] );
+		// ((M22) but its own, solved here too with a graphics card, as the island loads)
+		if ( ! keep ) delete field.depth;
+		self.postMessage( { field }, keep ? [ field.data.buffer, field.depth.buffer ] : [ field.data.buffer ] );
 
 	} catch ( error ) {
 

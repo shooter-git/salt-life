@@ -702,7 +702,29 @@ export function buildOverhang( site, terrain, opts ) {
 
 }
 
-export function* overhangBuild( site, terrain, { cell = 0.2, light = null, lightLater = false } = {} ) {
+// (M22) What of one takes the time, as plain arrays, for a worker to make (OverhangWorker): overhangBuild's `made`, from which it's
+// put together the same to the bit without working any of it out again
+export function overhangData( site, terrain, opts ) {
+
+	const o = buildOverhang( site, terrain, opts ), g = o.geometry;
+	return { F: o.field, light: o.light || null, waterLight: o.waterLight || null, index: g.index.array, attributes: Object.entries( g.attributes ).map( ( [ name, a ] ) => [ name, a.array, a.itemSize, a.normalized ] ) };
+
+}
+
+export const overhangTransfer = ( list ) => [ ...new Set( list.flatMap( ( m ) => [ m.F, m.index, ...m.attributes.map( ( a ) => a[ 1 ] ) ].map( ( a ) => a.buffer ) ) ) ];
+
+function geometryOf( { index, attributes } ) {
+
+	const g = new THREE.BufferGeometry();
+	for ( const [ name, array, size, normalized ] of attributes ) g.setAttribute( name, new THREE.BufferAttribute( array, size, normalized ) );
+	g.setIndex( new THREE.BufferAttribute( index, 1 ) );
+	g.computeBoundingBox();
+	g.computeBoundingSphere();
+	return g;
+
+}
+
+export function* overhangBuild( site, terrain, { cell = 0.2, light = null, lightLater = false, made = null } = {} ) {
 
 	cell *= site.cellK || 1;
 	const yaw = Math.atan2( site.toward[ 0 ], site.toward[ 1 ] ), cs = Math.cos( yaw ), sn = Math.sin( yaw );
@@ -722,11 +744,11 @@ export function* overhangBuild( site, terrain, { cell = 0.2, light = null, light
 	const sample = ( c ) => {
 
 		const n = [ 0, 1, 2 ].map( ( a ) => Math.ceil( ( hi[ a ] - lo[ a ] ) / c ) + 1 );
-		return { n, F: new Float32Array( n[ 0 ] * n[ 1 ] * n[ 2 ] ) };
+		return { n, F: made ? made.F : new Float32Array( n[ 0 ] * n[ 1 ] * n[ 2 ] ) };
 
 	};
 	const coarse = sample( cell * 3 ), { n, F } = sample( cell ), CC = cell * 3, near = cell * 6, fine = cell < 0.4;
-	for ( const [ grid, c, rough ] of [ [ coarse, CC, null ], [ { n, F }, cell, coarse ] ] ) for ( let k = 0; k < grid.n[ 2 ]; k ++ ) for ( let i = 0; i < grid.n[ 0 ]; i ++ ) {
+	for ( const [ grid, c, rough ] of made ? [] : [ [ coarse, CC, null ], [ { n, F }, cell, coarse ] ] ) for ( let k = 0; k < grid.n[ 2 ]; k ++ ) for ( let i = 0; i < grid.n[ 0 ]; i ++ ) {
 
 		// (a column a slice; another's build may have run between them)
 		yield;
@@ -743,11 +765,11 @@ export function* overhangBuild( site, terrain, { cell = 0.2, light = null, light
 
 	}
 
-	const geometry = yield* overhangMesh( F, lo, n, cell );
+	const geometry = made ? geometryOf( made ) : yield* overhangMesh( F, lo, n, cell );
 	// ((M14) each vertex's flow, for its shading: the flow's own tone (-1..1), and how near its top's crust
 	// it is (0..1), where the lava cooled frothy and rusted)
-	const P = geometry.attributes.position, flow = new Float32Array( P.count * 2 ), bs = shape.basalt;
-	for ( let q = 0; q < P.count; q ++ ) {
+	const P = geometry.attributes.position, flow = made ? null : new Float32Array( P.count * 2 ), bs = shape.basalt;
+	if ( flow ) for ( let q = 0; q < P.count; q ++ ) {
 
 		if ( q % 1000 === 999 ) yield;
 		const yy = flowY( P.getX( q ), P.getY( q ), P.getZ( q ), bs );
@@ -757,7 +779,7 @@ export function* overhangBuild( site, terrain, { cell = 0.2, light = null, light
 
 	}
 
-	geometry.setAttribute( 'flow', new THREE.BufferAttribute( flow, 2 ) );
+	if ( flow ) geometry.setAttribute( 'flow', new THREE.BufferAttribute( flow, 2 ) );
 	const matrix = new THREE.Matrix4().makeRotationY( yaw ).setPosition( site.x, y0, site.z );
 	const b = geometry.boundingSphere, c = b.center.clone().applyMatrix4( matrix );
 	// the field as sampled, anywhere in its frame (trilinear; outside it, outside the rock)
@@ -768,10 +790,19 @@ export function* overhangBuild( site, terrain, { cell = 0.2, light = null, light
 		return trilinear( F, n, fx, fy, fz );
 
 	};
-	const o = { site, geometry, matrix, yaw, y0, x: c.x, y: c.y, z: c.z, radius: b.radius, top: geometry.boundingBox.max.y + y0, at, ground, world, bounds: shape.bounds, clear: shape.clear, clearHalf: shape.clearHalf };
+	const o = { site, geometry, matrix, yaw, y0, x: c.x, y: c.y, z: c.z, radius: b.radius, top: geometry.boundingBox.max.y + y0, at, ground, world, bounds: shape.bounds, clear: shape.clear, clearHalf: shape.clearHalf, field: F };
 	// ((M15) a sea cave's light: what each place in it sees of the sky and the sunlit sea (CaveLight.js), worked
 	// out once (its finer rock takes its coarser's), its rock's faces' and the sea's in it)
-	if ( site.kind === 'seacave' && ! lightLater ) {
+	if ( made ) {
+
+		if ( made.light ) {
+
+			o.light = { ...made.light, site };
+			o.waterLight = made.waterLight;
+
+		}
+
+	} else if ( site.kind === 'seacave' && ! lightLater ) {
 
 		o.light = light || ( yield* caveLightGrid( o, shape.column ) );
 		caveLightAttribute( geometry, o.light );

@@ -34,6 +34,7 @@ const RAIN_REACHES = - 3; // m: (M14) the rocks topping out above this are those
 // ((M14) the overhangs' grids: near (the low tier's coarser) and far, m)
 const SHAPE_NEAR = 300; // (M15) m
 const OVERHANG_CELL = { near: 0.25, lite: 0.3, far: 0.5 };
+const overhangSites = ( { lazyCaves = false, coarseCaves = false } ) => [ ...OVERHANGS, ...SEA_CAVE_SITES ].map( ( site ) => ( { site, opts: { cell: OVERHANG_CELL.far * ( coarseCaves ? 2 : 1 ), lightLater: lazyCaves && site.kind === 'seacave' } } ) );
 // ((M15) a sea cave's sheltered faces: the sky's light on them this many times the world's (as the wreck's FILL);
 // the sun's thrown in off the sea and the rock, with what its walls throw on again)
 const CAVE_FILL = 10, CAVE_BOUNCE = 3.0;
@@ -44,15 +45,21 @@ const afterFrame = () => new Promise( ( resolve ) => typeof requestAnimationFram
 
 export class Rocks {
 
-	// terrain: the Terrain (its maps and detail texture shade the rocks like the ground's rock).
-	// castShadow: the near LOD (rocks within ~60-80 m) casts shadow-map shadows; far rocks never do.
+	// (M22) the overhangs' and the sea caves' first shapes, two thirds of what the rocks take to make, for a worker to make while the
+	// page makes the ground's maps (terrain/OverhangsAsync.js) and the constructor to be given as `made`
+	static overhangSites( options ) {
+
+		return overhangSites( options );
+
+	}
+
 	// lite: the low tier's cheaper surface (no triplanar detail).
 	// lazyCaves: (M15) the low tier: the overhangs' and the sea caves' near shapes (and the caves' light) made only once
 	// you're near one (overhangsNear): the caves are on the far side of the island from where you start, some 20 MB of
 	// the 150 of script memory it's allowed, and more while they're made.
 	// coarseCaves: (M15) a device that draws on its CPU: every overhang's far shape twice as coarse too, an eighth of
 	// the cells to make in the load.
-	constructor( { scene, terrain, village = null, colliders = null, seed = 4242, castShadow = true, lite = false, lazyCaves = false, coarseCaves = false } ) {
+	constructor( { scene, terrain, village = null, colliders = null, seed = 4242, castShadow = true, lite = false, lazyCaves = false, coarseCaves = false, made = null, make = null } ) {
 
 		this.scene = scene;
 		this.terrain = terrain;
@@ -77,8 +84,11 @@ export class Rocks {
 		// ((M14) and the overhangs to shelter under, placed by hand (terrain/Overhangs.js): made coarse now
 		// (their far shape, and from it what's in the way of standing under them), their near shape after the
 		// start (refineOverhangs); the scattered rocks where they stand taken away, the rest as they were)
-		this.overhangs = [ ...OVERHANGS, ...SEA_CAVE_SITES ].map( ( site ) => buildOverhang( site, this.terrainData, ( { cell: OVERHANG_CELL.far * ( coarseCaves ? 2 : 1 ), lightLater: lazyCaves && site.kind === 'seacave' } ) ) );
+		// ((M22) made: their shapes, made in a worker already)
+		this.overhangs = overhangSites( { lazyCaves, coarseCaves } ).map( ( { site, opts }, k ) => buildOverhang( site, this.terrainData, { ...opts, made: made && made[ k ] } ) );
+		for ( const o of this.overhangs ) o.field = null; // ((M22) a worker's to hand over: here its `at` reads it, and lets it go with it)
 		this.lazyCaves = lazyCaves;
+		this.make = made && ! lazyCaves ? make : null; // ((M22) what makes their near shapes too, off the page: refineOverhangs)
 		this.instances = this.instances.filter( ( r ) => ! this.overhangs.some( ( o ) => this._crowds( o, r ) ) );
 		// ((M15) nor on the way over to the north beach: terrain/NorthTrail.js)
 		this.instances = this.instances.filter( ( r ) => ! trailClears( r.x, r.z, r.size * 0.5 ) );
@@ -139,7 +149,7 @@ export class Rocks {
 		// far, one of it; among the rocks for the rest (the rain's rock cover, the debris kept off it))
 		this.overhangs.forEach( ( o, k ) => {
 
-			const r = { x: o.x, y: o.y, z: o.z, size: 4, sy: ( o.top - o.y ) / 4, style: ROCK_STYLES.length + k, matrix: o.matrix, radius: o.radius, overhang: o.site.kind };
+			const r = { x: o.x, y: o.y, z: o.z, size: 4, sy: ( o.top - o.y ) / 4, style: ROCK_STYLES.length + k, matrix: o.matrix, radius: o.radius, overhang: o.site.kind, top: o.top };
 			this.instances.push( r );
 			bucket( [ r ], o.geometry, o.geometry, `rocks-overhang-${ o.site.kind }` );
 
@@ -178,11 +188,13 @@ export class Rocks {
 	// then), 150 to 390 ms of slices each on a laptop
 	async refineOverhangs( { slice = afterFrame, budget = SLICE_MS } = {} ) {
 
+		// ((M22) with a graphics card all of them in a worker, and only put together here)
+		const made = this.make ? await this.make( this.terrainData, this.overhangs.map( ( o ) => ( { site: o.site, opts: { cell: this._nearCell, light: o.light || null } } ) ) ) : null;
 		for ( let k = 0; k < this.overhangs.length; k ++ ) {
 
 			const o = this.overhangs[ k ];
 			if ( o.fine || ( this.lazyCaves && ! o.wanted ) ) continue;
-			const build = overhangBuild( o.site, this.terrainData, { cell: this._nearCell, light: o.light } );
+			const build = overhangBuild( o.site, this.terrainData, { cell: this._nearCell, light: o.light, made: made && made[ k ] } );
 			let r, t = - Infinity;
 			for ( ;; ) {
 
@@ -198,6 +210,7 @@ export class Rocks {
 			}
 
 			const fine = o.fine = r.value;
+			fine.field = null;
 			// ((M15) its field as the finer shape has it, the coarser's let go)
 			o.at = fine.at;
 			// ((M15) a sea cave's light, if it was left till now: coarseCaves)
@@ -724,6 +737,21 @@ float rockBayer4( vec2 pixel ) {
 
 	// ------------------------------------------------------------------ per frame
 
+	// (M22) low: the sea caves, on the coast the far side of the mountain from the village and some 55,000 triangles between
+	// them, not drawn while the ground's in the way of all of them (App.farSight)
+	updateSight( hiddenFrom ) {
+
+		for ( const b of this.buckets ) for ( const r of b.members ) if ( r.overhang === 'seacave' ) {
+
+			const R = r.radius, hidden = hiddenFrom( { min: { x: r.x - R, z: r.z - R }, max: { x: r.x + R, y: r.top, z: r.z + R } } );
+			if ( hidden === !! r.hidden ) continue;
+			r.hidden = hidden;
+			this._lastCam.set( Infinity, 0, 0 ); // (picked again)
+
+		}
+
+	}
+
 	update( camera ) {
 
 		const cam = camera.getWorldPosition( this._tmpV || ( this._tmpV = new THREE.Vector3() ) );
@@ -741,6 +769,7 @@ float rockBayer4( vec2 pixel ) {
 			const nl = b.near.geometry.attributes.iLod, fl = b.far.geometry.attributes.iLod;
 			for ( const r of b.members ) {
 
+				if ( r.hidden ) continue;
 				sph.center.set( r.x, r.y, r.z );
 				sph.radius = r.radius;
 				// keep shadow casters just outside the view a little longer

@@ -28,7 +28,6 @@ export class Environment {
 		box.frustumCulled = false;
 		this.envScene.add( box );
 		this.pmrem = new THREE.PMREMGenerator( renderer );
-		this.pmrem.compileCubemapShader();
 		this.target = null; // the PMREM (scene.environment)
 
 		this.lastSun = new THREE.Vector3( 0, - 2, 0 );
@@ -36,6 +35,25 @@ export class Environment {
 		this.step = - 1; // progress of the refresh under way (-1: idle, 0: faces drawn)
 		this.primed = false;
 		this.passes = 0; // passes drawn by the last update
+
+	}
+
+	// (M22) with a graphics card, before anything's compiled: the reflections' texture made, though nothing's in it till the
+	// first update, and its own programs asked for. A lit material's program is written for the reflections there are and
+	// their size, so one made ahead of the first frame without them was made over again at it. (PMREMGenerator has no way in
+	// for this but its own members, three 0.186; and its compileCubemapShader makes one that isn't what it then draws with)
+	ahead() {
+
+		const r = this.renderer, P = this.pmrem, camera = this.cubeCamera.children[ 0 ], was = r.getRenderTarget();
+		P._setSize( this.size );
+		this.target = P._allocateTargets();
+		this.scene.environment = this.target.texture;
+		r.setRenderTarget( this.cubeTarget );
+		r.compile( this.envScene, camera );
+		P._compileMaterial = ( material ) => r.compile( new THREE.Mesh( P._lodMeshes[ 0 ].geometry, material ), camera );
+		P.compileCubemapShader();
+		P._compileMaterial( P._ggxMaterial );
+		r.setRenderTarget( was );
 
 	}
 
