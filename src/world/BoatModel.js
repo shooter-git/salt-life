@@ -138,6 +138,14 @@ export class BoatModel extends Vessel {
 		this.helmEye = new Vector3( HOUSE.helmX, 1.85, 0.3 );
 		this.helm = { x: HOUSE.helmX, z: HOUSE.seatZ, eye: this.helmEye, rise: [ HOUSE.helmX + 0.45, HOUSE.seatZ - 0.1 ] };
 		this.helm.grips = wheelGrips( parts.wheelCenter, parts.wheelAxis, 0.2 ); // ((M21) her wheel's rim: Wheelhouse.wheelGeometry's R)
+		// ((M22) where her hired deckhand is (game/rigs/Mate.js' Deckhand): out of the way in the house, to port, looking out ahead, clear of
+		// the seat and of where you get up from the wheel; at her wheel; and by the hauler, facing out over her starboard rail (TrapWork's stand)
+		const xg = - ( lines.sheerX( lines.tAtSheerZ( - 0.78 ) ) - 0.035 );
+		this.mateSpot = {
+			x: 0.38, y: lines.deckY, z: 0.5, yaw: 0.25,
+			helm: { x: HOUSE.helmX, y: lines.deckY, z: 0.66, yaw: 0, grips: this.helm.grips },
+			rail: { x: xg + 0.55, y: lines.deckY, z: - 1.15, yaw: - Math.PI / 2 },
+		};
 		this.boardPoint = new Vector3( 0, lines.deckY, - 1.75 );
 
 		// ((M16) and on her foredeck: there's no walking aft from it, should you be put there)

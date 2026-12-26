@@ -9,7 +9,7 @@
 //          helm on the guest's game, her hands to her wheel's rim)  picks ((v2.7.1) her bait and his leader on her electric reel,
 //          as picked, in the chip once it's down)  over ((v2.7.1) she's gone over with him aboard: righted and brought in on both games)
 //          ((v2.8.0) traps: her bait loaded into one of hers by his B at her hauler, set baited first, and the hauled one baited again
-//          at her rail before he stacks it)
+//          at her rail before he stacks it)  orders ((M22) her hired deckhand's orders, a guest riding along)
 import { OTHER as other, start } from './lib.mjs';
 import { boxBars, iceSaid } from '../../src/game/Seaworthy.js';
 import { LB } from '../../src/game/Units.js';
@@ -691,5 +691,78 @@ if ( PART === 'mate' ) {
 	note( `Sam's sea: ${ JSON.stringify( await guest.game.evaluate( () => ( { plain: !! window.__app.water.plainMaterial, nodes: window.__app.water.lod.count } ) ) ) }` );
 	await shot( guest, 'crew-mate-guest-back' );
 	await G.end( 'crew mate' );
+
+}
+
+// (M22, stream ORDERS) Her hired deckhand told what to do, with a guest aboard (docs/m22/orders.md): Robin hires him, and from her deck
+// has him fetch in the buoy of a trap of hers, then take her offshore. Sam, riding along, sees him at her rail, the hook thrown and the
+// buoy drawn in, then at her wheel, and what he's been told, and rides with her; O tells Sam it's hers to say; and Sam taking her helm
+// ends it
+if ( PART === 'orders' ) {
+
+	const owner = await G.open( 'Robin', 'lobster', 30 ), guest = await G.open( 'Sam', 'console', 30 );
+	await ready( owner, guest );
+	await G.buy( owner );
+	const hired = await owner.game.evaluate( () => { const g = window.__app.game, s = g.state; Object.assign( s.upgrades, { deckhand: 1, trapPermit: 1, traps: 2, fuel: 2 } ); s.fuel = null; g.applyGear(); return s.stats.deckhand && s.stats.deckhandDay; } );
+	say( hired === 160, `Robin's hired a deckhand, $${ hired } a day` );
+	say( await G.aboard( owner, guest ), 'Sam\'s aboard the lobster boat' );
+	await G.helm( owner );
+	await G.toSea( owner, { x: 60, z: 420 } );
+	await until( guest.game, 'Math.hypot( window.__app.player.boat.position.x - 60, window.__app.player.boat.position.z - 420 ) < 40' );
+	await toasts( owner );
+	await toasts( guest );
+	await owner.game.evaluate( () => { const a = window.__app; a.player.leaveHelm(); a.game._wasDriven = false; } );
+	await frames( owner.game, 10 );
+	// (a trap of hers down, its buoy 9 m off her hauler, to starboard)
+	await owner.game.evaluate( async () => {
+
+		const a = window.__app, g = a.game, w = g.traps, { buoyOffset } = await import( '/src/game/Traps.js' ), V = a.camera.position.constructor, b = a.boatCtl;
+		const at = b.toWorld( w.at.reach, new V() ), yaw = b.getYaw(), x = at.x - Math.cos( yaw ) * 9, z = at.z + Math.sin( yaw ) * 9, o = buoyOffset( x, z, w.depthAt( x, z ) );
+		w.traps.set.push( { x: Math.round( ( x - o.x ) * 10 ) / 10, z: Math.round( ( z - o.z ) * 10 ) / 10, T: w._T() - 40, at: null, seed: 4242, buoy: true, mark: null, seen: w._T(), q: 1, size: 2 } );
+		w._dirty = true;
+
+	} );
+	await frames( owner.game, 6 );
+	const buoy = await owner.game.evaluate( () => { const N = window.__app.game.hands.now(); return N.buoy && { m: + N.buoy.m.toFixed( 1 ), port: N.buoy.port }; } );
+	note( 'her buoy, as he sees it:', JSON.stringify( buoy ) );
+	// (Sam looks on from the other side of her deck, aft)
+	await guest.game.evaluate( () => { const p = window.__app.player; p.deckPos.set( 0.35, window.__app.player.boat.model.lines.deckY, - 2.5 ); p.deckVel.set( 0, 0, 0 ); p.deckYaw = - 0.75; p.pitch = - 0.1; } );
+	await press( guest, 'KeyO', 2 );
+	const no = await told( guest );
+	say( no.some( ( t ) => /Her owner gives the orders/.test( t ) ), `Sam's O: ${ JSON.stringify( no ) }` );
+	const why = await owner.game.evaluate( () => window.__app.game.hands.give( 'retrieve' ) );
+	say( why === null, 'Robin has him fetch the buoy in' );
+	const hooked = `( () => { const a = window.__app, o = ${ other }, m = o && o.boat && o.boat.userData.mate, h = a.game.traps.hooks, j = o && a.game.traps.workOf( o.person.id ); return { where: m && m.where, phase: j && j.phase, hooks: h ? h.out.size : 0 }; } )()`;
+	await until( guest.game, `( ${ hooked } ).phase === 'throw' && ( ${ hooked } ).hooks === 1`, 20000 ).catch( () => {} );
+	note( 'on Sam\'s game:', JSON.stringify( await guest.game.evaluate( hooked ) ) );
+	await shot( guest, 'crew-orders-throw' );
+	await until( guest.game, `( ${ hooked } ).phase === 'draw'`, 20000 ).catch( () => {} );
+	const drawn = await guest.game.evaluate( hooked );
+	say( drawn.where === 'rail' && drawn.phase === 'draw' && drawn.hooks === 1, `the hook thrown and the buoy drawn in, by him at her rail, on Sam's game (${ JSON.stringify( drawn ) })` );
+	await shot( guest, 'crew-orders-draw' );
+	await until( owner.game, 'window.__app.game.traps.job && window.__app.game.traps.job.phase === "rail"', 90000 ).catch( () => {} );
+	const up = await owner.game.evaluate( () => { const g = window.__app.game, j = g.traps.job, o = g.hands.order; return { phase: j && j.phase, order: o && o.state, set: g.traps.traps.set.length, said: o && o.said }; } );
+	say( up.phase === 'rail' && up.order === 'done' && up.set === 0, `up on her rail by the hauler, his part done (${ JSON.stringify( up ) })` );
+	await owner.game.evaluate( () => { const j = window.__app.game.traps.job; if ( j ) j.queue = []; } );
+	await until( owner.game, '! window.__app.game.traps.job', 30000 ).catch( () => {} );
+	say( await owner.game.evaluate( () => ! window.__app.game.traps.job ), 'and emptied, he stacks it himself, Robin not there to' );
+
+	// ---- and off she goes, with Sam aboard
+	await owner.game.evaluate( () => window.__app.game.hands.give( 'offshore', { metres: 1852 } ) );
+	await until( owner.game, 'window.__app.boatCtl.helmsman === "hand" && window.__app.boatCtl.speed > 3', 60000 ).catch( () => {} );
+	await until( guest.game, `${ other }.cur && ${ other }.cur.orders && ${ other }.boat.userData.mate && ${ other }.boat.userData.mate.where === 'helm'`, 30000 ).catch( () => {} );
+	const from = await guest.game.evaluate( () => { const p = window.__app.player; return { x: p.boat.position.x, z: p.boat.position.z }; } );
+	await guest.game.waitForTimeout( 12000 );
+	const his = await guest.game.evaluate( `( () => { const a = window.__app, o = ${ other }, p = a.player, L = document.querySelector( '.op-line' ); return { riding: p.riding, mode: p.mode, went: Math.hypot( p.boat.position.x - ${ from.x }, p.boat.position.z - ${ from.z } ), where: o.boat.userData.mate.where, od: o.cur.orders, line: L.classList.contains( 'is-on' ) ? L.innerText.replace( /\\s+/g, ' ' ) : null }; } )()` );
+	say( his.riding && his.mode === 'deck' && his.went > 20 && his.where === 'helm' && his.od && /Heading offshore/.test( his.line || '' ) && /Robin's deckhand/.test( his.line || '' ), `Sam rides along, sees him at her wheel, and what he's been told (${ JSON.stringify( his ) })` );
+	await shot( guest, 'crew-orders-guest' );
+	await shot( owner, 'crew-orders-owner' );
+	// (Sam takes her helm: it's Sam's, and the order's off)
+	await told( owner );
+	await guest.game.evaluate( () => window.__app.player.takeHelm() );
+	await until( owner.game, 'window.__app.game.hands.order.over', 20000 ).catch( () => {} );
+	const took = await owner.game.evaluate( () => { const a = window.__app; return { state: a.game.hands.order.state, why: a.game.hands.order.why, helmsman: a.boatCtl.helmsman, driven: a.boatCtl.driven, handed: a.together._handed && a.together._handed.person.name }; } );
+	say( took.state === 'off' && took.why === 'taken' && ! took.helmsman && took.driven && took.handed === 'Sam', `Sam at her helm: the order's off, and she's in Sam's hands (${ JSON.stringify( took ) }; ${ JSON.stringify( await told( owner ) ) })` );
+	await G.end( 'crew orders' );
 
 }

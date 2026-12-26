@@ -71,7 +71,7 @@ const HUD = () => {
 
 	};
 	const q = ( s ) => box( document.querySelector( s ) );
-	const parts = { purse: q( '.gm-purse' ), map: q( '.gm-map' ), compass: q( '.kw-compass.is-on' ), tip: q( '.gm-coach.is-on' ), hint: q( '.hud-hint:not([hidden])' ), gold: q( '.touch.is-on .touch-action:not([hidden])' ) };
+	const parts = { purse: q( '.gm-purse' ), map: q( '.gm-map' ), compass: q( '.kw-compass.is-on' ), order: q( '.op-line.is-on' ), sounder: q( '.bm-screen.is-on' ), tip: q( '.gm-coach.is-on' ), hint: q( '.hud-hint:not([hidden])' ), gold: q( '.touch.is-on .touch-action:not([hidden])' ) };
 	const thumb = [ ...document.querySelectorAll( '.touch.is-on .touch-btn:not([hidden]):not(.touch-action)' ) ].map( box ).filter( Boolean );
 	if ( thumb.length ) parts.thumb = thumb.reduce( ( a, r ) => [ Math.min( a[ 0 ], r[ 0 ] ), Math.min( a[ 1 ], r[ 1 ] ), Math.max( a[ 2 ], r[ 2 ] ), Math.max( a[ 3 ], r[ 3 ] ) ] );
 	const W = innerWidth, H = innerHeight, bad = [], E = window.__edges || { top: 0, right: 0, bottom: 0, left: 0 };
@@ -155,6 +155,48 @@ for ( const [ name, w, h, touch ] of SCREENS ) {
 		const m = await page.evaluate( MEASURE, '.gm-catch.is-on' );
 		console.log( `  card ${ tag.padEnd( 7 ) } ${ JSON.stringify( await page.evaluate( () => window.__card ) ) } ${ JSON.stringify( m.facts || m ) } ${ m.bad && m.bad.length ? '\n      ' + m.bad.join( '\n      ' ) : '' }` );
 		await page.screenshot( { path: `${ out }/${ name }-card-${ tag }.png`, timeout: 90000 } ).catch( () => console.log( 'shot failed', name, 'card', tag ) );
+
+	}
+
+	// ((M22) the orders menu, aboard the lobster boat with a hand hired: in the bay with an order under way and two marks on the chart, so
+	// every row's on it and two have their pickers; then his line on the HUD. ORDERS=0 leaves it out)
+	if ( process.env.ORDERS !== '0' ) {
+
+		await page.evaluate( async () => {
+
+			const a = window.__app, g = a.game, s = g.state, H = g.hud;
+			if ( H.catchOpen ) H.hideCatch();
+			s.fleet.lobster = s.fleet.lobster || { fuel: null, hull: 0, hauled: false, name: '', paint: null, paid: 0 };
+			s.upgrades.deckhand = 1;
+			s.upgrades.fuel = 2;
+			await a.setBoat( 'lobster' );
+			g.applyGear();
+			a.player.boardBoat();
+			s.chart.mark( 300, 900, 1 );
+			s.chart.mark( 60, 160, 1, true );
+			const P = g.hands.panel;
+			g.hands.give( 'offshore', { metres: 2778 } );
+			P.show();
+
+		} ).catch( ( e ) => console.log( 'orders', e.message.slice( 0, 220 ) ) );
+		await page.waitForTimeout( 3000 );
+		const om = await page.evaluate( MEASURE, '.op-panel.is-open' );
+		console.log( `  orders   ${ JSON.stringify( om.facts || om ) } ${ om.bad && om.bad.length ? '\n      ' + om.bad.join( '\n      ' ) : '' }` );
+		await page.screenshot( { path: `${ out }/${ name }-orders.png`, timeout: 90000 } ).catch( () => console.log( 'shot failed', name, 'orders' ) );
+		await page.evaluate( () => window.__app.game.hands.panel.close() );
+		await page.waitForTimeout( 1500 );
+		const ol = await page.evaluate( HUD );
+		console.log( `  his line ${ JSON.stringify( ol.facts ) } ${ ol.bad.length ? '\n      ' + ol.bad.join( '\n      ' ) : '' }` );
+		await page.screenshot( { path: `${ out }/${ name }-order-line.png`, timeout: 90000 } ).catch( () => console.log( 'shot failed', name, 'order-line' ) );
+		await page.evaluate( async () => {
+
+			const a = window.__app;
+			a.game.hands.order.end( 'off', 'you', null );
+			a.game.hands._end( [] );
+			a.player.exitBoat( null, 1 );
+			await a.setBoat( 'kayak' );
+
+		} ).catch( ( e ) => console.log( 'orders off', e.message.slice( 0, 220 ) ) );
 
 	}
 

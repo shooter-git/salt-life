@@ -30,6 +30,7 @@ export const ACTIONS = {
 	bottom: { key: 'KeyU' }, // ((M22) the lobster boat's sounder to its bottom mode and back, aboard her: game/BottomMode.js)
 	motor: { key: 'KeyM' }, // ((M19) the console's trolling motor, at her helm: Game.updateFittings)
 	stake: { key: 'KeyK' }, // ((M19) the console's Power-Poles, the kayak's stake-out pole)
+	orders: { key: 'KeyO' }, // ((M22) what a hired hand's to do, aboard her: game/crew/OrderPanel.js)
 	guide: {},
 };
 
@@ -83,6 +84,7 @@ export function offers( player, game = null, o = {} ) {
 	o.horn = helm ? 'Horn' : null;
 	o.plotter = helm && ! player.riding && game && game.state && game.state.stats && game.state.stats.plotter ? 'Plotter range' : null;
 	o.bottom = game && game.bottom ? game.bottom.offer : null;
+	o.orders = game && game.hands ? game.hands.offer : null;
 	// ((M16) with lines out she's held at the baits' speed: this runs her flat out, as Shift does)
 	o.run = helm && ! player.riding && game?.rigs?.linesOut ? 'Run' : null;
 	// ((M15) the rod's button is the radio's at the helm: R)

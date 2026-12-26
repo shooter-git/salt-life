@@ -883,6 +883,7 @@ export class App {
 		input.update( dt );
 		// (the wheel before anyone else reads the keys: Q, and while it's open the view's turns are its)
 		this.wheel.update( dt, this.player, this.game );
+		this.game.hands.input( input ); // ((M22) and the orders menu its keys, while it's up)
 		// L: the flashlight; at the helm, the boat's searchlight
 		if ( input.hit( 'KeyL' ) ) {
 
@@ -2879,7 +2880,7 @@ export class App {
 		// ((M19) no anchor saved with her on the sand)
 		// ((M19) staked, by her pole or her Power-Poles: kept held where she is, as at anchor where the pole went in (the stake's not
 		// kept itself: she comes back on her anchor there))
-		const held = b.anchor || ( b.stake ? new THREE.Vector3( b.stake.x, this.terrainData.heightAt( b.stake.x, b.stake.z ), b.stake.z ) : null );
+		const held = b.anchor || ( b.stake ? new THREE.Vector3( b.stake.x, this.terrainData.heightAt( b.stake.x, b.stake.z ), b.stake.z ) : this.game && this.game.hands ? this.game.hands.anchorage() : null ); // ((M22) or as a hired hand'd leave her)
 		this.store.setItem( BOAT_KEY, JSON.stringify( boatLeft( { x: b.position.x, z: b.position.z, heading: b.getYaw(), anchor: b.beached ? null : held, sock: b.sock, moored: moored || b.beached, aboard, on, helm, swim, ride, T: islandTime( s.day, s.timeOfDay ), at: Date.now(), boat: this.boat.id } ) ) );
 		if ( this.together ) this.together.mineBoat();
 

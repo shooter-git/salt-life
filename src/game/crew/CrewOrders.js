@@ -13,7 +13,7 @@ import { WHY } from './SeaRoute.js';
 //   o.step( dt, now ) -> what's to be said ( [ string ] )     o.state: 'finding' (a way worked out) | 'going' | 'held' | 'stopping' |
 //                      'done' | 'failed' | 'off'              o.over: whether it's finished with
 //   now (Hands.now)    the game as he finds it: mode ('deck' | 'helm' | 'gone': where you are), taken (a guest's name, at her helm), fish,
-//                      hauling, moored, hauled, fuelL, perM (litres a metre), engine, flooding, strain (Seaworthy's, where she is),
+//                      hauling (a trap on the hauler), rail (any at her rail), moored, hauled, fuelL, perM (litres a metre), engine, flooding, strain (Seaworthy's, where she is),
 //                      strainOut (in open water), wind, lay, warned (a hurricane), metresHome, edge (m to the far grounds' end), marks,
 //                      buoy ({ m, port, … }: the nearest of yours), stowed, way (m/s), handed, stopped, plan (the way: null | SeaRoute's
 //                      answer), pilot (its state), left (m)
@@ -71,7 +71,7 @@ export function whyNot( id, now, mark = null ) {
 	if ( id === 'retrieve' ) {
 
 		if ( now.moored ) return 'Not at the dock';
-		if ( now.hauling ) return 'The hauler\'s busy';
+		if ( now.rail ) return 'There\'s a trap at her rail already';
 		const b = now.buoy;
 		if ( ! b ) return now.stripped ? 'Its buoy\'s gone: dive on your mark, and tie on another' : now.set ? 'None of your buoys about: go to a trap\'s mark' : 'You\'ve no traps set';
 		if ( b.m > LIMIT.reach ) return `Your buoy's ${ Math.round( b.m / FT / 5 ) * 5 } ft off: he throws ${ Math.round( LIMIT.reach / FT / 5 ) * 5 }`;
@@ -250,7 +250,7 @@ export class CrewOrder {
 			if ( T.hold > 0 ) return [];
 			this.state = 'finding';
 			this.why = null;
-			this._plans = 0;
+			this._plans = 1; // (not told of the way again)
 			return [ `${ he }'s carrying on: ${ this.id === 'marker' ? this.name : ORDERS[ this.id ].name.toLowerCase() }` ];
 
 		}

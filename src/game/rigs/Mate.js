@@ -4,6 +4,8 @@ import { seaHere } from '../Seaworthy.js';
 import { Character } from '../Character.js';
 import { armsOf, gripWheel } from '../ArmReach.js';
 import { figureStandIn } from '../../together/Figure.js';
+import { handsOf } from '../crew/CrewOrders.js';
+import { handsAt } from '../crew/BuoyHook.js';
 
 // (M19) The sportfisher's hired mate (Gear.js' sfMate, docs/m19/big.md). With a fish on (yours, or a guest's aboard her)
 // and you off her helm on her deck or in her chair, and no one else at it, he takes her helm (BoatController.helmsman) and
@@ -109,6 +111,8 @@ export function mateSpot( M, where ) {
 
 	if ( ! M ) return null;
 	if ( where === 'cockpit' ) return M.mateSpot || null;
+	// ((M22) at the lobster boat's hauler: BoatModel.mateSpot.rail)
+	if ( where === 'rail' ) return ( M.mateSpot && M.mateSpot.rail ) || null;
 	if ( where !== 'helm' ) return null;
 	if ( M.mateSpot && M.mateSpot.helm ) return M.mateSpot.helm;
 	if ( ! M.helm ) return null;
@@ -122,9 +126,9 @@ export function mateSpot( M, where ) {
 }
 
 // her pose's Mt: 1 her mate at her helm (as M19 sent it, so an older game still draws him there), 2 aboard in her cockpit (an older
-// game draws nothing for it, as it did); anything else, not aboard
-export const mateWire = ( where ) => where === 'helm' ? 1 : where === 'cockpit' ? 2 : 0;
-export const mateRead = ( Mt ) => Mt === 1 ? 'helm' : Mt === 2 ? 'cockpit' : null;
+// game draws nothing for it, as it did), (M22) 3 the lobster boat's deckhand at her hauler; anything else, not aboard
+export const mateWire = ( where ) => where === 'helm' ? 1 : where === 'cockpit' ? 2 : where === 'rail' ? 3 : 0;
+export const mateRead = ( Mt ) => Mt === 1 ? 'helm' : Mt === 2 ? 'cockpit' : Mt === 3 ? 'rail' : null;
 
 // (nothing of him before the game's ready, nor before Joe's and Marta's looks have loaded (App.loadCharacters): their loading's
 // the start's high point of script memory, and it comes after prepareLate has readied the stand-in's program (Together.compile))
@@ -154,6 +158,7 @@ export function deckhandLook( app ) {
 }
 
 const _w = new Vector3(), _r = new Vector3(), _l = new Vector3();
+const BUSY = new Set( [ 'throw', 'draw', 'gaff', 'up', 'swing' ] ); // ((M22) the work at her rail his hands are in)
 const GRIP_SHORT = 0.05; // m: the wrist that far shy of the rim (the hand closes round it)
 
 export class Deckhand {
@@ -173,9 +178,9 @@ export class Deckhand {
 
 	}
 
-	// each frame: where he is ('helm', 'cockpit' or null: not aboard) on her (M: her model, whose spots), in `parent` (her group, or
-	// her copy)
-	update( where, M, parent, dt ) {
+	// each frame: where he is ('helm', 'cockpit', (M22) 'rail' or null: not aboard) on her (M: her model, whose spots), in `parent` (her
+	// group, or her copy). (M22) work: what he's at at her rail, { phase, t, total } (TrapWork's job), or null
+	update( where, M, parent, dt, work = null ) {
 
 		const app = this.app, r = this.root, spot = parent && canShow( app ) ? mateSpot( M, where ) : null;
 		if ( ! spot ) {
@@ -216,8 +221,18 @@ export class Deckhand {
 			this.character.update( dt );
 			// (the players' trolley_idle holds the hands at the hips: his reach out to her wheel's rim after it)
 			if ( where === 'helm' && spot.grips ) this._grip( spot.grips, parent );
+			// ((M22) his hands to what he's at: a hooked line thrown and drawn in, the hauler's lever: crew/BuoyHook.js)
+			else if ( where === 'rail' && work && BUSY.has( work.phase ) ) this._work( work );
 
 		}
+
+	}
+
+	_work( work ) {
+
+		handsAt( work.phase, work.t, work.total, _r, _l );
+		this.root.updateMatrixWorld( true );
+		gripWheel( this.bones, this.root, _r.applyMatrix4( this.root.matrixWorld ), _l.applyMatrix4( this.root.matrixWorld ), 0 );
 
 	}
 
@@ -333,20 +348,37 @@ export class Mate {
 
 	}
 
+	// ((M22) her hands' row (crew/CrewOrders.js: the lobster boat's deckhand too, all but the fish), as she's fitted, or null)
+	get crew() {
+
+		const app = this.app, s = this.game.state && this.game.state.stats;
+		return app.boat ? handsOf( app.boat.id, s ) : null;
+
+	}
+
 	// ((M21) aboard her: hired, she's the boat you're in, and she's out (she's left her berth, as his day's paid: _pay), not hauled
 	// out. Not at her berth: there she's made fast and he's ashore till she goes out again (docs/m21/deckhand.md)
 	get aboard() {
 
-		const app = this.app, b = app.boatCtl, s = this.game.state && this.game.state.stats;
-		return !! ( s && s.mate && b && app.boat && app.boat.id === 'sportfisher' && ! b.moored && ! b.hauled );
+		const b = this.app.boatCtl;
+		return !! ( this.crew && b && ! b.moored && ! b.hauled );
 
 	}
 
-	// ((M21) at her helm (backing her down), in her cockpit, or not aboard
+	// ((M21) at her helm (backing her down, (M22) or under orders: crew/Hands.js), in her cockpit, (M22) at her rail, or not aboard
 	get where() {
 
 		const b = this.app.boatCtl;
-		return b && b.helmsman === 'mate' ? 'helm' : this.aboard ? 'cockpit' : null;
+		if ( b && b.helmsman && this.crew ) return 'helm';
+		return ! this.aboard ? null : this.work ? 'rail' : 'cockpit';
+
+	}
+
+	// ((M22) the job at her hauler that's his (TrapWork's), or null)
+	get work() {
+
+		const j = this.game.traps && this.game.traps.job;
+		return j && j.hand ? j : null;
 
 	}
 
@@ -379,7 +411,7 @@ export class Mate {
 		const g = this.game, app = this.app, b = app.boatCtl, p = app.player;
 		if ( ! b || ! app.boat ) return;
 		const s = g.state.stats, sportfisher = app.boat.id === 'sportfisher';
-		this._pay( s, sportfisher, b );
+		this._pay( s, b );
 		const fish = s.mate && sportfisher && p.mode === 'deck' && ! p.riding ? this._fishAt( _at ) : null;
 		const human = !! ( app.together && app.together._handed );
 		// ((M20) not only with her engines running: leaving her helm stops them (Hull), so he never took her. He starts her, as
@@ -397,7 +429,7 @@ export class Mate {
 		const app = this.app, M = app.boat, where = this.where;
 		if ( ! where && ! this.hand ) return;
 		this.hand = this.hand || new Deckhand( app );
-		this.hand.update( where, M, M && M.group, dt );
+		this.hand.update( where, M, M && M.group, dt, this.work );
 
 	}
 
@@ -410,6 +442,7 @@ export class Mate {
 			this._anchored = !! b.anchor; // ((M22) he gets it up for her engines; it goes back down once he's done: handBack)
 			b.driven = true;
 			b.moored = false;
+			if ( this.app.audio && this.app.audio.engineStart ) this.app.audio.engineStart(); // ((M22) and she's heard: only your own hands on her helm had her engine sound)
 			if ( ! this._said ) g.toast( 'Your mate has her helm: he\'ll back her down on it', 2800 );
 			this._said = true;
 			// ((M21) the bridge's wheel and lever move under his hands, not the tower's if that was the last you took)
@@ -437,6 +470,7 @@ export class Mate {
 			b.throttle = 0;
 			b.steer = 0;
 			this.game._wasDriven = false;
+			if ( this.app.audio && this.app.audio.engineStop ) this.app.audio.engineStop();
 			if ( this._anchored ) this.game._anchorDue = true;
 
 		}
@@ -447,18 +481,20 @@ export class Mate {
 
 	// $200 for each day of a trip she's out with him: the first as she leaves her berth with him aboard, then one each 24 hours
 	// out (DaysOut's d.out; days.mate, how many this trip's paid). On Marta's tab if you're short
-	_pay( s, sportfisher, b ) {
+	// ((M22) or the lobster boat's deckhand, his own rate: only one boat of yours is ever out, so one count does)
+	_pay( s, b ) {
 
 		const st = this.game.state, d = st.days;
-		if ( ! s.mate || ! sportfisher || b.moored || b.hauled || ! s.mateDay ) return;
+		const H = this.crew, day = H ? s[ H.day ] : 0;
+		if ( ! day || b.moored || b.hauled ) return;
 		const due = Math.floor( ( d.out || 0 ) / 24 ) + 1;
 		if ( ( d.mate | 0 ) >= due ) return;
-		const owe = ( due - ( d.mate | 0 ) ) * s.mateDay;
+		const owe = ( due - ( d.mate | 0 ) ) * day;
 		d.mate = due;
 		const paid = st.money >= owe;
 		if ( paid ) st.money -= owe;
 		else st.dues.owed += owe;
-		this.game.toast( `Your mate's day: $${ owe }${ paid ? '' : ', on Marta\'s tab' }`, 2400 );
+		this.game.toast( `Your ${ H.name }'s day: $${ owe }${ paid ? '' : ', on Marta\'s tab' }`, 2400 );
 		st.save();
 		st.emit();
 

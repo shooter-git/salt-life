@@ -178,7 +178,7 @@ ok( rough.closing > 0.6 * MATE.least && rough.closing < 1.4 * MATE.least, `in 3 
 	ok( w[ 0 ] === null, `in another boat: not aboard her (${ w })` );
 
 	// her pose's Mt, both ways; an older game's Mt: 1 is him at her helm; anything else is nothing
-	ok( [ 'helm', 'cockpit', null ].every( ( x ) => mateRead( mateWire( x ) ) === x ) && mateRead( 1 ) === 'helm' && [ undefined, 0, 3, true, '1', 2.5 ].every( ( x ) => mateRead( x ) === null ), `the pose's Mt round trip: helm ${ mateWire( 'helm' ) }, cockpit ${ mateWire( 'cockpit' ) }, ashore ${ mateWire( null ) } (no field); an older game's Mt: 1 at her helm` );
+	ok( [ 'helm', 'cockpit', null ].every( ( x ) => mateRead( mateWire( x ) ) === x ) && mateRead( 1 ) === 'helm' && mateRead( 3 ) === 'rail' && mateWire( 'rail' ) === 3 && [ undefined, 0, 4, true, '1', 2.5 ].every( ( x ) => mateRead( x ) === null ), `the pose's Mt round trip: helm ${ mateWire( 'helm' ) }, cockpit ${ mateWire( 'cockpit' ) }, ashore ${ mateWire( null ) } (no field); an older game's Mt: 1 at her helm; (M22) 3 at the lobster boat's hauler` );
 	ok( JSON.stringify( { Mt: mateWire( 'cockpit' ) } ).length - 2 <= 6, 'and at most 6 bytes more in her pose while he\'s aboard' );
 
 	// his figure on her model: nothing before the game's ready; then the stand-in at each spot, its arms on the wheel at her helm

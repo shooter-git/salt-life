@@ -45,3 +45,5 @@ For the real thing, see All the Spaces' `docs/development.md`.
 (M21) `crew.mjs`' `mate` part also checks her mate drawn on both games, by her pose's `Mt`: in her cockpit once she's out, at her helm while he backs her down, in her cockpit again; and her owner at her helm on the guest's game, her hands reached to her wheel's rim (`docs/m21/deckhand.md`).
 
 (M21) `gear.mjs [out] [port] [tier]`: the rod, reel and line in a player's hands drawn as themselves on the other's game (her surf rod with the conventional on top, its line moss green), her spread's rods in her holders as hers (stand-up rods and wide 80s, the lines smoke blue), and an older game's drawn as before: `docs/m21/gear.md`. In the sweep as `gear-low`, `gear-mid`, `gear-high`.
+
+(M22) `crew.mjs`' `orders` part: her hired deckhand told to fetch in a buoy and then to take her offshore, a guest aboard: seen on his game at her rail with the hook and at her wheel, what he's been told on his HUD, O refused him, and his taking her helm ending it.
