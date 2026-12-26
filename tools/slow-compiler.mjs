@@ -6,14 +6,24 @@
 // sharing CORES processors. Till it's up COMPLETION_STATUS_KHR says no, and whatever needs the program sooner (its link status, its
 // logs, its uniforms and attributes, using it) holds the page, as there. The last LATE of it isn't told: the status says yes and
 // the first use still waits, as Water's did for 4 s.
+// A program with less in it than it had there, for the same length, takes that much less: LESS, by how many operations are left once
+// everything's inlined and the loops of a known length unrolled. An estimate; nothing here has been timed on Direct3D.
+//
+// What froze that laptop for 16 s, two seconds after it opened, isn't known. Two ways it may be:
+//   (as it comes)   a program first drawn into several textures at once, and the clouds' two marches, are made over again by that
+//                   draw, for as long again. It's what fits: the clouds were first drawn then, one takes 17 s, and the load itself,
+//                   with a dozen long programs on their way, wasn't held at all
+//   SLOW_HOLD=1     from ready on, while a program over HOLD ms is being made, every call that returns something waits, and so does
+//                   the next frame
 //   window.__slow   { jobs: [ { name, v, f, at, took, done } ], held: [ { name, by, at, ms } ] }: every program, and every hold over 20 ms
 //   SLOW_CPU        the page's own thread this many times slower (4: the laptop's load here; workers aren't slowed)
 //   SLOW_CORES      other than 6.1
+//   SLOW_LENGTH=1   LESS left out: by its length alone
 //   SLOW_NONE=1     only the watching: nothing's slower
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export function slowCompiler( { cores, late, far, none } ) {
+export function slowCompiler( { cores, late, far, less, none, hold } ) {
 
 	const P = WebGL2RenderingContext.prototype, DONE = 0x91B1, jobs = [], held = [], running = [];
 	let last = 0;
@@ -44,6 +54,44 @@ export function slowCompiler( { cores, late, far, none } ) {
 		last = to;
 
 	};
+	let open = false; // (from ready on)
+	const mark = performance.mark.bind( performance );
+	performance.mark = ( name, ...rest ) => {
+
+		if ( name === 'load: ready' ) open = true;
+		return mark( name, ...rest );
+
+	};
+	const long = () => {
+
+		if ( ! hold || ! open ) return null;
+		advance( now() );
+		return running.find( ( j ) => j.took > hold );
+
+	};
+	const held_ = ( by ) => {
+
+		const job = long(), from = now();
+		if ( ! job ) return;
+		while ( long() );
+		held.push( { name: job.name, by, at: Math.round( from ), ms: Math.round( now() - from ) } );
+
+	};
+	const frame = window.requestAnimationFrame.bind( window );
+	if ( hold ) window.requestAnimationFrame = ( f ) => frame( ( t ) => {
+
+		const from = now(), job = long();
+		if ( ! job ) return f( t );
+		const look = () => {
+
+			if ( long() ) return void setTimeout( look, 20 );
+			held.push( { name: job.name, by: 'the frame', at: Math.round( from ), ms: Math.round( now() - from ) } );
+			f( now() );
+
+		};
+		look();
+
+	} );
 	const wait = ( program, by ) => {
 
 		const job = program && of.get( program );
@@ -77,7 +125,8 @@ export function slowCompiler( { cores, late, far, none } ) {
 		const [ v = '', f = '' ] = attached.get( p ) || [], named = /#define SHADER_NAME (.+)/.exec( f );
 		const name = named ? named[ 1 ].trim() : '?', at = now();
 		const kind = Object.keys( far ).find( ( k ) => name === k || k[ 0 ] === '~' && f.includes( k.slice( 1 ) ) );
-		const took = none ? 0 : 2823 * Math.pow( f.length / 1e5, 1.95 ) * ( kind ? far[ kind ] : 1 );
+		let took = none ? 0 : 2823 * Math.pow( f.length / 1e5, 1.95 ) * ( kind ? far[ kind ] : 1 );
+		for ( const [ who, text, k ] of less ) if ( ( who === '*' ? ! kind : who === name ) && f.includes( text ) ) took *= k;
 		advance( at );
 		const job = { name, v: v.length, f: f.length, at: Math.round( at ), took: Math.round( took ), left: Math.max( took, 0.01 ) };
 		of.set( p, job );
@@ -89,6 +138,7 @@ export function slowCompiler( { cores, late, far, none } ) {
 	wrap( 'getProgramParameter', function ( p, k ) {
 
 		const job = of.get( p );
+		held_( 'getProgramParameter' );
 		if ( job && ! job.used ) {
 
 			if ( k !== DONE ) wait( p, 'getProgramParameter' );
@@ -106,15 +156,64 @@ export function slowCompiler( { cores, late, far, none } ) {
 	} );
 	for ( const name of [ 'getProgramInfoLog', 'getUniformLocation', 'getActiveUniform', 'getActiveAttrib', 'getAttribLocation', 'getUniformBlockIndex', 'useProgram' ] ) wrap( name, function ( p, ...rest ) {
 
+		if ( name === 'useProgram' ) current = p && of.get( p );
 		wait( p, name );
 		return real[ name ].call( this, p, ...rest );
+
+	} );
+	for ( const name of [ 'readPixels', 'getError', 'clientWaitSync', 'getQueryParameter', 'getParameter', 'getBufferSubData' ] ) wrap( name, function ( ...args ) {
+
+		held_( name );
+		return real[ name ].apply( this, args );
+
+	} );
+	// a first draw that has the program made over again
+	let current = null, bound = null;
+	const outputs = new WeakMap();
+	wrap( 'bindFramebuffer', function ( t, b ) {
+
+		if ( t !== this.READ_FRAMEBUFFER ) bound = b;
+		return real.bindFramebuffer.call( this, t, b );
+
+	} );
+	wrap( 'drawBuffers', function ( list ) {
+
+		if ( bound ) outputs.set( bound, list.filter( ( x ) => x !== this.NONE ).length );
+		return real.drawBuffers.call( this, list );
+
+	} );
+	for ( const name of [ 'drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements' ] ) wrap( name, function ( ...args ) {
+
+		const job = current;
+		if ( job && ! job.drawn ) {
+
+			job.drawn = Math.round( now() );
+			if ( ! none && ( /^SkyClouds(Pano|Trace)$/.test( job.name ) || bound && outputs.get( bound ) > 1 ) ) {
+
+				const until = now() + job.took;
+				held.push( { name: job.name, by: 'its first draw', at: Math.round( now() ), ms: Math.round( job.took ) } );
+				while ( now() < until );
+
+			}
+
+		}
+
+		return real[ name ].apply( this, args );
 
 	} );
 
 }
 
-// how many times its length's worth each of these took there. (~: text in the shader, for one with no name)
-export const FAR = { Water: 3.93, 'SkyCloudsPano': 33.2, 'SkyCloudsTrace': 33.2, 'veg-leaf-atlas-bake': 55, FishProp: 3.18, FishPropFins: 3.27, Fish: 2.87, 'veg-plant-leaf': 2.89, avatar: 6.5 };
+// how many times its length's worth each of these took there (`avatar`'s 18 s there was the freeze's, by the look of it, not its own)
+export const FAR = { Water: 3.93, SkyCloudsPano: 33.2, SkyCloudsTrace: 33.2, 'veg-leaf-atlas-bake': 55, FishProp: 3.18, FishPropFins: 3.27, Fish: 2.87, 'veg-plant-leaf': 2.89 };
+// [ whose ( *: any other's ), what's in it now, the share of what there was that's left ]
+export const LESS = [
+	[ 'SkyCloudsPano', 'scLightDepths', 0.36 ], [ 'SkyCloudsTrace', 'scLightDepths', 0.36 ],
+	[ 'veg-plant-leaf', 'int many = 3', 0.66 ],
+	[ 'Water', 'define SHORE_ROUNDS', 0.6 ], [ 'Water', '#define WATER_PLAIN', 0.63 ],
+	[ 'veg-leaf-atlas-bake', 'bool second', 0.06 ], [ 'FishProp', 'llCount', 0.76 ], [ 'FishPropFins', 'llCount', 0.76 ], [ 'Fish', 'llCount', 0.88 ], [ '*', 'llCount', 0.75 ],
+];
+const HOLD = 5000;
 
 const SPACES = process.env.ALL_THE_SPACES || fileURLToPath( new URL( '../../all-the-spaces', import.meta.url ) );
 const { chromium } = await import( join( SPACES, 'node_modules/playwright/index.mjs' ) );
@@ -124,7 +223,7 @@ chromium.launch = async ( options ) => {
 	const browser = await launch( options ), newContext = browser.newContext.bind( browser );
 	const prepare = async ( context ) => {
 
-		await context.addInitScript( slowCompiler, { cores: Number( process.env.SLOW_CORES ) || 6.1, late: 0.09, far: FAR, none: !! process.env.SLOW_NONE } );
+		await context.addInitScript( slowCompiler, { cores: Number( process.env.SLOW_CORES ) || 6.1, late: 0.09, far: FAR, less: process.env.SLOW_LENGTH ? [] : LESS, none: !! process.env.SLOW_NONE, hold: process.env.SLOW_HOLD ? HOLD : 0 } );
 		if ( Number( process.env.SLOW_CPU ) ) context.on( 'page', async ( page ) => {
 
 			const session = await context.newCDPSession( page );

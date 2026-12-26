@@ -1723,6 +1723,17 @@ export class SkyProClouds {
 
 	}
 
+	// (M22) each pass drawn once, a few pixels, into something like what it's for, as soon as its program's made: Direct3D makes
+	// one over again when it's first drawn into more than one texture at once, and a card's own driver its part of it, and the
+	// two marches' took a laptop sixteen seconds of a frozen game two seconds after it opened. Nothing's read of what's drawn
+	prime() {
+
+		const like = [ 1, 2 ].map( ( count ) => new THREE.WebGLRenderTarget( 2, 2, { type: THREE.HalfFloatType, depthBuffer: false, count } ) );
+		for ( const p of this.passList ) p.render( this.renderer, like[ p === this.tracePass || p === this.resolvePass ? 1 : 0 ] );
+		for ( const t of like ) t.dispose();
+
+	}
+
 	// the passes' programs, for an asynchronous compile ahead of their first use
 	get meshes() {
 

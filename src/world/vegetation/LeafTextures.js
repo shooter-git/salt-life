@@ -110,31 +110,30 @@ vec4 vegLeafSample( vec2 st, float tile ) {
 		// 2 x 2 supersampling, except in a smaller atlas (WebGL drawn on the CPU): the program is a
 		// quarter of the size, and making it is most of the bake's time there
 		const n = this.size < SIZE ? 1 : 4, w = f( 1 / n );
-		let body = '';
-		for ( let t = 0; t < 4; t ++ ) {
-
-			const T = LEAF_TILES[ t ];
-			body += `\tif ( tid == ${ t }.0 ) {\n`;
-			for ( let s = 0; s < n; s ++ ) {
-
-				const ox = n > 1 ? ( ( s % 2 ) - 0.5 ) * px * 0.5 : 0, oy = n > 1 ? ( Math.floor( s / 2 ) - 0.5 ) * px * 0.5 : 0;
-				body += /* glsl */`\t\t{
-			vec2 q = local + vec2( ${ f( ox ) }, ${ f( oy ) } );
-			VegRosette A = vegRosette( q, ${ f( T.grid ) }, ${ f( T.leaves ) }, ${ f( T.width ) }, 0.0 );
-			VegRosette B = vegRosette( q + ${ f( 0.5 / T.grid ) }, ${ f( T.grid ) }, ${ f( T.leaves ) }, ${ f( T.width ) }, 2.1 );
-			bool inA = A.d > 0.0; bool inB = B.d > 0.0;
-			if ( inA || inB ) {
-				cov += ${ w };
-				bright += ( inA ? A.bright : B.bright ) * ${ w };
-				cellR += ( inA ? A.cell : B.cell ) * ${ w };
-			}
-		}\n`;
-
-			}
-
-			body += '\t}\n';
-
+		// ((M22) round a loop, by the tile's own numbers, whose length the compiler isn't told: written out a sample and a tile at a
+		// time it had thirty-two rosettes in it, and took a laptop fourteen seconds)
+		const tile = ( k ) => LEAF_TILES.slice( 0, 4 ).map( ( T, t ) => `tid == ${ t }.0 ? ${ f( k( T ) ) } : ` ).join( '' ) + '0.0';
+		const body = /* glsl */`
+	float grid = ${ tile( ( T ) => T.grid ) }, leaves = ${ tile( ( T ) => T.leaves ) }, width = ${ tile( ( T ) => T.width ) }, across = ${ tile( ( T ) => 0.5 / T.grid ) };
+	int many = ${ n * 2 } + int( min( tid, 0.0 ) );
+	VegRosette A;
+	for ( int i = 0; i < many; i ++ ) {
+		int s = i / 2;
+		vec2 q = local + vec2( ${ n > 1 ? `s % 2 == 0 ? ${ f( - 0.25 * px ) } : ${ f( 0.25 * px ) }, s / 2 == 0 ? ${ f( - 0.25 * px ) } : ${ f( 0.25 * px ) }` : '0.0, 0.0' } );
+		bool second = i % 2 == 1;
+		VegRosette R = vegRosette( second ? q + across : q, grid, leaves, width, second ? 2.1 : 0.0 );
+		if ( ! second ) {
+			A = R;
+			continue;
 		}
+		bool inA = A.d > 0.0; bool inB = R.d > 0.0;
+		if ( inA || inB ) {
+			cov += ${ w };
+			bright += ( inA ? A.bright : R.bright ) * ${ w };
+			cellR += ( inA ? A.cell : R.cell ) * ${ w };
+		}
+	}
+`;
 
 		const material = new THREE.ShaderMaterial( {
 			name: 'veg-leaf-atlas-bake',

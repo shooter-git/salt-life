@@ -2,7 +2,7 @@ import * as THREE from '../../engine/index.js';
 import { SPECIES, SKIN } from '../fish/FishSpecies.js';
 import { fishGeometry, splitFishGeometry, section, PART } from '../fish/FishGeometry.js';
 import { crabGeometry, lobsterGeometry as spinyLobster } from '../fish/CreatureGeometry.js';
-import { createPropMaterial } from '../fish/FishMaterial.js';
+import { amongTheStill, createPropMaterial, onlyWhat } from '../fish/FishMaterial.js';
 import { ORDINARY } from '../fish/LegendLooks.js';
 
 // Fish as village props: whole fish lying on ice or hanging from the stall, split salted fish on
@@ -388,6 +388,10 @@ const LEAF = [ lin( 0x3f6a22 ), lin( 0x6e8a3a ) ];
 const SHELL = [ lin( 0x7a3a22 ), lin( 0xb8763e ) ];
 const FLESH = lin( 0xd99c86 ), DRIED = lin( 0x9a6e40 ), MOUTH = lin( 0x5a1e1c ), EYE = lin( 0x141210 );
 
+// (M22) whether each mesh of fish has a skin of its own (createPropMaterial's `only`), and not the one with every species in it, set by the
+// app before any's made: with a graphics card. (A device that draws on its CPU makes the one, once)
+export const OWN_SKINS = { on: false };
+
 export class FishProps {
 
 	constructor() {
@@ -461,7 +465,8 @@ export class FishProps {
 	// in this.fishMesh with the swimming fish's skin (fish/FishMaterial.js createPropMaterial: lite on
 	// the low tier), their fins a second group with the see-through fins' material; the returned mesh
 	// is then the rest (null if there is none)
-	build( { lod = 1, skinned = false, lite = false } = {} ) {
+	// still: ((M22) fish that never change, on the racks and the ice: amongTheStill)
+	build( { lod = 1, skinned = false, lite = false, still = false } = {} ) {
 
 		const models = new Map();
 		const model = ( it ) => {
@@ -620,7 +625,9 @@ export class FishProps {
 			geo.setAttribute( 'aData', new THREE.BufferAttribute( data, 4 ) );
 			geo.setAttribute( 'aFish', new THREE.BufferAttribute( fish, 4 ) );
 			geo.computeBoundingSphere();
-			const fm = this.fishMesh = new THREE.Mesh( geo, [ createPropMaterial( { lite } ), createPropMaterial( { lite, fins: true } ) ] );
+			// ((M22) with a graphics card, skins with only these fish's markings in them: OWN_SKINS)
+			const only = ! OWN_SKINS.on ? null : still ? amongTheStill( geo ) : onlyWhat( geo );
+			const fm = this.fishMesh = new THREE.Mesh( geo, [ createPropMaterial( { lite, only } ), createPropMaterial( { lite, fins: true, only } ) ] );
 			fm.name = 'fish';
 			fm.castShadow = true;
 			fm.receiveShadow = true;

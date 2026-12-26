@@ -1128,10 +1128,62 @@ const PROP_SURFACE = /* glsl */`
 	metalnessFactor = fishMetal;
 `;
 
-const _props = {};
-export function createPropMaterial( { lite = false, fins = false } = {} ) {
+// (M22) The skin's code for the fish there are and no others: every test of a pattern or a part that none of them has is false, and a
+// shader's compiler leaves out what's under it. All forty-six species' markings are in one program otherwise, the longest there are
+// but the sea's (17 to 20 s each on a Windows laptop's first visit); a mesh whose fish never change needs its own alone.
+// only: { patterns, parts }, the numbers there are of each (onlyWhat; its own of the skin's parts and the fins')
+const cut = ( code, only ) => ! only ? code : withoutFalse( code
+	.replace( /\( pat >= ([\d.]+) && pat <= ([\d.]+) \)/g, ( all, a, b ) => only.patterns.some( ( p ) => p >= a && p <= b ) ? all : '( false )' )
+	.replace( /\bpat >= ([\d.]+) && pat <= ([\d.]+)/g, ( all, a, b ) => only.patterns.some( ( p ) => p >= a && p <= b ) ? all : 'false' )
+	.replace( /\b(pat|P) == ([\d.]+)/g, ( all, of, n ) => only[ of === 'P' ? 'parts' : 'patterns' ].includes( Number( n ) ) ? all : 'false' )
+	.replace( /(\bfalse|\( false \)) \|\| /g, '' ).replace( / \|\| (false\b|\( false \))/g, '' ) );
+// and taken out: `if ( false ) { ... } else rest` is the rest, `else if ( false ) { ... }` nothing
+function withoutFalse( code ) {
 
-	const key = 'fishProp' + ( lite ? 'Lite' : '' ) + ( fins ? 'Fins' : '' );
+	for ( ;; ) {
+
+		const m = /(else )?if \( false \) \{/.exec( code );
+		if ( ! m ) return code;
+		let i = m.index + m[ 0 ].length, deep = 1;
+		for ( ; deep; i ++ ) deep += code[ i ] === '{' ? 1 : code[ i ] === '}' ? - 1 : 0;
+		const then = /^\s*else /.exec( code.slice( i ) );
+		code = code.slice( 0, m.index ) + ( m[ 1 ] ? code.slice( i ) : then ? code.slice( i + then[ 0 ].length ) : code.slice( i ) );
+
+	}
+
+}
+// (parts: the fins', those of the geometry's second group, apart from the rest)
+export function onlyWhat( geometry ) {
+
+	const F = geometry.attributes.aFish, D = geometry.attributes.aData, I = geometry.index, patterns = new Set(), parts = new Set(), finParts = new Set();
+	for ( const g of geometry.groups ) for ( let q = g.start; q < g.start + g.count; q ++ ) {
+
+		const i = I ? I.getX( q ) : q;
+		patterns.add( F.getX( i ) );
+		( g.materialIndex === 1 ? finParts : parts ).add( Math.floor( D.getY( i ) + 0.01 ) );
+
+	}
+
+	const list = ( s ) => [ ...s ].sort( ( a, b ) => a - b );
+	return { patterns: list( patterns ), parts: list( parts ), finParts: list( finParts ) };
+
+}
+
+// those of the fish that hang on the racks and lie on ice, which never change: one skin for all of them, written when it's first
+// compiled, with all of them made
+const STILL = { still: true, patterns: [], parts: [], finParts: [] };
+export function amongTheStill( geometry ) {
+
+	const mine = onlyWhat( geometry );
+	for ( const k of [ 'patterns', 'parts', 'finParts' ] ) STILL[ k ] = [ ...new Set( [ ...STILL[ k ], ...mine[ k ] ] ) ].sort( ( a, b ) => a - b );
+	return STILL;
+
+}
+
+const _props = {};
+export function createPropMaterial( { lite = false, fins = false, only = null } = {} ) {
+
+	const key = 'fishProp' + ( lite ? 'Lite' : '' ) + ( fins ? 'Fins' : '' ) + ( only ? only.still ? ':still' : `:${ only.patterns }:${ fins ? only.finParts : only.parts }` : '' );
 	if ( _props[ key ] ) return _props[ key ];
 	const options = { roughness: 0.4, metalness: 0, side: THREE.DoubleSide };
 	const m = _props[ key ] = lite ? new THREE.MeshStandardMaterial( options ) : new THREE.MeshPhysicalMaterial( {
@@ -1166,7 +1218,7 @@ export function createPropMaterial( { lite = false, fins = false } = {} ) {
 	vFishN = normalize( mat3( modelMatrix ) * objectNormal );` );
 		shader.fragmentShader = shader.fragmentShader
 			.replace( '#include <common>', '#include <common>\n' + FISH_GLSL + LOD_FADE_GLSL + FRAG_GLSL )
-			.replace( '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + SURFACE + PROP_SURFACE )
+			.replace( '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + cut( SURFACE + PROP_SURFACE, only && { patterns: only.patterns, parts: fins ? only.finParts : only.parts } ) )
 			.replace( '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += fishTrans * fishSunColor * 0.5;' )
 			// the wet film as wet as the fish; the thin film on the silver only
 			.replace( '#include <lights_physical_fragment>', /* glsl */`#include <lights_physical_fragment>
@@ -1178,7 +1230,7 @@ export function createPropMaterial( { lite = false, fins = false } = {} ) {
 	#endif` );
 
 	};
-	m.customProgramCacheKey = () => key;
+	m.customProgramCacheKey = () => only && only.still ? `${ key }:${ only.patterns }:${ fins ? only.finParts : only.parts }` : key;
 	return m;
 
 }
