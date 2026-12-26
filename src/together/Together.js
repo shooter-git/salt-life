@@ -23,6 +23,7 @@ import { VARIATION } from '../game/Chart.js';
 import { placeNet } from '../game/FishingRod.js';
 import { gearCode, readGear } from '../game/rigs/GearModels.js';
 import { theirRod } from './TheirRod.js';
+import { cheers, gesturesFor, theyCaught } from './Cheers.js';
 import { Deckhand, mateRead } from '../game/rigs/Mate.js';
 import { ordersRead } from '../game/crew/Hands.js';
 import { gunModels, setBands, floatGeometry, placeFloats, FLOAT } from '../game/Speargun.js';
@@ -1157,7 +1158,7 @@ export class Together {
 		const o = this.others.get( from );
 		if ( ! o || ! b || ! FISH[ b.s ] || typeof b.kg !== 'number' ) return;
 		if ( b.rec || isTrophy( b.s, b.kg ) ) this.app.game.toast( `${ o.person.name } ${ { s: 'speared', n: 'netted', h: 'caught by hand' }[ b.m ] || 'caught' } a ${ lb( b.kg, 1 ) } ${ FISH[ b.s ].name.toLowerCase() }${ b.rec ? ': a new island record!' : '' }`, 4200 );
-		o.avatar.once( 'cheer_01' );
+		theyCaught( o, b, this.others ); // ((M22) a cheer, a laugh, a wave as it's let go, by the catch: Cheers.js)
 		if ( b.m === 'n' ) {
 
 			// (in their net's purse: no fish on a line)
@@ -1549,6 +1550,7 @@ export class Together {
 			} );
 			await r.compileAsync( gltf.scene, app.camera, app.scene );
 			await app.useNewPrograms();
+			gltf.animations.push( ...await gesturesFor( look, ( url ) => app.loadPersonModel( url ) ) ); // ((M22) and what they do at a catch)
 			return gltf;
 
 		} ).catch( ( e ) => {
@@ -2858,6 +2860,7 @@ export class Together {
 		g.updateMatrixWorld( true );
 		this._torch( o, c.torch );
 
+		cheers( o, c, dt );
 		// the rod in their right hand, and its line to their bobber: together/TheirRod.js
 		const lineOn = theirRod( o, c, g, dt, { scene: app.scene, on: c.rod > 0 && ! app.game.rod.holdBack } );
 

@@ -12,6 +12,7 @@ import { createLineMaterial } from './GameMaterials.js';
 import { FishStand, STAND } from './FishStand.js';
 import { Chandlery, CHANDLERY } from './Chandlery.js';
 import { CatchDisplay } from './CatchDisplay.js';
+import { CatchMoment } from './CatchMoment.js';
 import { FishPortrait } from './FishPortrait.js';
 import { UPGRADES, fuelBurn, fuelOf, TOW, towFee, towTime, HAUL_FEE } from './Gear.js';
 import { FLEET } from './fleet/Fleet.js';
@@ -200,6 +201,7 @@ export class Game {
 		// (Salt Life: the stalls are the app's, built with the village)
 		this.stand = app.stand || new FishStand( { scene: app.scene, terrain: app.terrainData, colliders: app.colliders } );
 		this.display = new CatchDisplay( { scene: app.scene, stall: this.stand.iceFish(), lite: app.tier === 'low' } );
+		this.moment = new CatchMoment( this ); // ((M22) you, with your fish, as the card closes)
 		// (Salt Life: the catch card's fish portrait is drawn by the app, in its canvas)
 		this.portrait = new FishPortrait( this.display.material, { lite: app.tier === 'low', smooth: !! app.post && ! app.cpuGL } );
 		this.landing = null; // { species, kg } while the caught fish swings in view
@@ -745,6 +747,7 @@ export class Game {
 
 					L.shown = true;
 					this.hud.showCatch( L.card, CATCH_CARD_MS );
+					this.moment.ready( L.card );
 
 				}
 
@@ -758,6 +761,7 @@ export class Game {
 
 						this._cardDismissed = true; // this frame's E / click belong to the card
 						this.endLanding();
+						this.moment.start( L.card );
 
 					}
 
@@ -778,7 +782,8 @@ export class Game {
 
 		} else if ( this.landing || ( this.display.shown && ! this.rigs.leaping ) ) this.endLanding();
 
-		p.busy = rod.lineInWater || rod.state === 'windup' || gun.shaftOut || net.busy || net.state === 'windup' || this.tools.busy;
+		this.moment.update( dt );
+		p.busy = !! this.moment.on || rod.lineInWater || rod.state === 'windup' || gun.shaftOut || net.busy || net.state === 'windup' || this.tools.busy;
 		p.handsFull = rod.equipped || net.equipped; // ((M16) a kayak's paddle laid by)
 
 		this.updateBoat( dt );
