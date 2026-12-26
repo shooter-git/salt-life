@@ -870,6 +870,17 @@ The cast net is `src/game/CastNet.js` and its half of `src/game/Game.js`. The fi
 - **Tanks** (`game/Tanks.js`): a scuba tank is one dive's air; a fresh one comes from a tank rack aboard (the console's), or at the dock or Marta's.
 - Tests: `test/days-out.mjs`, `test/days-out-clock.mjs`. Tools: `tools/boat-figures.mjs` (each boat's cruise, drift and draught, measured on her model), `tools/gale-figures.mjs`, `tools/earnings.mjs` (a steady hand's hour at each stage, for the prices).
 
+## The legends
+
+(M22, [m22/legends.md](m22/legends.md).) One of every kind has a name, a stretch of water, conditions of its own and a reward. `game/Legends.js` is the table and every rule, pure: a kind's row says where, when, how, on what and from what boat, and the tales and clues are filled in from it. `game/LegendHunt.js` is the game's side. What it hooks into, each a line or two:
+
+- **On a line:** `Game.updateBite` and `Rigs._troll` ask it whether a bite that's due is one; the bite, the fight and the landing carry `legend`, and `CatchMinigame`'s `own` is how it fights.
+- **Swimming:** `Fish.asLegend( i, kind, length, shy )` makes one of a school it, out of your sight, and `noLegend( i )` puts it back. `FlatsFishing`, the speargun, the net and the lobster tools ask `legends.at( i )`.
+- **Traps and pots:** `TrapWork._landed` and `CrabWork._landed`, after `haulOf` and `potOf` have said what else is in them.
+- **Kept:** `GameState.legends`, written by `addFish( …, { legend } )` in the same save as the catch, and by `payLegend`, which reads the browser's stored copy before it pays.
+- **Shown:** `Folk.addAsk` for the villagers, `legends.decorate` at the traders' stalls (`GameHUD.drawStand`), the Log tab, rings on the minimap and the whole chart, and the catch card.
+- **Its look** (`world/fish/LegendLooks.js`) is a row at the foot of the fish skins' table, named by a seed of 0.9 and up: every other fish's seed is under that (`ORDINARY`), and must stay so.
+
 ## Ways to fish
 
 (M16) `game/rigs/` and the fish table. [tackle.md](m16/tackle.md) and [fish.md](m16/fish.md).
