@@ -28,6 +28,12 @@ export const BOATS = {
 		stats: { holdKg: 300, fuelL: 2200, speedMul: 1, baitMax: 120, finder: true, deckLights: true, anchorM: 30.5, pumpLs: 1, livewell: true },
 		load: ( tier ) => import( './sportfisher/SportfisherModel.js' ).then( ( m ) => new m.SportfisherModel( tier ) ),
 	},
+	// (M22) the workboat past the lobster boat: docs/m22/crab.md. Her chilled hold's her own (chilled: what's in it keeps with no ice)
+	crabber: {
+		name: 'Crab boat', feet: 52, fuel: 'diesel',
+		stats: { holdKg: 600, fuelL: 1500, speedMul: 1, baitMax: 60, finder: true, deckLights: true, anchorM: 36, pumpLs: 1.2, chilled: true, crabMs: 7.5 },
+		load: ( tier ) => import( './crabber/CrabberModel.js' ).then( ( m ) => new m.CrabberModel( tier ) ),
+	},
 };
 
 // what a new game starts in
