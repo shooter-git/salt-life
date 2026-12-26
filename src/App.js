@@ -245,7 +245,16 @@ export class App {
 		this.loadClock();
 
 		await progress( 0.25, 'Shaping the island' );
-		this.terrainData = new TerrainData( 7, decodeIsland( new Uint8Array( bytes ) ), { offshore: new Offshore( decodeSeabed( new Uint8Array( seabed ) ) ) } );
+		// ((M22) where a long load's time goes, on a machine there's no profiler on: performance.getEntriesByType( 'mark' ), each 'part: '
+		// as that part's done. A Windows laptop took two minutes and more over what takes 10 s on a desktop)
+		const part = ( name ) => performance.mark( `part: ${ name }` );
+		const offshore = new Offshore( decodeSeabed( new Uint8Array( seabed ) ) );
+		part( 'seabed' );
+		let island = decodeIsland( new Uint8Array( bytes ) );
+		part( 'island decoded' );
+		this.terrainData = new TerrainData( 7, island, { offshore } );
+		island = null; // (what it didn't keep, let go)
+		part( 'ground' );
 		freeNow( new Uint8Array( bytes ), new Uint8Array( seabed ), new Uint8Array( detail ) ); // ((M16) the files as they came, their memory back at once)
 
 		// ---------------------------------------------------------------- stage
@@ -265,6 +274,7 @@ export class App {
 		// whole screens drawn on it, which the samples did nothing for)
 		const stage = this.stage = createStage( portal, { fov: 70, shadows: tier !== 'low', antialias: ! this.cpuGL && tier !== 'high', dynamicResolution: false } );
 		const { renderer, camera } = stage;
+		part( 'stage' );
 		// Tidewater's grading: ACES (the SDK's default AgX greys out the sand and the sea)
 		// ((M20) ?tone=neutral|agx: three's other curves, for FINISH's trial (docs/m20/finish.md), each at the exposure that gives a
 		// scene's mid-grey the display value ACES gives it: TONE)
@@ -370,7 +380,9 @@ export class App {
 		this.turtles.minding.restore( this._turnedBack, this.turtles.ground );
 		// ((M15) the island seen from far off, where its own ground isn't drawn: world/FarIsland.js)
 		this.farIsland = new FarIsland( { scene, terrain: this.terrainData } );
+		part( 'village placed' );
 		await this.village.init( renderer );
+		part( 'village built' );
 		// (M11) what covers the island from above (world/Cover.js): the pier, the boardwalks, the roofs, the
 		// stalls; drawn once after the start (buildCover), nothing covers anything until then. The rain
 		// stops on it, and what's wet in the rain stays dry under it (every wet material from now on)
@@ -397,10 +409,14 @@ export class App {
 		this.flyingSheets.add( this.village.sheetFlyers() );
 		this.stand.ready.then( () => this.flyingSheets.add( this.stand.sheetFlyers() ) );
 		this.chandlery.ready.then( () => this.flyingSheets.add( this.chandlery.sheetFlyers() ) );
+		part( 'stalls' );
 		this.terrain = new Terrain( { scene, terrainData: this.terrainData, tier } );
+		part( 'ground\'s maps' );
 		uploadTextures( renderer, [ this.terrain.heightTexture, this.terrain.normalTexture, this.terrain.splatTexture ] );
+		part( 'ground\'s maps up' );
 		// boulders, blocks, talus and outcrops (shaded like the ground's rock)
 		this.rocks = new Rocks( { scene, terrain: this.terrain, colliders: this.colliders, village: this.village, castShadow: tier !== 'low', lite: tier === 'low', lazyCaves: tier === 'low', coarseCaves: this.cpuGL } );
+		part( 'rocks' );
 		this.vegetation = new Vegetation( { scene, terrain: this.terrainData, ground: this.terrain, renderer, tier, village: this.village, rocks: this.rocks, smallBakes: this.cpuGL, bakeSlot: () => this.frameSlot(), coverage: ! this.cpuGL } );
 		// (WebGL drawn on the CPU: the plants grow in once the game has started, in start(); their
 		// programs and bakes take seconds there, and a creation has 45 s to load)
