@@ -276,7 +276,7 @@ export function gearModel( rodId, reelId ) {
 	const m = {
 		key, rod: rodId, reel: reelId, geometry,
 		fit: {
-			L: fit.L, blankStart: fit.blankStart, hold: fit.hold, seatY: fit.seatY, tilt: fit.tilt, butt: fit.butt.clone(), tipZ: tip.z,
+			L: fit.L, blankStart: fit.blankStart, hold: fit.hold, seatY: fit.seatY, tilt: fit.tilt, butt: fit.butt.clone(), tipZ: tip.z, guides: fit.guides, // ((M22) where its line runs, the last its tip: FishingRod's bowRod)
 			// (the length its bend's a share of: FishingRod's rodBend.w is the tip's deflection over it. A fly rod's M19's, the
 			// spinning rod's 7 ft, as FlyCast bends it)
 			bendL: Rd.fly ? 2.13 : fit.L,

@@ -1,5 +1,5 @@
 import { Matrix4, Mesh, Sphere, Vector3 } from '../../engine/index.js';
-import { bendAt, createRodMaterial, fitRodMesh } from '../FishingRod.js';
+import { bowRod, createRodMaterial, fitRodMesh } from '../FishingRod.js';
 
 // (M21) The rods standing in a boat's holders with her spread out (stream GEAR, docs/m21/gear.md): her owner's own rods and
 // reels (rigs/GearModels.js), on your boat (rigs/Rigs.js) and on everyone else's copy of hers (together/Spread.js). Each rod
@@ -17,7 +17,7 @@ const FAR = 150; // m: past this from the eye a rod's a few pixels at most, and 
 const SHAPE = 2; // the blank's bend exponent in a holder (a fish on: the bend well down the blank)
 const SPIN = 3.1 * Math.PI * 2; // the most a spool's seen to turn, rad/s (it would strobe)
 const _up = new Vector3( 0, 1, 0 ), _x = new Vector3(), _y = new Vector3(), _z = new Vector3(), _p = new Vector3(), _v = new Vector3();
-const _m = new Matrix4(), _r = new Matrix4(), _inv = new Matrix4(), _b = { lat: 0, drop: 0 };
+const _m = new Matrix4(), _r = new Matrix4(), _inv = new Matrix4();
 const same = ( a, b ) => !! a && a.rod === b.rod && a.reel === b.reel && a.line === b.line;
 
 export class HolderRods {
@@ -88,17 +88,14 @@ export class HolderRods {
 		// bowed toward its line, across the rod
 		_v.copy( to ).applyMatrix4( _inv.copy( m.matrix ).invert() ).setY( 0 );
 		if ( _v.lengthSq() > 1e-8 ) _v.normalize();
-		U.rodBend.value.set( _v.x, 0, _v.z, bend );
-		U.rodShape.value.x = SHAPE;
 		// its spool turning back as line goes out (and on as it comes in), the line on it going down
 		const d = out - ( m.userData.out ?? out ), sign = fit.kind === 'drum' ? 1 : - 1;
 		m.userData.out = out;
 		m.userData.spin += Math.max( - SPIN * dt, Math.min( SPIN * dt, d / fit.lineR ) ) * sign;
 		U.reelAnim.value.set( 0, 0, 0, m.userData.spin );
 		U.reelAnim2.value.set( 0, fill, 0, 0 );
-		// its tip, as the shader bends it
-		bendAt( fit.L, bend, SHAPE, _b, fit );
-		return tip.set( _v.x * _b.lat, fit.L - _b.drop, _v.z * _b.lat ).applyMatrix4( m.matrix );
+		// bent, and its tip as the shader bends it
+		return bowRod( m.material, fit, _v, bend, SHAPE, tip ).applyMatrix4( m.matrix );
 
 	}
 

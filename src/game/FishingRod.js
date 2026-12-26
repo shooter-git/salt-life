@@ -5,6 +5,7 @@ import { G } from '../core/Globals.js';
 import { windBeyondFair } from './Weather.js';
 import { RIGS } from './rigs/Presentation.js';
 import { FLY_LINE_COLOR, FLY_LINE_GLOW } from './rigs/FlyRod.js';
+import { ROD_BEND, bendPoint } from './rigs/RodBend.js';
 import { DEFAULT_GEAR, FLY_LINE, LINES, fitUniforms, gearModel, hasModel, modelOf } from './rigs/GearModels.js';
 
 // (M20) the landing net's hoop, ready, this far off a netted fish as it comes in (m: Rigs' NET.reach, and a little more)
@@ -139,6 +140,19 @@ export function bendAt( y, bend, p, out, fit ) {
 
 }
 
+// (M22) a rod's material bent `bend` toward `dir` (rod space, across the blank, unit), its curve's exponent p -> where the line
+// leaves it, in the rod's own frame: its tip guide, as the shader bends it. Every rod's bent by this (yours, another player's, the
+// ones in the holders), so no line's drawn from anywhere but its own rod's tip
+export function bowRod( mat, fit, dir, bend, p, out ) {
+
+	const U = mat.uniforms;
+	U.rodBend.value.set( dir.x, 0, dir.z, bend );
+	U.rodShape.value.x = p;
+	const g = fit.guides[ fit.guides.length - 1 ];
+	return bendPoint( out.set( g.x, g.y, g.z ), U.rodFit.value, U.rodBend.value, U.rodShape.value );
+
+}
+
 const _b = { lat: 0, drop: 0 };
 const _m = new Matrix4(), _q = new Quaternion(), _v = new Vector3(), _w = new Vector3(), _x = new Vector3(), _y = new Vector3(), _z = new Vector3();
 const _tipOld = new Vector3(); // last frame's tip: its own vector (the scratch vectors are reused during update)
@@ -242,16 +256,8 @@ export function createRodMaterial() {
 		vAux.x = mix( 0.32, 0.72, reelLine.w );
 		vAux.z = reelLine.w * 11.0;
 	}
-	// the blank bends toward the line (fast action: rodShape.x = exponent of the deflection)
-	float span = rodFit.y - rodFit.x;
-	float s = clamp( ( P.y - rodFit.x ) / span, 0.0, 1.0 );
-	float pw = rodShape.x;
-	float lat = rodBend.w * rodShape.y * pow( s, pw );
-	float slope = rodBend.w * rodShape.y * pw * pow( max( s, 1e-4 ), pw - 1.0 ) / span;
-	float drop = 0.5 * lat * lat / ( max( P.y - rodFit.x, 0.0 ) + 0.06 );
-	P = P + rodBend.xyz * lat - vec3( 0.0, drop, 0.0 );
-	Nn = normalize( Nn - vec3( 0.0, slope * dot( Nn, rodBend.xyz ), 0.0 ) );
-`,
+	// the blank bends toward the line (rigs/RodBend.js)
+	${ ROD_BEND }`,
 	} );
 
 }
@@ -697,12 +703,8 @@ export class FishingRod {
 
 		} else this.bendDir.lerp( _w.set( 0, 0, this.big ? 1 : - 1 ), 1 - Math.exp( - dt * 10 ) ).normalize();
 		const P = BEND_P( this.load );
-		this.rodMat.uniforms.rodBend.value.set( this.bendDir.x, 0, this.bendDir.z, this.bend );
-		this.rodMat.uniforms.rodShape.value.x = P;
-
 		// tip in world space (same curve as the shader): ((M21) the drawn rod's, the line's drawn from it)
-		bendAt( fit.L, this.bend, P, _b, fit );
-		this.lineTip.set( this.bendDir.x * _b.lat, fit.L - _b.drop, this.bendDir.z * _b.lat ).applyMatrix4( this.rodMesh.matrix );
+		bowRod( this.rodMat, fit, this.bendDir, this.bend, P, this.lineTip ).applyMatrix4( this.rodMesh.matrix );
 		// ((M21) and the one the fishing goes by, as it was before M21: OLD_TIP)
 		bendAt( OLD_TIP.L, this.bend, P, _b, OLD_TIP );
 		const along = this.flyRod ? FLY_K0 * ( OLD_TIP.L - _b.drop ) - FLY_HOLD0 : OLD_TIP.L - _b.drop - OLD_TIP.hold;
