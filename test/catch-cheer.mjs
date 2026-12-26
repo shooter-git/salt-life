@@ -88,5 +88,20 @@ ok( holdOf( 'yellowtail', 0.9 ) === 'one' && holdOf( 'muttonSnapper', 5 ) === 't
 
 }
 
+// ---- you, with your fish (game/CatchMoment.js): which catches it's for, and that it's seen from somewhere clear
+{
+
+	const { CatchMoment, openAboard } = await import( '../src/game/CatchMoment.js' );
+	const m = Object.create( CatchMoment.prototype ), log = { grunt: { count: 2 }, jack: { count: 9 } };
+	m.game = { state: { log } };
+	const w = ( o ) => !! m.worth( { species: 'grunt', kg: 0.4, ...o } );
+	ok( w( { newSpecies: true } ) && w( { islandRecord: true } ) && w( { slams: [ 'grand' ] } ) && w( { kg: 1.2 } ), 'a first of its kind, an island record, a slam and a trophy are each worth it' );
+	ok( ! w( {} ) && ! w( { slams: [] } ) && ! m.worth( null ), 'an ordinary fish isn\'t' );
+	ok( ! w( { record: true } ) && !! m.worth( { species: 'jack', kg: 2, record: true } ), 'your best yet is, once you\'ve had a few: not the second you\'ve caught' );
+	const pane = [ { center: new Vector3( 0, 1.5, 1 ), half: new Vector3( 1, 0.5, 0.02 ) } ], at = ( x, z ) => new Vector3( x, 1.4, z );
+	ok( ! openAboard( pane, at( 0, 0 ), at( 0, 2 ) ) && openAboard( pane, at( 0, 0 ), at( 0, - 2 ) ) && openAboard( pane, at( 0, 0 ), at( 2, 0 ) ) && openAboard( [], at( 0, 0 ), at( 0, 2 ) ), 'aboard, not from the far side of a windshield' );
+
+}
+
 console.log( fails ? `${ fails } FAILED` : 'all passed' );
 process.exit( fails ? 1 : 0 );

@@ -12,7 +12,48 @@ import { gestureFor, holdOf } from './CatchCheer.js';
 //   start( info )    the card's closed -> whether it's shown
 //   update( dt )     each frame, after the rod: the camera put there while it's on
 const LONG = 3.4, OFF = 1.95, HIGH = 1.5, SIDE = 0.5, SHOULDER = 1.42; // s; m the camera's in front, up and to a side; a shoulder's height
+const BEST_FROM = 6; // of a kind, before beating your best of it is worth it
 const _f = new Vector3(), _r = new Vector3(), _a = new Vector3(), _b = new Vector3(), _up = new Vector3( 0, 1, 0 );
+
+const WAYS = [ 0, 0.7, - 0.7, 1.4, - 1.4, 2.1, - 2.1, Math.PI ];
+
+// a place in the world, in her frame (a boat of yours or someone else's: both have toWorld)
+function aboard( boat, v ) {
+
+	const o = boat.toWorld( new Vector3(), new Vector3() ), d = v.clone().sub( o );
+	return new Vector3( ...[ [ 1, 0, 0 ], [ 0, 1, 0 ], [ 0, 0, 1 ] ].map( ( e ) => boat.toWorld( new Vector3( ...e ), new Vector3() ).sub( o ).dot( d ) ) );
+
+}
+
+// is it open from a to b aboard her (her frame), past her own boxes: her house, her windshield, her chair?
+export function openAboard( boxes, a, b ) {
+
+	for ( const c of boxes || [] ) {
+
+		let t0 = 0, t1 = 1;
+		for ( const k of [ 'x', 'y', 'z' ] ) {
+
+			const d = b[ k ] - a[ k ], lo = c.center[ k ] - c.half[ k ] - 0.08 - a[ k ], hi = c.center[ k ] + c.half[ k ] + 0.08 - a[ k ];
+			if ( Math.abs( d ) < 1e-6 ) {
+
+				if ( lo > 0 || hi < 0 ) t1 = - 1;
+
+			} else {
+
+				t0 = Math.max( t0, Math.min( lo / d, hi / d ) );
+				t1 = Math.min( t1, Math.max( lo / d, hi / d ) );
+
+			}
+
+		}
+
+		if ( t0 <= t1 ) return false;
+
+	}
+
+	return true;
+
+}
 
 export class CatchMoment {
 
@@ -28,7 +69,9 @@ export class CatchMoment {
 
 	worth( info ) {
 
-		return !! info && ( info.newSpecies || info.record || info.islandRecord || !! info.placeRecord || ( info.slams && info.slams.length > 0 ) || isTrophy( info.species, info.kg ) );
+		// (a new best counts once you've had a few of them: of the first handful every other one's your best yet)
+		const had = info && this.game.state.log[ info.species ], best = info && info.record && had && had.count >= BEST_FROM;
+		return !! info && ( info.newSpecies || best || info.islandRecord || !! info.placeRecord || ( info.slams && info.slams.length > 0 ) || isTrophy( info.species, info.kg ) );
 
 	}
 
@@ -73,11 +116,12 @@ export class CatchMoment {
 
 		const app = this.game.app;
 		if ( ! this.worth( info ) || ! this.standing || ! this.figure || ! app.together || this.dressed !== app.together.myLook ) return false;
+		const way = this.way();
+		if ( ! way ) return false;
 		const hold = info.released ? null : holdOf( info.species, info.kg );
 		const M = this.on = { t: 0, hold, gesture: hold ? null : info.released && ! info.record ? 'wave_01' : gestureFor( 'big', info.kg * 1000, this.last ), fish: null, L: FISH[ info.species ] ? fishLengthCm( info.species, info.kg ) / 100 : 0 };
 		if ( M.gesture ) this.last = M.gesture;
-		app.camera.getWorldDirection( _f ).setY( 0 ).normalize();
-		M.f = _f.clone();
+		M.f = way;
 		if ( hold ) {
 
 			M.fish = this.game.display.hangingFish( info.species );
@@ -87,6 +131,29 @@ export class CatchMoment {
 		}
 
 		return true;
+
+	}
+
+	// which way they turn to face you: the way they're looking, or the nearest to it with nothing between (in a wheelhouse that was the
+	// far side of the windshield), or null with nowhere clear
+	way() {
+
+		const app = this.game.app, p = app.player, B = p.mode === 'deck' && p.boat && p.boat.model ? p.boat : null;
+		app.camera.getWorldDirection( _f ).setY( 0 ).normalize();
+		const look = Math.atan2( _f.x, _f.z );
+		for ( const turn of WAYS ) {
+
+			const f = new Vector3( Math.sin( look + turn ), 0, Math.cos( look + turn ) );
+			_r.crossVectors( f, _up );
+			_a.copy( p.position ).addScaledVector( _up, 1.3 );
+			_b.copy( p.position ).addScaledVector( f, OFF + 0.2 ).addScaledVector( _r, - SIDE ).addScaledVector( _up, HIGH );
+			if ( app.colliders.segmentHit( _a, _b ) < 1 ) continue;
+			if ( B && ! openAboard( B.model.colliders, aboard( B, _a ), aboard( B, _b ) ) ) continue;
+			return f;
+
+		}
+
+		return null;
 
 	}
 

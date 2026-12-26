@@ -88,7 +88,7 @@ Never the same twice running where there are two. Nothing new's sent: it's worke
 catch, got away), so it's the same on every screen, and an older game's player does it here too (`together/Cheers.js`).
 
 **Did you ever see it yourself?** No. `V` only works at the helm, no figure of you is drawn but in the kayak, and the catch card covers the
-view: alone, never. So now, as the card closes on a catch worth it (a first of its kind, a new best, a trophy, an island or place record, a
+view: alone, never. So now, as the card closes on a catch worth it (a first of its kind, a new best once you've had six of them, a trophy, an island or place record, a
 slam), you're shown from in front for 3.4 s (`game/CatchMoment.js`): a small one held up in one hand by the jaw, a bigger one across both, one over 16 kg or
 1.25 m not held at all but cheered, one let go waved off. Any key, button or tap ends it, and does what it always does. Ashore and on deck; not in the kayak's
 seat, the fighting chair or the water.
