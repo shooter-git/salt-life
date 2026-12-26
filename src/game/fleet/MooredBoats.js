@@ -1,4 +1,4 @@
-import { DoubleSide, Group, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from '../../engine/index.js';
+import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from '../../engine/index.js';
 import { gearStats } from '../Gear.js';
 import { paintOf } from './Fleet.js';
 import { ashoreOf, berthOf } from './Berths.js';
@@ -59,6 +59,15 @@ export class MooredBoats {
 			// under her diffuse, and the sky in her gloss below)
 			useGroundBounce( m, { sand: SHADE.bounce } );
 			return m;
+
+		};
+
+		// ((M22) something in it, for its program to be made with the load's (App.init): waited for at her first frame, it held that up)
+		this.like = () => {
+
+			const g = new BufferGeometry();
+			for ( const k of [ 'position', 'normal', 'color' ] ) g.setAttribute( k, new BufferAttribute( new Float32Array( 9 ), 3 ) );
+			return new Mesh( g, this.material );
 
 		};
 

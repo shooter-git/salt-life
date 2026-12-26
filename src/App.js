@@ -644,6 +644,11 @@ export class App {
 
 			this.holdForLater();
 			this.askForShaders();
+			// (and the boats you own at their berths: FleetDesk draws them from the first frame after the start)
+			this.game.fleet.makeMoored();
+			const moored = this.game.fleet.moored.like();
+			this.lightUp( moored );
+			renderer.compile( moored, camera, scene );
 			// ((M22) the reef and its fish, whose models are made in a worker, side by side with the plants, the animals and the
 			// debris, which wait for theirs)
 			const reef = this.reefGrows();
