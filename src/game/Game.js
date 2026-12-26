@@ -843,6 +843,8 @@ export class Game {
 		this.bottom.update();
 		// prompts when the player has nothing to say
 		if ( ! p.prompt && ( can || canSpear ) ) p.prompt = this.prompt();
+		// ((M22) a card's up, with keys of its own at its foot: one out of a trap or a pot had the rod's prompt or the helm's over them)
+		if ( this.hud && this.hud.catchOpen ) p.prompt = null;
 		if ( this.rigs.alert ) p.prompt = this.rigs.alert;
 
 		const aboard = p.mode === 'boat' || p.mode === 'deck';
@@ -881,7 +883,6 @@ export class Game {
 	prompt() {
 
 		const rod = this.rod, p = this.app.player;
-		if ( this.hud && this.hud.catchOpen ) return null; // ((M22) a card's up, with keys of its own: one out of a trap had the rod's prompt over them)
 		if ( this.gun.equipped ) return this.spearPrompt();
 		if ( this.net.equipped ) return this.netPrompt();
 		if ( this.tools.equipped ) return this.lobsterPrompt();

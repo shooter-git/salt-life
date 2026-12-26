@@ -13,7 +13,7 @@ page.on( 'pageerror', ( e ) => console.log( String( e ).slice( 0, 400 ) ) );
 const cells = [];
 for ( const k of kinds ) for ( const legend of [ false, true ] ) {
 
-	await page.goto( `http://127.0.0.1:${ PORT }/tools/fish-look/index.html?fish=${ FISH[ k ].model }&w=${ W }&h=${ H }&fill=0.9${ legend ? `&legend=${ k }` : '' }${ process.env.LITE ? '&lite=1' : '' }` );
+	await page.goto( `http://127.0.0.1:${ PORT }/tools/fish-look/index.html?fish=${ FISH[ k ].model }&w=${ W }&h=${ H }&fill=${ FISH[ k ].model === 'goldenCrab' ? 0.34 : FISH[ k ].model === 'lobster' ? 0.7 : 0.9 }${ legend ? `&legend=${ k }` : '' }${ process.env.LITE ? '&lite=1' : '' }` );
 	await page.waitForFunction( () => window.__done || document.querySelector( 'canvas' ) );
 	await page.waitForTimeout( 60 );
 	cells.push( `<figure><img src="data:image/png;base64,${ ( await page.screenshot() ).toString( 'base64' ) }"><figcaption>${ legend ? `<b>${ names[ k ]?.name || 'legend' }</b>` : FISH[ k ].name }</figcaption></figure>` );
