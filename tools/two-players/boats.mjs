@@ -228,21 +228,25 @@ const call = await robin.game.evaluate( async () => {
 
 	const a = window.__app, c = a.camera.position;
 	// (a find before her, as there is out here most days)
-	a.finds = { weed: [], debris: [], bait: [ { x: c.x + 1000, z: c.z } ] };
-	const crew = a.together.crew;
+	const at = { x: c.x + 1000, z: c.z };
 	let told = null;
 	const was = a.game.toast;
 	a.game.toast = function ( t, ms ) { if ( /birds/.test( t ) ) told = t; return was.call( this, t, ms ); };
-	for ( let i = 0; i < 80 && ! told; i ++ ) {
+	// (the game does the looking, with its own clock: what's there to see and which way she faces are put there just as it looks, since it
+	// finds both afresh every frame. Staged between its frames, as this was, it only held at a CPU's two a second)
+	const crew = a.together.crew, spot = crew._spot;
+	crew._spot = function ( dt ) {
 
-		a.player.pitch = 0;
-		a.camera.lookAt( c.x + 1000, c.y, c.z );
-		a.finds = { weed: [], debris: [], bait: [ { x: c.x + 1000, z: c.z } ] };
-		crew._spot( 0.1 );
-		await new Promise( ( r ) => setTimeout( r, 20 ) );
+		const finds = a.finds;
+		a.camera.lookAt( a.camera.position.x + 1000, a.camera.position.y, a.camera.position.z );
+		a.camera.updateMatrixWorld();
+		a.finds = { weed: [], debris: [], bait: [ at ] };
+		spot.call( this, dt );
+		a.finds = finds;
 
-	}
-
+	};
+	for ( let i = 0; i < 600 && ! told; i ++ ) await new Promise( ( r ) => setTimeout( r, 20 ) );
+	crew._spot = spot;
 	a.game.toast = was;
 	return told;
 
