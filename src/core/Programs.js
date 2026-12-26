@@ -75,18 +75,20 @@ export class Programs {
 	made( programs ) {
 
 		const now = performance.now();
+		let all = true;
 		for ( const p of programs ) {
 
 			if ( p.program === undefined ) continue; // (done with, and gone)
 			if ( ! p.isReady() ) return false;
 			const t = this._asked.get( p );
-			if ( ! this.started || ! t ) continue;
+			// (each one's own while, from when it's first seen to be made; none for one that's been used)
+			if ( ! t || t[ 1 ] === - 1 ) continue;
 			if ( ! t[ 1 ] ) t[ 1 ] = now;
-			if ( now - t[ 1 ] < GRACE * ( t[ 1 ] - t[ 0 ] ) ) return false;
+			if ( this.started && now - t[ 1 ] < GRACE * ( t[ 1 ] - t[ 0 ] ) ) all = false;
 
 		}
 
-		return true;
+		return all;
 
 	}
 
@@ -114,6 +116,8 @@ export class Programs {
 
 			p.getUniforms();
 			p.getAttributes();
+			const t = this._asked.get( p );
+			if ( t ) t[ 1 ] = - 1;
 
 		}
 

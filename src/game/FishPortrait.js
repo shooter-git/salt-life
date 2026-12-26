@@ -205,7 +205,7 @@ export class FishPortrait {
 
 		}
 
-		this.scene.add( ...stand );
+		if ( stand.length ) this.scene.add( ...stand );
 		this.backdrop.material.uniforms.frame.value = frame;
 		// (a program's made for what it's drawn into)
 		const into = renderer.getRenderTarget();
