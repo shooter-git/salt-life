@@ -239,6 +239,7 @@ const TIPS = {
 		rodOut: 'Hold the <b>left mouse button</b> to wind up and release to cast. Try deeper water, around the pier or over the reef.',
 		// ((M19) her new fittings: Game.updateFittings, kayak/Seat.js)
 		trollingMotor: 'Her <b>trolling motor</b>: <kbd>M</kbd> at the helm puts it down over her bow, quiet on the flats, the lever and the wheel driving it. <kbd>M</kbd> again for her outboards.',
+		orders: 'You\'ve a <b>hand aboard</b>: <kbd>O</kbd> tells him what to do. Home to her berth, offshore so many miles, or to a mark on your chart, by water deep enough for her. Take her helm yourself and it\'s off.',
 		bottomMode: '<kbd>U</kbd> turns her <b>sounder</b> to the bottom: what the ground she\'s running over is made of, and where it changes. <b>Reef edge</b> and <b>hard</b> are the ground for a trap. <kbd>U</kbd> again for the depth.',
 		powerPole: '<kbd>K</kbd> runs her <b>Power-Poles</b> down into the bottom: she\'s held where she is, her heading too, in up to 8 ft of water. <kbd>K</kbd> again brings them up.',
 		pilot: 'She\'s the <b>Pilot</b> now: <kbd>W</kbd><kbd>S</kbd> pedal her, the rod out or not, <kbd>A</kbd><kbd>D</kbd> her rudder. <kbd>Space</kbd> stands you up to see into the flat, and with her pole, <kbd>W</kbd> poles her. <kbd>K</kbd> stakes her out.',
@@ -262,6 +263,7 @@ const TIPS = {
 		radio: `The <b>radio</b> at the helm (${ pic( 'radio' ) } in ${ WHEEL }): the <b>weather</b> for these waters, read out on WX1 while you steer, and <b>Marta</b> on channel 16, who'll come and tow you in if you run dry, her fee by the distance.`,
 		rodOut: `Hold ${ pic( 'cast', 'Cast' ) } to wind up and let go to cast. Try deeper water, around the pier or over the reef.`,
 		trollingMotor: `Her <b>trolling motor</b>: ${ pic( 'motor' ) } in ${ WHEEL } at the helm puts it down over her bow, quiet on the flats, the lever and the wheel driving it; again for her outboards.`,
+		orders: `You've a <b>hand aboard</b>: ${ pic( 'orders' ) } in ${ WHEEL } tells him what to do. Home to her berth, offshore so many miles, or to a mark on your chart, by water deep enough for her. Take her helm yourself and it's off.`,
 		bottomMode: `${ pic( 'bottom' ) } in ${ WHEEL } turns her <b>sounder</b> to the bottom: what the ground she's running over is made of, and where it changes. <b>Reef edge</b> and <b>hard</b> are the ground for a trap. Again for the depth.`,
 		powerPole: `${ pic( 'stake' ) } in ${ WHEEL } runs her <b>Power-Poles</b> down into the bottom: she's held where she is, her heading too, in up to 8 ft of water. Again brings them up.`,
 		pilot: `She's the <b>Pilot</b> now: drag on the left to pedal her, the rod out or not, and steer her rudder. ${ pic( 'jump', 'Stand up' ) } to see into the flat, and with her pole, drag to pole her. ${ pic( 'stake' ) } in ${ WHEEL } stakes her out.`,
@@ -284,6 +286,7 @@ const TIPS = {
 		radio: 'The <b>radio</b> at the helm (<kbd>X</kbd>): the <b>weather</b> for these waters, read out on WX1 while you steer, and <b>Marta</b> on channel 16, who\'ll come and tow you in if you run dry, her fee by the distance.',
 		rodOut: 'Hold <kbd>RT</kbd> to wind up and release to cast. Try deeper water, around the pier or over the reef.',
 		trollingMotor: `Her <b>trolling motor</b>: ${ pic( 'motor' ) } in ${ WHEEL } at the helm puts it down over her bow, quiet on the flats, the throttle and the wheel driving it; again for her outboards.`,
+		orders: `You've a <b>hand aboard</b>: ${ pic( 'orders' ) } in ${ WHEEL } tells him what to do. Home to her berth, offshore so many miles, or to a mark on your chart, by water deep enough for her. Take her helm yourself and it's off.`,
 		bottomMode: `${ pic( 'bottom' ) } in ${ WHEEL } turns her <b>sounder</b> to the bottom: what the ground she's running over is made of, and where it changes. <b>Reef edge</b> and <b>hard</b> are the ground for a trap. Again for the depth.`,
 		powerPole: `${ pic( 'stake' ) } in ${ WHEEL } runs her <b>Power-Poles</b> down into the bottom: she's held where she is, her heading too, in up to 8 ft of water. Again brings them up.`,
 		pilot: `She's the <b>Pilot</b> now: the left stick pedals her, the rod out or not, and steers her rudder. <kbd>A</kbd> stands you up to see into the flat, and with her pole, the stick poles her. ${ pic( 'stake' ) } in ${ WHEEL } stakes her out.`,
@@ -683,6 +686,8 @@ export class Guide {
 		prev.netState = net && net.state;
 		prev.baitN = baitN;
 
+		// ((M22) a hired hand's orders, the first time you're aboard with one)
+		if ( g.hands && g.hands.offer ) this.tip( 'orders' );
 		// ((M22) her sounder's bottom mode, the first time she's out with traps)
 		if ( g.bottom && g.bottom.offer && ! p.riding && p.mode === 'boat' && ! app.boatCtl.moored && ownedTraps( s.upgrades ) ) this.tip( 'bottomMode' );
 		if ( s.holdKg >= s.stats.holdKg * 0.92 ) this.tip( 'full' );

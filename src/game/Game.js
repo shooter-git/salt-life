@@ -70,6 +70,7 @@ import { FlatsFishing } from './FlatsFishing.js';
 import { Challenges } from './Challenges.js';
 import { FlyCast } from './FlyCast.js';
 import { Mate } from './rigs/Mate.js';
+import { Hands } from './crew/Hands.js';
 import { atHook, pickOnRig, waitOnRig } from './rigs/Presentation.js';
 import { AnchorWatch, driftAhead, lowAhead, swingClear } from './AnchorWatch.js';
 import { ableOf, SOCK_DRIFT } from './Seaworthy.js';
@@ -302,6 +303,7 @@ export class Game {
 		this.challenges = new Challenges( this );
 		this.flyCast = new FlyCast( this );
 		this.mate = new Mate( this );
+		this.hands = new Hands( this ); // ((M22) what a hired hand's told to do)
 		// ((M16) your fleet: fleet/FleetDesk.js)
 		this.fleet = new FleetDesk( this );
 		this._massBase = b.mass;
@@ -815,6 +817,7 @@ export class Game {
 		this.challenges.update( dt );
 		this.flyCast.update( dt );
 		this.mate.update( dt );
+		this.hands.update( dt );
 		// ((M16) beside a boat of yours you're not in: get into her)
 		this.fleet.updatePrompt( inp, p );
 		// ((M16) out on her open deck in a squall: world/boat/console/Soak.js)

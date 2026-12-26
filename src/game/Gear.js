@@ -247,6 +247,13 @@ export const UPGRADES = {
 		{ cost: 0, label: 'Hydraulic hauler, 236 ft a minute', haulerMs: 1.2 },
 		{ cost: 600, label: 'Bigger hauler head and pump, 380 ft a minute', haulerMs: 1.9 },
 	] },
+	// ((M22) stream ORDERS, docs/m22/orders.md: a hired deckhand, by the day as the sportfisher's mate is. $160: what a Marathon, Florida Keys
+	// lobster and stone crab boat offered hers, $160 a day on average, in its H-2B job order (US Department of Labor, seasonal job order
+	// H-400-21126-292875). What he's told: O, crew/Hands.js)
+	deckhand: { name: 'Deckhand', on: 'lobster', unlock: false, levels: [
+		{ cost: 0, label: 'None', deckhand: false, deckhandDay: 0 },
+		{ cost: 0, label: 'A deckhand, $160 a day out (hooks in your trap buoys, works the hauler, takes her where you say)', deckhand: true, deckhandDay: 160 },
+	] },
 	// (M15) a chart of the island and its waters out to the drop-off, for those who'd rather not chart it
 	// themselves (Chart.js: the island's sheet and its names, the far sheet within SOLD.r); a waterproof one,
 	// as a chandlery sells them, at what one costs
@@ -364,7 +371,7 @@ export const UPGRADES = {
 	// Her fittings priced at about a tenth to a fortieth of real ones, as she is: real teasers about $1,000, a gyro fitted $92,000)
 	sfMate: { name: 'Mate', on: 'sportfisher', levels: [
 		{ cost: 0, label: 'None', mate: false, mateDay: 0 },
-		{ cost: 0, label: 'A mate, $200 a day out (he backs her down on a big fish)', mate: true, mateDay: 200 },
+		{ cost: 0, label: 'A mate, $200 a day out (backs her down on a big fish, takes her where you say)', mate: true, mateDay: 200 },
 	] },
 	sfTeasers: { name: 'Teasers', on: 'sportfisher', levels: [
 		{ cost: 0, label: 'None', teasers: false },

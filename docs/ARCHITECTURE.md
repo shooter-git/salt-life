@@ -991,6 +991,7 @@ The rest of it:
 
 - `game/Traps.js` (pure) is the rules: where one may be set and how the bottom suits it (`bottomAt`, `whyNot`), what's in it after its soak (`soakOf`, `haulOf`; (M17) `grown`, Austin's (n/14)^0.1 of the two weeks' catch), what a hurricane does (`settle`: (M22) it takes a buoy, or knocks one open so its soak starts again; none's lost or moved), and what the save keeps (`cleanTraps`, `buoyRecord`). Soaking goes by the island's clock, so a real day away is a day's soak.
 - `game/TrapWork.js` (`game.traps`) is the rail: setting one over the side where the bottom suits, the warp paying out and the buoy thrown after it, a mark on your chart; and hauling, alongside the buoy, starboard side to, the hauler bringing the warp in over the davit's block and the trap swinging in. Nothing is built until there's a trap to draw.
+- (M22) A hired deckhand fetches a buoy in and hauls it, `job.hand` ([Orders for a hired hand](#orders-for-a-hired-hand)); what's in the trap is still taken out by you.
 - `world/boat/TrapModel.js` (`TrapMeshes`): the traps, buoys and warps, and the lobsters on the rail, each its own instanced mesh in one material; three draws at most.
 - (M17) **Trap bait**, Marta's (`Traps.BAIT`: $8 for 4 traps), one trap's worth used as each is set (`traps.bait`; a trap set with none is saved `bait: false`). A baited trap draws them for `BAIT.nights` (5) of its soak, then fishes as an unbaited one, `BAIT.bare` (0.35) of it (`meanCatch`); said as it comes up (`baitSaid`). A trap from before bait was sold is reckoned baited.
 - (M22, [traps.md](m22/traps.md)) **A buoy far off** is drawn bigger than it is, never under 5 CSS px across nor over 7 times its size (`Traps.buoyGrown`), to 450 m on low, 550 on mid and 650 on high. **A trap's mark** has room of its own on the chart, is where the trap lies (`TrapWork._remark`), and says how long it's soaked and if it's baited (`markSaid`).
@@ -1056,6 +1057,20 @@ Marta sells one (`anchor` in `Gear.js`: a Danforth on 200 ft of rode, `anchorM` 
     - The aerials are `SHORE_AERIAL`: Marta's on the boathouse, Pearl's on her shed.
     - `DaysOut.radioSees( who )` uses it, and Marta's call, Pearl's call and the stranded check go by it.
     - So from behind the ridge, the north, you raise Pearl and not Marta.
+
+## Orders for a hired hand
+
+(M22) `game/crew/`, `game.hands`; [m22/orders.md](m22/orders.md). The lobster boat's deckhand (`Gear.js`' `deckhand`, $160 a day) and the sportfisher's mate take orders from her owner: fetch in a buoy (the lobster boat), home to her berth, offshore so many miles, to a chart mark.
+
+- **`CrewOrders.js`** (pure): `HANDS[ boat ]` (whose stat, whose day rate, which orders, their looks), `ORDERS`, `whyNot( id, now )`, `mostOut( now )`, and `CrewOrder`: `finding`, `going`, `held` (a fish on, a trap on the hauler), `stopping`, then `done`, `failed` or `off`. `Hands.now()` reads the game into `now`.
+- **`Hands.js`**: `give`, `off`, `update` (after the mate's), `input` (before the player reads the keys, from `App`). She's his by `boatCtl.helmsman = 'hand'`, driven through `setInput`; the mate backing down on a fish is `'mate'` and has her first. Let go of (`_release( 'left' )`) as you leaving her helm is, so her anchor and her lines do what they do then (`updateAnchor`, `makeFast`). The player at the helm, or a guest (`Together._handed`), ends it.
+- **`SeaRoute.js`** (pure): `plan( { chart, boat, from, to, water, solids } )`, a generator run a couple of milliseconds a frame (`run`). An 8 m grid of the island's square, a 64 m one of the bank, and a 2 m window about a berth or anything tight. `to`: a place, a berth (heading, `lane` from `Berths.approachOf`), or `{ out: m }`.
+- **`Pilot.js`**: `go( points, { berth, by } )`, `step( ctl, dt, { ease, wind, most, near } )` -> `th`, `st`, `state` (`there`, `lost`, `stuck`). `SKIPPER` has each boat's figures: `lay` and `leave`, the winds past which he won't bring her in or take her off.
+- **`BuoyHook.js`**: the grapnel thrown and the buoy drawn in, `TrapWork`'s haul phases `throw` and `draw` (`TrapWork.hook( trap )`, `unhook()`), in the pose's `tj` as the rest are.
+- **`OrderPanel.js`**: the menu (O; the wheel's `orders`) and the HUD's line. It chains `Input.trap` for a gamepad's buttons while it's up.
+- **The pose:** `Od` (`Hands.wire`, `ordersRead`): what he's been told, for whoever rides along; `Mt: 3`, him at her hauler.
+- A boat with more hands: a row in `HANDS`, one in `SKIPPER`, a `mateSpot` on her model. One figure and one order at a time so far.
+- `test/crew-orders.mjs`, `test/pilot.mjs` (the real boats steered from all round the island: 90 s; `PILOT_ALL=1` for the long one), `tools/two-players/crew.mjs orders`, and the menu and the line in `tools/ui-fit.mjs`.
 
 ## The boat at night
 

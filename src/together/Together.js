@@ -24,6 +24,7 @@ import { fitRodMesh, placeNet } from '../game/FishingRod.js';
 import { DEFAULT_GEAR, LINES, gearCode, modelOf, readGear } from '../game/rigs/GearModels.js';
 import { FlyLine, loopShape, newPoints } from '../game/rigs/FlyLine.js';
 import { Deckhand, mateRead } from '../game/rigs/Mate.js';
+import { ordersRead } from '../game/crew/Hands.js';
 import { FLY, strokeTime } from '../game/FlyCast.js';
 import { gunModels, setBands, floatGeometry, placeFloats, FLOAT } from '../game/Speargun.js';
 import { isClass, counts, ratio } from '../game/LineClass.js';
@@ -1691,6 +1692,9 @@ export class Together {
 		// ((M19) her mate has her helm: game/rigs/Mate.js. (M21) Or he's aboard, in her cockpit: 2)
 		const mt = app.game.mate ? app.game.mate.wire() : 0;
 		if ( body.B && mt ) body.Mt = mt;
+		// ((M22) and what he's been told, for those riding along: crew/Hands.js)
+		const od = body.B && ! p.riding && app.game.hands ? app.game.hands.wire() : null;
+		if ( od ) body.Od = od;
 		// (M10) the starter turning her over (1; 2: it'll catch), heard by whoever's aboard
 		const crank = running && this.app.game ? this.app.game.hull.crank : 0;
 		if ( crank ) body.K = crank;
@@ -2653,6 +2657,7 @@ export class Together {
 		cur.flood = MathUtils.clamp( Number( near.L ) || 0, 0, 1 ); // ((M14) her floodlights' lenses)
 		cur.rpm = ( Number( a.E ) || 0 ) + ( ( Number( b.E ) || 0 ) - ( Number( a.E ) || 0 ) ) * f;
 		cur.crank = near.K === 1 || near.K === 2 ? near.K : 0;
+		cur.orders = near.Od ? ordersRead( near.Od ) : null;
 		cur.mate = mateRead( near.Mt ); // ((M19) her mate at her helm. (M21) 'helm', 'cockpit' or null: aboard in her cockpit too)
 		// (M11) her hull as the skipper hears it (none sent: nothing to hear)
 		const H = Array.isArray( near.H ) && near.H.length === 5 && near.H.every( Number.isFinite ) ? near.H : null;
@@ -2738,7 +2743,7 @@ export class Together {
 			boat.userData.lamps.set( { underway: c.mode === 'helm' || ! c.anchored, spot: c.spot } );
 			boat.userData.floodOn.value = c.flood;
 			this._spin( boat, c.rpm, dt );
-			this._mate( boat, c.mate, dt );
+			this._mate( boat, c.mate, dt, c.mate === 'rail' && this.app.game.traps ? this.app.game.traps.workOf( o.person.id ) : null );
 
 		}
 
@@ -3018,12 +3023,12 @@ export class Together {
 	// (M19) her mate at her helm on her copy, as she's backing down on someone's fish. ((M21) Or in her cockpit, aboard: by her
 	// pose's Mt (where: mateRead), drawn as on her owner's game, the islander in his polo shirt (rigs/Mate.js' Deckhand), made the
 	// first time he's aboard her copy)
-	_mate( boat, where, dt ) {
+	_mate( boat, where, dt, work = null ) {
 
 		const u = boat.userData;
 		if ( ! where && ! u.mate ) return;
 		u.mate = u.mate || new Deckhand( this.app );
-		u.mate.update( where, u.model, boat, dt );
+		u.mate.update( where, u.model, boat, dt, work );
 
 	}
 

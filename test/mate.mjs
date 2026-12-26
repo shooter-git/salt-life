@@ -178,7 +178,7 @@ ok( rough.closing > 0.6 * MATE.least && rough.closing < 1.4 * MATE.least, `in 3 
 	ok( w[ 0 ] === null, `in another boat: not aboard her (${ w })` );
 
 	// her pose's Mt, both ways; an older game's Mt: 1 is him at her helm; anything else is nothing
-	ok( [ 'helm', 'cockpit', null ].every( ( x ) => mateRead( mateWire( x ) ) === x ) && mateRead( 1 ) === 'helm' && [ undefined, 0, 3, true, '1', 2.5 ].every( ( x ) => mateRead( x ) === null ), `the pose's Mt round trip: helm ${ mateWire( 'helm' ) }, cockpit ${ mateWire( 'cockpit' ) }, ashore ${ mateWire( null ) } (no field); an older game's Mt: 1 at her helm` );
+	ok( [ 'helm', 'cockpit', null ].every( ( x ) => mateRead( mateWire( x ) ) === x ) && mateRead( 1 ) === 'helm' && mateRead( 3 ) === 'rail' && mateWire( 'rail' ) === 3 && [ undefined, 0, 4, true, '1', 2.5 ].every( ( x ) => mateRead( x ) === null ), `the pose's Mt round trip: helm ${ mateWire( 'helm' ) }, cockpit ${ mateWire( 'cockpit' ) }, ashore ${ mateWire( null ) } (no field); an older game's Mt: 1 at her helm; (M22) 3 at the lobster boat's hauler` );
 	ok( JSON.stringify( { Mt: mateWire( 'cockpit' ) } ).length - 2 <= 6, 'and at most 6 bytes more in her pose while he\'s aboard' );
 
 	// his figure on her model: nothing before the game's ready; then the stand-in at each spot, its arms on the wheel at her helm
@@ -210,6 +210,42 @@ ok( rough.closing > 0.6 * MATE.least && rough.closing < 1.4 * MATE.least, `in 3 
 	d.update( null, m, m.group, dt );
 	ok( ! far && ! d.root.visible && ! d.root.parent && DECKHAND.far.low === 60, `not drawn ${ 90 } m off on low (as the traders), nor when he isn't aboard, and then out of her (a boat you've left is let go)` );
 	d.dispose();
+
+}
+
+// ---- (M22) his day's pay: once for each of the island's days, however often she's in and out
+{
+
+	const { Mate } = await import( '../src/game/rigs/Mate.js' );
+	const { cleanDays } = await import( '../src/game/Seaworthy.js' );
+	const state = { boat: 'lobster', stats: { deckhandDay: 160 }, days: cleanDays( {} ), money: 1000, dues: { owed: 0 }, save() {}, emit() {} };
+	const settings = { day: 5 }, b = { moored: false, hauled: false }, mate = Object.create( Mate.prototype );
+	mate.game = { state, toast() {}, app: { settings } };
+	Object.defineProperty( mate, 'crew', { value: { day: 'deckhandDay', name: 'deckhand' } } );
+	const out = ( day, h = 0 ) => {
+
+		settings.day = day;
+		state.days.out = h;
+		mate._pay( state.stats, b );
+		return state.money;
+
+	};
+	const home = () => {
+
+		state.days.mate = 0;
+		state.days = cleanDays( JSON.parse( JSON.stringify( state.days ) ) ); // (and a save and a load)
+
+	};
+	ok( out( 5 ) === 840 && out( 5, 6 ) === 840, 'out: his day paid, once' );
+	home();
+	ok( out( 5 ) === 840, 'home and out again the same day, saved and loaded between: not paid twice' );
+	home();
+	ok( out( 6 ) === 680, 'out the next day: another day' );
+	ok( out( 7, 25 ) === 520, 'and one more for each 24 hours she stays out' );
+	home();
+	state.boat = 'sportfisher';
+	ok( out( 7 ) === 360, 'another boat, another hand: his own day' );
+	ok( cleanDays( { paid: { boat: 'raft', day: 3 } } ).paid === undefined && cleanDays( { paid: { boat: 'lobster', day: 'x' } } ).paid === undefined, 'nonsense in a save is dropped' );
 
 }
 

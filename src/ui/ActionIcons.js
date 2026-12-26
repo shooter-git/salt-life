@@ -59,6 +59,8 @@ export const ICONS = {
 	talk: '<path d="M4 5h16v10.5H10.5L6 19.5v-4H4z"/><path d="M8 9.2h8M8 12h5"/>',
 	trap: '<rect x="2.5" y="11" width="14" height="9" rx="1"/><path d="M2.5 15.5h14M7.2 11v9M11.8 11v9"/><path d="M16.5 11l3.2-5.6"/><circle cx="20.4" cy="4" r="1.7"/>',
 	bottom: '<path d="M2.5 14l3-1 2.5 1.5 2-5 3 .5 2 4.5 3-1.5 3.5 1V20h-19z"/><path d="M12 2.5v3M8.5 3.5l1 2.6M15.5 3.5l-1 2.6"/>',
+	// ((M22) a hand, and what he's told)
+	orders: '<circle cx="8" cy="8" r="3.2"/><path d="M2.5 20.5c0-4.4 2-7 5.5-7s5.5 2.6 5.5 7"/><path d="M13.5 3.5h8v7h-4.6l-2.6 2.4v-2.4h-.8z"/>',
 	sleep: '<path d="M20 14.6A8.2 8.2 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6z"/>',
 	bucket: '<path d="M4 9h16l-2.2 11H6.2z"/><path d="M6.2 9a5.8 5.2 0 0 1 11.6 0"/>',
 	chair: '<path d="M8 3v10.5h9.5M12.8 13.5V20M8 20.5h9.5"/><path d="M8 8.5h5"/>',
@@ -81,7 +83,7 @@ export function iconSvg( id, cls = 'ai' ) {
 export const ACTION_ICON = {
 	Rod: 'rod', 'Take the rod': 'rod', Speargun: 'speargun', 'Lobster gear': 'lobster', Radio: 'radio', Flares: 'flare',
 	'Cast net': 'net', Bait: 'bait', Rig: 'rig', Leader: 'leader', Cooler: 'cooler',
-	Torch: 'torch', 'Torch off': 'torch', Searchlight: 'search', 'Searchlight off': 'search', Horn: 'horn', Camera: 'camera', Guide: 'guide', 'Plotter range': 'plotter', 'Bottom mode': 'bottom', 'Depth mode': 'bottom',
+	Torch: 'torch', 'Torch off': 'torch', Searchlight: 'search', 'Searchlight off': 'search', Horn: 'horn', Camera: 'camera', Guide: 'guide', 'Plotter range': 'plotter', 'Bottom mode': 'bottom', 'Depth mode': 'bottom', Orders: 'orders',
 	'Trolling motor': 'motor', Outboards: 'motor', 'Power-Poles': 'stake', 'Poles up': 'stake', 'Stake out': 'stake', 'Pull the pole': 'stake', 'Stand up': 'jump', 'Sit down': 'jump',
 	Run: 'run', Dive: 'dive', Jump: 'jump', 'Swim up': 'swimup', 'Climb ladder': 'ladder', 'Reel in': 'reelin', 'Lines in': 'reelin',
 	// (the big button's, as it goes)

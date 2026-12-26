@@ -8,6 +8,8 @@ import { lobsterBack, shutSaid } from './Season.js';
 import { WORLD } from '../world/WorldLayout.js';
 import { SEABED } from '../world/terrain/SeabedModel.js';
 import { SPRAY } from '../fx/Spray.js';
+import { BuoyHooks, THROW, drawS, throwS } from './crew/BuoyHook.js';
+import { LIMIT } from './crew/CrewOrders.js';
 import { MAX, TrapMeshes, TRAP, STOW, stowMatrix, stowWear, trapColliders } from '../world/boat/TrapModel.js';
 import { BAIT, BOTTOMS, HAUL_SPEED, haulS, WARP_M, aboardTraps, backTold, baitOne, baitSaid, baitedAboard, bottomAt, buoyColours, buoyGrown, buoyOffset, buoyRecord, buyBait, cleanBuoys, haulOf, nightsSaid, ownedTraps, settle, soakOf, soakSaid, trapsTold, whyNot } from './Traps.js';
 
@@ -55,7 +57,8 @@ const clamp01 = ( t ) => Math.min( 1, Math.max( 0, t ) );
 const mix = ( a, b, t ) => a + ( b - a ) * t;
 const r1 = ( v ) => Math.round( v * 10 ) / 10, r2 = ( v ) => Math.round( v * 100 ) / 100, r3 = ( v ) => Math.round( v * 1000 ) / 1000;
 // (guest work) a haul's steps, as the poses carry them (0: a set)
-const PHASES = [ 'gaff', 'up', 'swing', 'rail', 'stack' ];
+// ((M22) and a hired hand's before them, a buoy hooked and drawn in: crew/BuoyHook.js. An older game draws nothing for those)
+const PHASES = [ 'gaff', 'up', 'swing', 'rail', 'stack', 'throw', 'draw' ];
 const GONE_S = 2.5; // s a deckhand's been off her deck before her owner's game lets go of what they were doing
 const ASK_S = 3; // s a press waits on her owner's game before it can be pressed again
 
@@ -81,6 +84,14 @@ const stationsFor = ( L ) => {
 	let s = _stations.get( L );
 	if ( ! s ) _stations.set( L, s = stationsOf( L ) );
 	return s;
+
+};
+
+// (M22) where a hired hand works the hauler from, facing the sea over her rail: as rigs/Mate.js' mateSpot
+export const railSpot = ( L ) => {
+
+	const S = stationsFor( L ).stand;
+	return { x: S.x, y: L.deckY, z: S.z, yaw: - Math.PI / 2 };
 
 };
 
@@ -348,6 +359,10 @@ export class TrapWork {
 
 				if ( Math.hypot( p.deckPos.x - a.stand.x, p.deckPos.z - a.stand.z ) <= STAND_M * 1.5 ) p.prompt = { key: ELLIPSIS, text: `${ j.byName } has the hauler` };
 
+			} else if ( j.hand && j.phase !== 'rail' && j.phase !== 'stack' ) {
+
+				if ( Math.hypot( p.deckPos.x - a.stand.x, p.deckPos.z - a.stand.z ) <= STAND_M ) p.prompt = { key: ELLIPSIS, text: j.phase === 'up' || j.phase === 'swing' ? 'Your deckhand has the hauler' : 'Your deckhand\'s getting the buoy in' };
+
 			} else if ( j.kind === 'set' ) p.prompt = { key: ELLIPSIS, text: `Going down, ${ j.bag ? 'baited' : 'no bait in it' }` };
 			else if ( j.kind === 'haul' && j.phase === 'rail' ) this._offerRail( j, p, inp );
 			else if ( j.kind === 'haul' && j.phase === 'up' ) p.prompt = { key: ELLIPSIS, text: 'The hauler\'s bringing it up' };
@@ -527,7 +542,7 @@ export class TrapWork {
 		if ( Math.hypot( p.deckPos.x - A.stand.x, p.deckPos.z - A.stand.z ) > STAND_M ) return;
 		if ( c.tj ) {
 
-			p.prompt = { key: ELLIPSIS, text: c.tb === T.me.id ? 'The hauler\'s bringing it up' : c.tb ? 'The hauler\'s busy' : `${ name } has the hauler` };
+			p.prompt = { key: ELLIPSIS, text: c.tb === T.me.id ? 'The hauler\'s bringing it up' : c.tb ? 'The hauler\'s busy' : `${ name }${ c.mate === 'rail' ? '\'s deckhand' : '' } has the hauler` };
 			return;
 
 		}
@@ -881,6 +896,40 @@ export class TrapWork {
 
 	}
 
+	// (M22) a hired hand's told to get one in (crew/Hands.js): thrown for and drawn alongside, then hauled as you'd haul it, at the lever
+	// himself. What's in it is yours to go through, at her rail
+	hook( trap ) {
+
+		if ( this.job ) return;
+		this._startHaul( trap );
+		Object.assign( this.job, { hand: true, phase: 'throw', total: 0 } );
+
+	}
+
+	// the work at someone else's rail, as their poses have it (their hand's: Together._mate), or null
+	workOf( id ) {
+
+		return this._mirrors.get( id ) || null;
+
+	}
+
+	// called off: before it's on the hauler, the hook's got back and the buoy's let go of; after, it comes up
+	unhook() {
+
+		const j = this.job;
+		if ( j && j.hand && ( j.phase === 'throw' || j.phase === 'draw' ) ) this.job = null;
+
+	}
+
+	// how far off her rail its buoy is
+	_buoyOff( j ) {
+
+		this._boat.group.updateWorldMatrix( true, false );
+		_a.copy( this.at.reach ).applyMatrix4( this._boat.group.matrixWorld );
+		return Math.hypot( j.trap.x + j.o.x - _a.x, j.trap.z + j.o.z - _a.z );
+
+	}
+
 	_work( dt, lDown ) {
 
 		const j = this.job, app = this.app, p = app.player, game = this.game, c = app.boatCtl, A = app.audio;
@@ -905,9 +954,10 @@ export class TrapWork {
 		// let go of it: off the deck, or she's going off with it ((guest work) your deckhand's: off her deck a moment)
 		const hand = j.by ? this._deckhand( j.by ) : null;
 		j.gone = j.by && ! hand ? ( j.gone || 0 ) + dt : 0;
-		if ( j.phase !== 'rail' && j.phase !== 'stack' && ( ( j.by ? j.gone > GONE_S : p.mode !== 'deck' ) || c.speed > HAUL_SPEED ) ) {
+		if ( j.phase !== 'rail' && j.phase !== 'stack' && ( ( j.by ? j.gone > GONE_S : ! j.hand && p.mode !== 'deck' ) || c.speed > HAUL_SPEED ) ) {
 
 			this.job = null;
+			if ( j.phase === 'throw' || j.phase === 'draw' ) return game.toast( 'She\'s going too fast: he\'s let go of the buoy', 2600 );
 			if ( A && A.haulerRun ) A.haulerRun( false );
 			game.toast( 'The warp came off the hauler · the trap\'s gone back down', 3000 );
 			if ( j.by ) this._tell( j.by, { k: 'lost', t: 'The warp came off the hauler · her trap\'s gone back down' } );
@@ -926,7 +976,32 @@ export class TrapWork {
 
 		}
 
-		if ( j.phase === 'gaff' ) {
+		if ( j.phase === 'throw' ) {
+
+			if ( j.t >= throwS ) {
+
+				j.phase = 'draw';
+				j.t = 0;
+				j.total = drawS( j.off = this._buoyOff( j ) );
+
+			}
+
+		} else if ( j.phase === 'draw' ) {
+
+			if ( this._buoyOff( j ) > LIMIT.reach + THROW.slip ) {
+
+				this.job = null;
+				game.toast( 'The hook\'s pulled out: she\'s drifted off it', 2800 );
+
+			} else if ( j.t >= j.total ) {
+
+				j.phase = 'gaff';
+				j.t = 0;
+				if ( A && A.netThrow ) A.netThrow( 0.4 );
+
+			}
+
+		} else if ( j.phase === 'gaff' ) {
 
 			if ( j.t > 0.7 ) {
 
@@ -972,6 +1047,16 @@ export class TrapWork {
 					if ( game.hud && game.hud.catchOpen ) game.hud.hideCatch();
 
 				}
+
+			}
+
+			// ((M22) her hand stacks it, emptied: at once if you're not at her rail, a while on if you are, to bait it first)
+			const near = p.mode === 'deck' && Math.hypot( p.deckPos.x - this.at.stand.x, p.deckPos.z - this.at.stand.z ) < STAND_M;
+			if ( j.hand && ! j.card && ! ( j.queue && j.queue.length ) && ( j.idle = ( j.idle || 0 ) + dt * ( near ? 0.2 : 1 ) ) > 2.5 ) {
+
+				j.phase = 'stack';
+				j.t = 0;
+				j.stow = aboardTraps( this.traps, game.state.upgrades ) - 1;
 
 			}
 
@@ -1333,8 +1418,10 @@ export class TrapWork {
 
 		}
 
+		if ( this.hooks ) this.hooks.begin();
 		if ( j ) this._drawJob( M, W, j, sea, time, q, tq );
-		for ( const e of this._theirs ) if ( e.job ) this._drawJob( M, e.W, e.job, sea, time, q, tq, e.A, e.L, e.colours );
+		for ( const e of this._theirs ) if ( e.job ) this._drawJob( M, e.W, e.job, sea, time, q, tq, e.A, e.L, e.colours, e.o.person.id, e.o.boat.userData.model );
+		if ( this.hooks ) this.hooks.end();
 		M.commit();
 
 	}
@@ -1437,7 +1524,7 @@ export class TrapWork {
 	}
 
 	// ((guest work) yours, or the work at someone else's rail: a, L, colours: her stations, her lines, her buoys' colours)
-	_drawJob( M, W, j, sea, time, q, tq, a = this.at, L = this._boat.lines, colours = null ) {
+	_drawJob( M, W, j, sea, time, q, tq, a = this.at, L = this._boat.lines, colours = null, key = '', model = null ) {
 
 		const myC = colours || buoyColours( this.app.together && this.app.together.me ? this.app.together.me.id : null ), wear = wearAt( j.trap.x, j.trap.z );
 		const bag = !! j.bag; // ((v2.8.0) its bait in it: yours, as it goes over or comes up; someone else's not said)
@@ -1485,11 +1572,25 @@ export class TrapWork {
 
 		}
 
+		// ((M22) hooked and drawn in by her hand)
+		if ( j.phase === 'throw' || j.phase === 'draw' ) {
+
+			const B = colours ? null : this._boat, mats = B ? B.materials : model && model.materials;
+			this.hooks = this.hooks || new BuoyHooks( this.game );
+			this.hooks.draw( key, W, j, {
+				spot: railSpot( L ), reach: a.reach, material: mats ? mats.fittings : this._boat ? this.app.boat.materials.fittings : M.material, wave: ( x, z ) => q ? q.heightAt( x, z, tq ) : sea,
+				trapAt: () => M.trap( _m.compose( _p.set( j.trap.x, j.bottom + 0.02, j.trap.z ), _q.setFromAxisAngle( _y, j.yaw ), _s ), wear, bag ),
+				buoy: ( x, z ) => this._drawBuoy( M, x, z, j.trap.x, j.bottom + TRAP.H, j.trap.z, myC, j.yaw, true, time, q, tq, sea ),
+			} );
+			return;
+
+		}
+
 		// the buoy, gaffed in over the rail, and lying there
 		const bo = _c.copy( a.gaffed ).applyMatrix4( W ), gaffX = bo.x, gaffY = bo.y, gaffZ = bo.z;
 		if ( j.phase === 'gaff' ) {
 
-			const u = ease( clamp01( j.t / 0.7 ) ), sx = j.trap.x + j.o.x, sz = j.trap.z + j.o.z;
+			const u = ease( clamp01( j.t / 0.7 ) ), sx = j.from ? j.from.x : j.trap.x + j.o.x, sz = j.from ? j.from.z : j.trap.z + j.o.z;
 			M.buoy( _m.compose( _p.set( mix( sx, gaffX, u ), mix( sea, gaffY, u ) + Math.sin( u * Math.PI ) * 0.5, mix( sz, gaffZ, u ) ), _q.identity(), _s ), myC, _e.set( j.trap.x - _p.x, j.bottom + TRAP.H - _p.y, j.trap.z - _p.z ) );
 			M.trap( _m.compose( _p.set( j.trap.x, j.bottom + 0.02, j.trap.z ), _q.setFromAxisAngle( _y, j.yaw ), _s ), wear, bag );
 			return;
