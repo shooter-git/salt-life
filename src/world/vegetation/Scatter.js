@@ -45,8 +45,13 @@ function detailSampler() {
 }
 
 // rotation of (x, z) by a constant angle (TerrainShading.rot2), one component at a time
-const rotX = ( x, z, a ) => x * Math.cos( a ) - z * Math.sin( a );
-const rotZ = ( x, z, a ) => x * Math.sin( a ) + z * Math.cos( a );
+// ((M22) by the two angles `cover` turns by, their cosines and sines worked out once, not eight times a spot)
+const turn = ( a ) => ( { c: Math.cos( a ), s: Math.sin( a ) } );
+const rotX = ( x, z, t ) => x * t.c - z * t.s;
+const rotZ = ( x, z, t ) => x * t.s + z * t.c;
+const TURN_A = turn( 0.7 ), TURN_B = turn( 2.1 );
+
+const NEAR_CELL = 8; // m
 
 export class VegSite {
 
@@ -97,6 +102,35 @@ export class VegSite {
 
 		}
 
+		this._near = new Map(); // (M22) the ones that can be nearest, cell by cell (near)
+
+	}
+
+	// how far ( x, z ) is from a boardwalk's piece g, its half width off
+	_offSegment( g, x, z ) {
+
+		const x0 = g[ 0 ], z0 = g[ 1 ], dx = g[ 2 ] - x0, dz = g[ 3 ] - z0;
+		const l2 = dx * dx + dz * dz || 1;
+		const t = clamp( ( ( x - x0 ) * dx + ( z - z0 ) * dz ) / l2, 0, 1 );
+		return Math.hypot( x - x0 - dx * t, z - z0 - dz * t ) - g[ 4 ];
+
+	}
+
+	// (M22) of all the footprints and the boardwalks' pieces, those that can be the nearest to somewhere in the NEAR_CELL cell ( x, z )
+	// is in: none further from its middle than the nearest there by more than the cell's own breadth can be. So obstacleDist asks a few
+	// of them, where it asked every one, at every spot tried; and gives what it gave
+	_nearest( x, z ) {
+
+		const i = Math.floor( x / NEAR_CELL ), j = Math.floor( z / NEAR_CELL ), key = ( i + 4096 ) * 8192 + j + 4096;
+		let n = this._near.get( key );
+		if ( n ) return n;
+		const cx = ( i + 0.5 ) * NEAR_CELL, cz = ( j + 0.5 ) * NEAR_CELL;
+		const f = this.footprints.map( ( o ) => Math.hypot( cx - o.x, cz - o.z ) - o.r ), g = this.segments.map( ( o ) => this._offSegment( o, cx, cz ) );
+		const most = Math.min( ...f, ...g, 1e9 ) + NEAR_CELL * Math.SQRT2 + 1e-6;
+		n = { F: this.footprints.filter( ( o, k ) => f[ k ] <= most ), G: this.segments.filter( ( o, k ) => g[ k ] <= most ) };
+		this._near.set( key, n );
+		return n;
+
 	}
 
 	// distance from (x, z) to the nearest footprint / boardwalk edge (large if far away)
@@ -107,17 +141,9 @@ export class VegSite {
 		if ( x < b.x0 - pad || x > b.x1 + pad || z < b.z0 - pad || z > b.z1 + pad ) return 1e9;
 		let d = 1e9;
 		// ((M16) by index: the iterators and the unpacking came to some 400 MB of garbage as the plants were placed)
-		const F = this.footprints, G = this.segments;
+		const { F, G } = this._nearest( x, z );
 		for ( let k = 0; k < F.length; k ++ ) d = Math.min( d, Math.hypot( x - F[ k ].x, z - F[ k ].z ) - F[ k ].r );
-		for ( let k = 0; k < G.length; k ++ ) {
-
-			const g = G[ k ], x0 = g[ 0 ], z0 = g[ 1 ], x1 = g[ 2 ], z1 = g[ 3 ], hw = g[ 4 ];
-			const dx = x1 - x0, dz = z1 - z0;
-			const l2 = dx * dx + dz * dz || 1;
-			const t = clamp( ( ( x - x0 ) * dx + ( z - z0 ) * dz ) / l2, 0, 1 );
-			d = Math.min( d, Math.hypot( x - x0 - dx * t, z - z0 - dz * t ) - hw );
-
-		}
+		for ( let k = 0; k < G.length; k ++ ) d = Math.min( d, this._offSegment( G[ k ], x, z ) );
 
 		return d;
 
@@ -139,7 +165,8 @@ export class VegSite {
 		const tx = fx - i, tz = fz - j;
 		const k = j * t.res + i;
 		// ((M15) as it was, where the turtle beach has been made since: TerrainData.uncut's masksBefore)
-		const was = t.masksBefore && t.masksBefore.get( arr );
+		// ((M22) looked for only by where something was: terrain/ChangedGround.js)
+		const was = t.masksBefore && ( ! t.changedNear || t.changedNear( i, j ) ) && t.masksBefore.get( arr );
 		if ( was && was.size ) {
 
 			const at = ( q ) => was.has( q ) ? was.get( q ) : arr[ q ];
@@ -202,7 +229,7 @@ export class VegSite {
 		if ( h < minH ) return out;
 		const ny = this.normalY( x, z );
 		const slope = 1 - ny;
-		const mA = this.detail( rotX( x, z, 0.7 ) / 173, rotZ( x, z, 0.7 ) / 173, 3 ), mB = this.detail( rotX( x, z, 2.1 ) / 47, rotZ( x, z, 2.1 ) / 47, 3 );
+		const mA = this.detail( rotX( x, z, TURN_A ) / 173, rotZ( x, z, TURN_A ) / 173, 3 ), mB = this.detail( rotX( x, z, TURN_B ) / 47, rotZ( x, z, TURN_B ) / 47, 3 );
 		const macro = mA * 0.6 + mB * 0.4;
 		const gully = this._mask( t.gully, x, z, 1 / 255 ) * smoothstep( - 0.5, 0.5, h );
 		const forest = clamp( smoothstep( 9, 24, h + ( macro - 0.5 ) * 18 ) + smoothstep( 0.18, 0.36, slope ) + gully * 0.6, 0, 1 );

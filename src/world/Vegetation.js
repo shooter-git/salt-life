@@ -1,3 +1,4 @@
+import { asItWas } from './terrain/ChangedGround.js';
 import * as THREE from '../engine/index.js';
 import { G } from '../core/Globals.js';
 import { VegSite, scatterSteps, grassMaskSteps, RULES } from './vegetation/Scatter.js';
@@ -176,7 +177,7 @@ export class Vegetation {
 
 		vegUniforms.vegDetail.value = getDetailTexture();
 		// ((M15) placed on the ground as it was before the sea caves' floors were cut, as the rocks are)
-		const site = new VegSite( terrain.uncut || terrain, villageObstacles( this.village ) );
+		const site = new VegSite( asItWas( terrain ), villageObstacles( this.village ) );
 		this.site = site;
 		const recs = await run( scatterSteps( site, 99, { ferns: !! cfg.fernFade } ) );
 		// ((M14) none under the rocks' overhangs or in their mouths: taken out after, so the rest are as they were)
