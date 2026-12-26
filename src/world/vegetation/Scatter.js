@@ -165,7 +165,7 @@ export class VegSite {
 		const tx = fx - i, tz = fz - j;
 		const k = j * t.res + i;
 		// ((M15) as it was, where the turtle beach has been made since: TerrainData.uncut's masksBefore)
-		// ((M22) looked for only by where something was: TerrainData.changedNear)
+		// ((M22) looked for only by where something was: terrain/ChangedGround.js)
 		const was = t.masksBefore && ( ! t.changedNear || t.changedNear( i, j ) ) && t.masksBefore.get( arr );
 		if ( was && was.size ) {
 
