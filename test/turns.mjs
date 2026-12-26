@@ -71,7 +71,7 @@ async function turn( id, mul, lever, wheel ) {
 
 }
 
-for ( const [ id, muls ] of [ [ 'lobster', [ 1, 1.15, 1.3 ] ], [ 'console', [ 1, 1.25 ] ], [ 'sportfisher', [ 1 ] ] ] ) for ( const mul of muls ) for ( const lever of [ 0.45, 0.7, 1 ] ) for ( const wheel of [ 0.5, 1, - 1 ] ) {
+for ( const [ id, muls ] of [ [ 'lobster', [ 1, 1.15, 1.3 ] ], [ 'console', [ 1, 1.25 ] ], [ 'sportfisher', [ 1 ] ], [ 'crabber', [ 1 ] ] ] ) for ( const mul of muls ) for ( const lever of [ 0.45, 0.7, 1 ] ) for ( const wheel of [ 0.5, 1, - 1 ] ) {
 
 	const r = await turn( id, mul, lever, wheel ), name = `${ id } x${ mul }, lever ${ lever }, wheel ${ wheel }`;
 	ok( r.finite, `${ name } stays finite` );
@@ -90,7 +90,7 @@ ok( lob.steady > 1 && lob.steady < 8, `the lobster boat, no planing hull, leans 
 // the same at their hardest, flat out and hard over one way then the other, on a gale's real sea (Waves, on the CPU)
 const terrain = new TerrainData( 7, decodeIsland( new Uint8Array( readFileSync( new URL( '../public/world/island.bin', import.meta.url ) ) ) ) );
 const FROM = { x: - 2600, z: 3000 }, GALE = { wind: 20, windAngle: 0.7, swell: 2.4, blow: 1, windSea: 1, period: 7.5 };
-for ( const [ id, mul, most ] of [ [ 'console', 1.25, 40 ], [ 'lobster', 1, 40 ], [ 'lobster', 1.3, 60 ], [ 'sportfisher', 1, 30 ] ] ) for ( let run = 0; run < 2; run ++ ) {
+for ( const [ id, mul, most ] of [ [ 'console', 1.25, 40 ], [ 'lobster', 1, 40 ], [ 'lobster', 1.3, 60 ], [ 'sportfisher', 1, 30 ], [ 'crabber', 1, 30 ] ] ) for ( let run = 0; run < 2; run ++ ) {
 
 	const m = await loadBoat( id, 'low' ), waves = new Waves( { tier: 'low', terrain } ), W = GALE;
 	waves.setWindDir( towardOf( W.windAngle ), FROM );

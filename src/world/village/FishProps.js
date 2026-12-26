@@ -1,7 +1,7 @@
 import * as THREE from '../../engine/index.js';
 import { SPECIES, SKIN } from '../fish/FishSpecies.js';
 import { fishGeometry, splitFishGeometry, section, PART } from '../fish/FishGeometry.js';
-import { lobsterGeometry as spinyLobster } from '../fish/CreatureGeometry.js';
+import { crabGeometry, lobsterGeometry as spinyLobster } from '../fish/CreatureGeometry.js';
 import { createPropMaterial } from '../fish/FishMaterial.js';
 
 // Fish as village props: whole fish lying on ice or hanging from the stall, split salted fish on
@@ -409,7 +409,7 @@ export class FishProps {
 			tail = Math.round( ( 0.15 + Math.abs( curl ) * 0.9 ) * 20 ) / 20;
 			curl = sag = 0;
 
-		}
+		} else if ( kind === 'whole' && SPECIES[ species ] && SPECIES[ species ].creature === 'crab' ) curl = sag = 0; // ((M22) nor a crab)
 		_m.multiplyMatrices( frame, POSE[ pose ] );
 		_m.decompose( _p, _q, _s );
 		// the anchor point of the model sits at the frame origin
@@ -428,6 +428,7 @@ export class FishProps {
 
 		const S = SPECIES[ species ];
 		if ( S.creature === 'lobster' ) return 0.11 * L;
+		if ( S.creature === 'crab' ) return 0.2 * L;
 		let w = 0;
 		for ( let u = 0.1; u < 0.9; u += 0.05 ) w = Math.max( w, section( S, u ).W );
 		return w * L * 0.85;
@@ -439,6 +440,7 @@ export class FishProps {
 
 		const S = SPECIES[ species ];
 		if ( S.creature === 'lobster' ) return [ 0, 0, - 0.42 ];
+		if ( S.creature === 'crab' ) return [ 0, 0, - 0.38 ];
 		return [ 0, 0, 0.5 - S.body * 0.985 ];
 
 	}
@@ -448,6 +450,7 @@ export class FishProps {
 
 		const S = SPECIES[ species ];
 		if ( S.creature === 'lobster' ) return [ 0, 0.09, 0.2 ];
+		if ( S.creature === 'crab' ) return [ 0, 0, - 0.38 ];
 		return [ 0, S.mouth.y * 0.5, 0.5 - S.body * ( S.mouth.corner + 0.03 ) ];
 
 	}
@@ -470,6 +473,14 @@ export class FishProps {
 			if ( lobster ) {
 
 				g = spinyLobster( { lod: Math.min( lod, 2 ), curl: it.tail } );
+				models.set( key, g );
+				return g;
+
+			}
+
+			if ( it.kind === 'whole' && S && S.creature === 'crab' ) {
+
+				g = crabGeometry( { lod: Math.min( lod, 2 ) } );
 				models.set( key, g );
 				return g;
 

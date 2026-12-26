@@ -12,6 +12,8 @@ import { FISH, fishValue, releaseBonus } from '../src/game/FishTable.js';
 import { ABLE } from '../src/game/Seaworthy.js';
 import { atHook, hookOf, pickOnRig, waitOnRig } from '../src/game/rigs/Presentation.js';
 import { fuelBurn, fuelPrice, UPGRADES } from '../src/game/Gear.js';
+import { BAIT as POT_BAIT, SORT_S, potOf } from '../src/game/Crab.js';
+import { CHILLER_LH } from '../src/game/Seaworthy.js';
 
 const far = 500;
 const SPOTS = {
@@ -111,6 +113,29 @@ function play( st, hours = 400, season = - 1 ) {
 
 }
 
+// (M22) The crab boat (docs/m22/crab.md): out to her strings, each hauled, baited and set again as she goes, home and sold, over and over;
+// what's in the pots goes by how long that took (the island's clock, 48 to ours, and `rest` hours slept through between trips, `restS` of
+// play). By the game's own soak, catch and prices, less her hands' days, bait, and her engine's and her chiller's fuel. q: the ground
+function crabs( { name, run, q, pots, hands, rest = 9, restS = 45, holdKg = 600, trips = 60 } ) {
+
+	const strings = pots / 5, haul = 420 / 7.5 + 4 * 24 / 7.5 + 5 * ( 1.5 + SORT_S[ hands ] + ( hands ? 0.5 : 2.5 ) + 0.7 ), set = 4 * 24 / 1.7 + ( hands ? 0 : 5 * 4 ), between = 45;
+	const trip = run * 2 + strings * ( haul + set + between ) + 140 + restS, out = trip * 48 / 3600, days = ( out + rest ) / 24;
+	let money = 0, kg = 0;
+	for ( let k = 1; k <= trips; k ++ ) {
+
+		let got = 0;
+		for ( let s = 0; s < strings; s ++ ) for ( let i = 0; i < 5; i ++ ) got += potOf( { pots: Array.from( { length: 5 }, () => ( { q, depth: 480 } ) ), T: 0, at: null, seed: k * 97 + s * 7919 }, i, days * 24, 0 ).kg;
+		got = Math.min( holdKg, got );
+		kg += got;
+		const fuel = fuelBurn( 0.7, 'crabber' ) * run * 2 + fuelBurn( 0.25, 'crabber' ) * strings * 200 + CHILLER_LH * out;
+		money += got * FISH.goldenCrab.price - pots * POT_BAIT.price / POT_BAIT.per - UPGRADES.crabHands.levels[ hands ].handsDay * Math.ceil( out / 24 ) - fuel * fuelPrice( 'crabber' );
+
+	}
+
+	return { name, perH: money / ( trips * trip / 3600 ), trip: trip / 60, kg: kg / trips, days, each: money / trips };
+
+}
+
 const arg = ( k ) => ( process.argv.includes( k ) ? process.argv[ process.argv.indexOf( k ) + 1 ] : null );
 const none = arg( '--without' );
 if ( none && FISH[ none ] ) FISH[ none ].rarity = 0;
@@ -135,5 +160,17 @@ if ( process.argv.includes( '--seasons' ) ) {
 	seed = 11; // (each stage its own run: the ones before it don't shift it)
 	const r = play( st, + ( arg( '--hours' ) || 400 ) );
 	console.log( `${ st.name.padEnd( 30 ) } $${ Math.round( r.perH ).toString().padStart( 5 ) } /h  ${ r.fishH.toFixed( 0 ).padStart( 3 ) } fish/h  ${ r.top }${ r.giantH > 0 ? `; bluefin $${ Math.round( r.giantH ) } of it, one every ${ r.every.toFixed( 1 ) } h, the best $${ r.best }` : '' }` );
+
+}
+
+if ( ! process.argv.includes( '--seasons' ) ) for ( const c of [
+	{ name: 'crab boat, a string, alone', run: 460, q: 0.55, pots: 5, hands: 0 },
+	{ name: 'crab boat, 10 pots, one hand', run: 460, q: 0.55, pots: 10, hands: 1 },
+	{ name: 'crab boat, 20 pots, near', run: 460, q: 0.55, pots: 20, hands: 2 },
+	{ name: 'crab boat, 20 pots, the hump', run: 1200, q: 0.95, pots: 20, hands: 2, holdKg: 1200 },
+] ) {
+
+	const r = crabs( c );
+	console.log( `${ r.name.padEnd( 30 ) } $${ Math.round( r.perH ).toString().padStart( 5 ) } /h  a trip of ${ r.trip.toFixed( 0 ) } min, ${ r.days.toFixed( 1 ) } days' soak, ${ Math.round( r.kg ) } kg, $${ Math.round( r.each ) } clear` );
 
 }

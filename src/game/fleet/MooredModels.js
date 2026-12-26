@@ -16,6 +16,7 @@ export const SHAPES = {
 	console: { length: 7, beam: 2.6, draft: 0.5, free: 0.85, rise: 0.45, transom: 0.86, bottom: 0x24323c, boot: 0x24323c, top: 0x234a75, deck: DECK, deckY: 0.42 }, // ((M17) her navy as she came, ConsoleMaterials': it was white)
 	lobster: { length: 8.2, beam: 2.9, draft: 0.77, free: 0.98, rise: 0.63, transom: 0.8, bottom: 0x7a1d15, boot: 0x0f1a30, top: WHITE, deck: DECK, deckY: 0.35 },
 	sportfisher: { length: 14.6, beam: 4.8, draft: 1.4, free: 1.35, rise: 0.72, transom: 0.86, bottom: 0x1a2a3a, boot: 0x0f1a30, top: WHITE, deck: DECK, deckY: 0.75 },
+	crabber: { length: 15.9, beam: 4.9, draft: 1.52, free: 1.36, rise: 1.09, transom: 0.92, bottom: 0x6b2418, boot: 0x1d2b33, top: 0x9fbfb2, deck: 0x7f8a88, deckY: 0.62 }, // ((M22))
 };
 
 const STATIONS = 12;
@@ -221,6 +222,22 @@ const BUILD = {
 		B.prism( 0.28, 0.28, 3.1, 3.2, 0.14, 0.26, 0.14, 0.26, BLACK );
 		B.pole( [ 0.7, 0.4, - 1.5 ], [ 0.7, 1.9, - 1.5 ], 0.025, STEEL ); // the hauler's davit
 		B.pole( [ 0.7, 1.9, - 1.5 ], [ 1.3, 1.95, - 1.5 ], 0.025, STEEL );
+
+	},
+
+	// (M22) her wheelhouse and its brow, the mast, the davit and the table by it, the hold's hatch
+	crabber( B ) {
+
+		B.prism( 1.86, 1.84, 0.6, 2.12, 1.7, 4.8, 1.7, 4.85, WHITE );
+		B.prism( 1.84, 1.82, 2.12, 3.05, 1.72, 4.8, 1.72, 5.05, GLASS );
+		B.prism( 2, 2, 3.2, 3.34, 0.7, 5.3, 0.7, 5.3, WHITE );
+		B.pole( [ 0, 3.34, 2.35 ], [ 0, 5.4, 2.35 ], 0.05, STEEL );
+		B.prism( 0.55, 0.55, 4.4, 4.48, 2.6, 2.75, 2.6, 2.75, WHITE );
+		B.pole( [ - 1.97, 0.62, 1.12 ], [ - 2.1, 3.2, 1.05 ], 0.055, 0xc8821e );
+		B.pole( [ - 2.1, 3.2, 1.05 ], [ - 2.78, 3.4, 0.28 ], 0.055, 0xc8821e );
+		B.pole( [ 1.62, 0.62, 1.52 ], [ 1.62, 4.3, 1.5 ], 0.09, 0x8d8a7e );
+		B.prism( 0.62, 0.62, 0.62, 0.98, - 3.75, - 2.55, - 3.75, - 2.55, WHITE );
+		B.prism( 0.4, 0.4, 1.35, 1.5, - 1.85, - 0.35, - 1.85, - 0.35, STEEL, - 1.0 );
 
 	},
 

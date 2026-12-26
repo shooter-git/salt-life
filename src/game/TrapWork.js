@@ -1299,7 +1299,7 @@ export class TrapWork {
 
 				this.others = cleanBuoys( raw );
 				// (still out there, whoever's come since: the record's life starts again from now)
-				if ( this.traps.set.length ) this._dirty = true;
+				if ( this.traps.set.length || this.game.state.crab.strings.length ) this._dirty = true;
 
 			} ).catch( ( e ) => console.warn( 'buoys', e ) );
 
@@ -1309,11 +1309,11 @@ export class TrapWork {
 		if ( ! this._dirty || this._shareT > 0 ) return;
 		this._dirty = false;
 		this._shareT = 2;
-		const me = T.me, rec = buoyRecord( { name: me.name, traps: this.traps, at: Date.now() } );
+		const me = T.me, rec = buoyRecord( { name: me.name, traps: this.traps, at: Date.now(), crab: this.game.crab ? this.game.crab.buoysOut() : [] } );
 		T.portal.save.shared.update( 'buoys', ( cur ) => {
 
 			const c = cleanBuoys( cur );
-			if ( rec.b.length ) c[ me.id ] = rec;
+			if ( rec.b.length || rec.c ) c[ me.id ] = rec;
 			else delete c[ me.id ];
 			return c;
 

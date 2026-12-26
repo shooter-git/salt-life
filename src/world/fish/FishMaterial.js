@@ -880,6 +880,30 @@ const SURFACE = /* glsl */`
 		c = ( w > 1.5 && P == ${ PA( 'SKIN' ) } ) ? belly * mix( 0.85, 1.05, n1 ) : skin;
 		metal = 0.0;
 		rough = 0.5;
+	} else if ( pat == ${ PT( 'goldenCrab' ) } ) {
+		// (M22) the golden crab: gold and tan all over, rust red toward the front of its shell and at its joints, its underside cream, small
+		// dark scars in the shell of an old one, brown to the tips of its fingers, and its small dark eyes
+		bool shellOn = P == ${ PA( 'CHITIN' ) }; bool clawOn = shellOn && w >= 2.0 && w < 3.0; bool eyeOn = shellOn && w > 8.5;
+		float mott = fishSs( 0.35, 0.8, fishVnoise( Lp.zx * 14.0 + seed * 9.0 ) );
+		vec3 shell = mix( flank, back, mott * 0.45 + n2 * 0.25 );
+		shell *= 0.9 + 0.16 * fishVnoise( Lp.zx * 95.0 );
+		vec3 rust = back * vec3( 0.95, 0.55, 0.5 );
+		if ( ! shellOn ) {
+			shell = mix( finC, edgeC, 0.5 + 0.5 * n1 );
+			shell = mix( shell, rust, max( fishBand( t, 0.5, 0.05, 0.06 ), fishBand( t, 0.8, 0.03, 0.04 ) ) * 0.7 );
+			shell = mix( shell, vec3( 0.2, 0.12, 0.06 ), fishSs( 0.9, 1.0, t ) * 0.8 );
+		} else if ( clawOn ) {
+			shell = mix( shell, vec3( 0.13, 0.075, 0.045 ), fishSs( 2.78, 2.9, w ) );
+		} else if ( eyeOn ) shell = vec3( 0.014, 0.011, 0.01 );
+		else {
+			shell = mix( shell, rust, fishSs( 0.5, 0.12, w ) * ( 0.35 + 0.65 * mott ) * 0.75 );
+			shell *= 1.0 - fishBand( t, 0.47, 0.03, 0.05 ) * 0.3;
+			shell = mix( shell, vec3( 0.05, 0.03, 0.02 ), fishSs( 0.88, 0.98, fishVnoise( Lp.zx * 30.0 + seed * 40.0 ) ) * 0.6 );
+			shell = mix( shell, belly * mix( 0.85, 1.05, n1 ), fishSs( 0.52, 0.6, t ) );
+		}
+		c = shell;
+		metal = 0.0;
+		rough = eyeOn ? 0.08 : 0.42;
 	} else if ( P == ${ PA( 'CHITIN' ) } ) {
 		// (Salt Life) the spiny lobster's shell (w: 0 .. 1 the carapace, 1 .. 7 the tail's segments,
 		// 7 .. 8 the tail fan, 9 the eyes, 10 .. 11 the spines; t: round the shell, 0 on the back,

@@ -33,6 +33,25 @@ export function handsAt( phase, t, total, r = _r, l = _l ) {
 		r.set( - 0.1, 1.1 + 0.07 * Math.sin( a ), reach( a ) );
 		l.set( 0.1, 1.1 + 0.07 * Math.sin( a + Math.PI ), reach( a + Math.PI ) );
 
+	} else if ( phase === 'sort' ) {
+
+		// ((M22) the crab boat's: over the table, a crab at a time from one hand to the other; into the chest and out; a pot put over her stern)
+		const a = t * 5.2;
+		r.set( - 0.16 + 0.17 * Math.sin( a ), 1.0 + 0.07 * Math.abs( Math.cos( a ) ), 0.44 + 0.08 * Math.cos( a ) );
+		l.set( 0.17 + 0.15 * Math.sin( a + 2.4 ), 1.0 + 0.07 * Math.abs( Math.cos( a + 2.4 ) ), 0.45 + 0.08 * Math.sin( a ) );
+
+	} else if ( phase === 'bait' ) {
+
+		const a = t * 3.1;
+		r.set( - 0.14, 0.96 + 0.1 * Math.sin( a ), 0.42 );
+		l.set( 0.15, 0.98 + 0.08 * Math.sin( a + 1.9 ), 0.4 );
+
+	} else if ( phase === 'launch' ) {
+
+		const u = ease( clamp01( t / 0.8 ) );
+		r.set( - 0.24, 1.0 - 0.12 * u, 0.3 + 0.28 * u );
+		l.set( 0.24, 1.0 - 0.12 * u, 0.3 + 0.28 * u );
+
 	} else {
 
 		r.set( - 0.2, 1.12, 0.34 );

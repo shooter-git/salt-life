@@ -44,6 +44,13 @@ export const ABLE = {
 		cruise: { rpm: 0.7, speed: 13.1 }, burn: [ 0.004, 0.21 ], drift: 0.072, draught: 1.4, storesDays: 14, sockM2: 7,
 		waters: 'The far grounds and the deep, for days at a time, in up to 16 ft of sea and 50 knots of wind',
 	},
+	// ((M22) a working boat's: slower than any but the kayak, and out in more than the lobster boat. Her burn is a 400 hp diesel's, about 4
+	// gallons an hour at a cruise and 20 flat out, docs/m22/crab.md)
+	crabber: {
+		seas: [ 2.8, 4.6 ], wind: [ 17.5, 25 ],
+		cruise: { rpm: 0.7, speed: 5.2 }, burn: [ 0.0015, 0.0195 ], drift: 0.058, draught: 1.52, storesDays: 14, sockM2: 13,
+		waters: 'The drop-off and the slope below it, days at a time, in up to 15 ft of sea and 48 knots of wind',
+	},
 };
 
 // (a boat's figures, or the lobster boat's for one that's not on the list)
@@ -110,6 +117,7 @@ export const slamK = ( strain ) => 1 + 0.5 * Math.min( 1, strain );
 // (a marine diesel generator of a boat this size, about 20 kW, at half load: a gallon an hour (docs/m16/opening.md), from
 // her tank, while it runs the icemaker away from her berth's shore power)
 export const GENERATOR_LH = 3.8;
+export const CHILLER_LH = 1.4; // (M22) the crab boat's seawater chiller: a 3 hp compressor and a pump off a small set (judgement, by the generator's)
 // A bag of ice is 10 lb. How fast the box melts it (kg an hour, in the tropics). ((M17) from sources: docs/m17/figures.md.) The
 // box melts every hour, by night and at her berth as well as out in the sun, so each figure is the mean of a whole day:
 //   - a cheap cooler (thin foam, a lid that leaks): COOLER_KGH for the 48-quart, a bag in about 23 hours. FAO's measured box (below)
@@ -280,7 +288,7 @@ export const cleanDays = ( d ) => {
 // The EPIRB: a fix in about EPIRB_S (MEOSAR's 10 minutes, 5 km, 95%) then the boat out to you. PASSING_H: with nothing
 // to call with, how many island hours till someone happens by, near and far
 export const RADIO_HORIZON_M = 4120;
-export const VHF_H = { hand: 1.0, console: 3.71, lobster: 3.66, sportfisher: 6.47 };
+export const VHF_H = { hand: 1.0, console: 3.71, lobster: 3.66, sportfisher: 6.47, crabber: 6.1 };
 export const SHORE_VHF_H = { marta: 9.5, pearl: 8.5 };
 export const FLARE_M = { day: 2800, night: 25000 }, FLARES = 3, EPIRB_S = 600;
 export const PASSING_H = { near: 4, far: 18, farM: 14000 };
@@ -336,6 +344,7 @@ export const BASE = {
 	console: { compass: true, plotter: false, vhfH: 0, finderM: FINDER_M.set, deepFinder: false, sock: false },
 	lobster: { compass: true, plotter: true, vhfH: VHF_H.lobster, finderM: FINDER_M.set, deepFinder: false, sock: false },
 	sportfisher: { compass: true, plotter: true, vhfH: VHF_H.sportfisher, finderM: FINDER_M.set, deepFinder: false, sock: false },
+	crabber: { compass: true, plotter: true, vhfH: VHF_H.crabber, finderM: FINDER_M.deep, deepFinder: true, sock: false }, // ((M22) her sounder reads to where the crab are: it's what she's for)
 };
 
 const track = ( name, boat, cost, label, stats, none = 'None' ) => ( { name, on: boat, levels: [ { cost: 0, label: none }, { cost, label, ...stats } ] } );
@@ -356,6 +365,8 @@ export const DAYS_TRACKS = {
 	driftSock_console: track( 'Drift sock', 'console', 60, 'Drift sock: past the anchor\'s reach, slows her drift, her head to the sea', { sock: true } ),
 	driftSock_lobster: track( 'Drift sock', 'lobster', 90, 'Drift sock: past the anchor\'s reach, slows her drift, her head to the sea', { sock: true } ),
 	driftSock_sportfisher: track( 'Drift sock', 'sportfisher', 180, 'Parachute sock: past the anchor\'s reach, slows her drift, her head to the sea', { sock: true } ),
+	deepAnchor_crabber: track( 'Deep-water anchor', 'crabber', 420, 'Deep-water anchor, 2,400 ft of rode: holds in 800 ft', { anchorM: 244 }, 'Her own, 350 ft of rode: holds in 120 ft' ),
+	driftSock_crabber: track( 'Drift sock', 'crabber', 180, 'Parachute sock: past the anchor\'s reach, slows her drift, her head to the sea', { sock: true } ),
 	// (your own, as the doc's Safety: the tackle stream's to sell, its stats read here)
 	safety: { name: 'Safety', levels: [
 		{ cost: 0, label: 'None' },

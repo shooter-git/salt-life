@@ -29,7 +29,7 @@ const { Waves } = await import( '../src/ocean/Waves.js' );
 const { WaterQuery } = await import( '../src/ocean/WaterQuery.js' );
 const { weatherAt, seaSwell, seaTurn, seaPeriodOf, towardOf } = await import( '../src/game/Weather.js' );
 const { ableOf, seaHere, strainOf } = await import( '../src/game/Seaworthy.js' );
-const { berthOf, lieAt, approachOf } = await import( '../src/game/fleet/Berths.js' );
+const { berthOf, comeIn, lieAt, approachOf } = await import( '../src/game/fleet/Berths.js' );
 const { plan, seaChart, run, WHY, ROUTE } = await import( '../src/game/crew/SeaRoute.js' );
 const { Pilot, SKIPPER, easeOf, shapeOf } = await import( '../src/game/crew/Pilot.js' );
 
@@ -46,7 +46,7 @@ const REEFS = [ WORLD.reef, WORLD.northReef ].map( ( r ) => ( { x: r.center.x, z
 const T = new TerrainData( 7, decodeIsland( bin( 'island.bin' ) ), { offshore: new Offshore( decodeSeabed( bin( 'offshore.bin' ) ) ) } ), chart = seaChart( T, REEFS );
 const SEA = - 0.3; // m: a low tide
 // what stands in the water: the pier, the wreck, and the other boats at their berths
-const SHAPES = { console: [ 7.14, 2.59 ], lobster: [ 8.2, 2.9 ], sportfisher: [ 14.85, 4.88 ] };
+const SHAPES = { console: [ 7.14, 2.59 ], lobster: [ 8.2, 2.9 ], sportfisher: [ 14.85, 4.88 ], crabber: [ 16.2, 4.9 ] };
 const solidsOf = ( me ) => {
 
 	const C = new Colliders(), B = new Builder(), rand = new Rand( mulberry32( 90210 ) );
@@ -64,11 +64,12 @@ const solidsOf = ( me ) => {
 };
 
 const boats = {};
-for ( const id of [ 'lobster', 'sportfisher', 'console' ] ) boats[ id ] = { model: await loadBoat( id, 'low' ), solids: solidsOf( id ) };
+for ( const id of [ 'lobster', 'sportfisher', 'console', 'crabber' ] ) boats[ id ] = { model: await loadBoat( id, 'low' ), solids: solidsOf( id ) };
 // (home: bow in, by the way in she has, near enough for her lines: Berths.lieAt, approachOf)
 const home = ( id, turn = Math.PI ) => {
 
-	const B = berthOf( id ), w = lieAt( id, B.position.x, B.position.z, B.heading + turn );
+	// (bow in: as he brings her in, for her lines to take)
+	const B = berthOf( id ), w = turn ? comeIn( id ) : lieAt( id, B.position.x, B.position.z, B.heading );
 	return { ...w, berth: true, lane: approachOf( id ).out, lines: ( x, z, yaw ) => lieAt( id, x, z, yaw ) };
 
 };
@@ -115,6 +116,9 @@ function sail( id, from, to, cond, { sea = false, secs = 3000, near = null } = {
 	b.driven = true;
 	b.position.set( from.x, SEA, from.z );
 	b.quaternion.setFromAxisAngle( new Vector3( 0, 1, 0 ), from.yaw || 0 );
+	// (off her berth: pushed off, as crew/Hands.js has her)
+	const fend = approachOf( id ).fend;
+	if ( fend && Math.hypot( from.x - berthOf( id ).position.x, from.z - berthOf( id ).position.z ) < 1 ) b.velocity.set( fend[ 0 ], 0, fend[ 1 ] );
 	const p = new Pilot( id ), dt = 1 / 60, opt = { berth: to.berth ? to : null };
 	const out = { ok: false, why: null, t: 0, plans: 0, pile: 0, ground: 0, top: 0, ran: 0 };
 	while ( out.plans < 6 ) {
@@ -227,7 +231,7 @@ function sail( id, from, to, cond, { sea = false, secs = 3000, near = null } = {
 const show = ( r ) => `${ r.t.toFixed( 0 ) } s${ r.plans > 1 ? `, ${ r.plans - 1 } more try` : '' }`;
 const clean = ( r ) => r.ok && r.pile < 0.3 && r.ground === 0;
 const roads = ( id ) => ( { x: home( id ).x, z: home( id ).z + 20, room: 30, near: 200 } );
-const ALL = !! process.env.PILOT_ALL, ids = process.env.PILOT_BOAT ? [ process.env.PILOT_BOAT ] : [ 'lobster', 'sportfisher' ];
+const ALL = !! process.env.PILOT_ALL, ids = process.env.PILOT_BOAT ? [ process.env.PILOT_BOAT ] : [ 'lobster', 'sportfisher', 'crabber' ];
 if ( ALL && ! process.env.PILOT_BOAT ) ids.push( 'console' );
 for ( const id of ids ) for ( const cond of [ 'fair', 'breezy', 'gale' ] ) {
 
@@ -251,7 +255,8 @@ for ( const id of ids ) for ( const cond of [ 'fair', 'breezy', 'gale' ] ) {
 
 	const rs = trips.map( ( [ name, from, to ] ) => ( { name, r: sail( id, from, to, cond ) } ) ), bad = rs.filter( ( x ) => ! clean( x.r ) );
 	// (the console, light and quick to blow about, is let nudge her finger now and then. There's no hand to hire on her yet)
-	const most = id === 'console' ? 3 : ALL && ( ( id === 'sportfisher' && cond === 'breezy' ) || ( id === 'lobster' && cond === 'gale' ) ) ? 1 : 0;
+	// ((M22) nor the crab boat, 16 m of her on one screw, once in fair weather)
+	const most = id === 'console' ? 3 : id === 'crabber' && cond === 'fair' ? 1 : ALL && ( ( id === 'sportfisher' && cond === 'breezy' ) || ( id === 'lobster' && cond === 'gale' ) ) ? 1 : 0;
 	ok( bad.length <= most, `the ${ id } in ${ { fair: 'fair weather', breezy: 'a breeze', gale: 'a gale' }[ cond ] }${ U > SKIPPER[ id ].lay ? ', to off the pier' : '' }: ${ rs.length - bad.length } of ${ rs.length } there, nothing touched (${ rs.slice( 0, 6 ).map( ( x ) => show( x.r ) ).join( '; ' ) })${ bad.length ? `. Not: ${ bad.map( ( x ) => `${ x.name }: ${ x.r.ok ? `touched, ${ Math.max( x.r.pile, x.r.ground ).toFixed( 1 ) } m/s` : x.r.why }` ).join( '; ' ) }` : '' }` );
 	const long = rs.filter( ( x ) => x.r.ok && x.r.metres > 700 );
 	ok( long.every( ( x ) => x.r.top < SKIPPER[ id ].cruise * 1.35 && x.r.ran < x.r.metres * 1.35 + 60 ), `   no faster than ${ Math.max( ...long.map( ( x ) => x.r.top ) ).toFixed( 1 ) } m/s, and straight about it` );
@@ -261,7 +266,7 @@ for ( const id of ids ) for ( const cond of [ 'fair', 'breezy', 'gale' ] ) {
 // ---- and in the sea itself, not on flat water
 for ( const id of ids ) {
 
-	const rs = [ [ 'fair', { x: 90, z: 330, yaw: 2 }, home( id ) ], [ 'breezy', { x: - 20, z: 300, yaw: 1 }, home( id ) ], [ 'breezy', { x: 600, z: 700, yaw: 0 }, { x: 60, z: 1300 } ], [ 'gale', { x: 300, z: 700, yaw: 0 }, roads( id ) ] ].map( ( [ c, a, b ] ) => sail( id, a, b, c, { sea: true } ) );
+	const rs = [ [ 'fair', { x: 90, z: 330, yaw: 2 }, home( id ) ], [ 'breezy', { x: - 20, z: 300, yaw: 1 }, weatherAt( 30, 'breezy' ).wind > SKIPPER[ id ].lay ? roads( id ) : home( id ) ], [ 'breezy', { x: 600, z: 700, yaw: 0 }, { x: 60, z: 1300 } ], [ 'gale', { x: 300, z: 700, yaw: 0 }, roads( id ) ] ].map( ( [ c, a, b ] ) => sail( id, a, b, c, { sea: true } ) );
 	ok( rs.every( id === 'console' ? ( r ) => r.ok : clean ), `the ${ id } in the sea, fair, breezy and a gale: ${ rs.map( ( r ) => r.ok ? `${ show( r ) }${ r.pile || r.ground ? ' touched' : '' }` : r.why ).join( '; ' ) }` );
 
 }

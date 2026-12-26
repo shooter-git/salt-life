@@ -5,7 +5,7 @@ import { EDGE, islandTime } from '../Weather.js';
 import { ableOf, burnOf, seaHere, strainOf, windOn } from '../Seaworthy.js';
 import { fuelOf } from '../Gear.js';
 import { tideAt } from '../IslandClock.js';
-import { approachOf, lieAt } from '../fleet/Berths.js';
+import { approachOf, comeIn, lieAt } from '../fleet/Berths.js';
 import { shutSaid } from '../Season.js';
 import { buoyOffset } from '../Traps.js';
 import { CrewOrder, LIMIT, ORDERS, handsOf, leftSaid } from './CrewOrders.js';
@@ -90,8 +90,10 @@ export class Hands {
 		N.mode = p.riding ? 'gone' : p.mode === 'boat' ? 'helm' : p.mode === 'deck' ? 'deck' : 'gone';
 		N.taken = N.handed = T && T._handed ? T._handed.person.name : null;
 		N.fish = !! ( g.fight || g.landing || g.makingRoom || ( g.mate && g.mate._fishAt( _a ) ) );
-		N.rail = !! tr.job; // (one going down off her rail doesn't hold her: only one on the hauler)
-		N.hauling = N.rail && tr.job.kind === 'haul';
+		const crab = g.crab && g.crab.on ? g.crab : null; // ((M22) the crab boat's gear: CrabWork)
+		N.crab = !! crab;
+		N.rail = !! ( crab ? crab.job : tr.job ); // (one going down off her rail doesn't hold her: only one on the hauler)
+		N.hauling = N.rail && ( crab || tr ).job.kind === 'haul';
 		N.moored = b.moored;
 		N.hauled = !! b.hauled;
 		N.fuelL = st.fuelL;
@@ -112,8 +114,8 @@ export class Hands {
 		N.plan = this._job ? this._job.result || null : null;
 		N.pilot = this.pilot ? this.pilot.state : null;
 		N.left = this.pilot ? this.pilot.left : null;
-		N.set = tr.traps.set.length;
-		N.shut = shutSaid( g.yearDay ); // (in the crawfish's closed season: what's in it goes back)
+		N.set = crab ? g.state.crab.strings.length : tr.traps.set.length;
+		N.shut = crab ? null : shutSaid( g.yearDay ); // (in the crawfish's closed season: what's in it goes back)
 		N.buoy = this._buoy( N );
 		return N;
 
@@ -122,8 +124,15 @@ export class Hands {
 	// the nearest of your buoys to her hauler, from her rail there: { m, port, trap }, or null with none in sight of her
 	_buoy( N ) {
 
-		const tr = this.game.traps, b = this.app.boatCtl;
+		const tr = this.game.traps, b = this.app.boatCtl, crab = this.game.crab;
 		N.stripped = false;
+		if ( crab && crab.on ) {
+
+			const n = crab._nearest();
+			return n && n.d < 60 ? { m: n.d, port: false, trap: n.string } : null;
+
+		}
+
 		if ( ! tr.on || ! tr.at ) return null;
 		const rail = b.toWorld( tr.at.reach, _a ), rx = rail.x, rz = rail.z, yaw = b.getYaw();
 		let best = null;
@@ -150,7 +159,7 @@ export class Hands {
 	marks() {
 
 		const b = this.app.boatCtl.position, tr = this.game.traps;
-		return this.game.state.chart.marks.map( ( m ) => ( { id: m.id, name: `${ m.trap ? 'Trap' : 'Mark' } ${ m.id }`, x: m.x, z: m.z, trap: m.trap ? tr.traps.set.find( ( t ) => t.mark === m.id ) || null : null, m: Math.hypot( m.x - b.x, m.z - b.z ) } ) ).sort( ( a, c ) => a.m - c.m );
+		return this.game.state.chart.marks.map( ( m ) => ( { id: m.id, name: `${ m.trap ? this.game.crab && this.game.crab.at( m.id ) ? 'Crab string' : 'Trap' : 'Mark' } ${ m.id }`, x: m.x, z: m.z, trap: m.trap ? tr.traps.set.find( ( t ) => t.mark === m.id ) || ( this.game.crab && this.game.crab.at( m.id ) ) || null : null, m: Math.hypot( m.x - b.x, m.z - b.z ) } ) ).sort( ( a, c ) => a.m - c.m );
 
 	}
 
@@ -167,11 +176,14 @@ export class Hands {
 			const buoy = this._buoy( this._now || ( this._now = {} ) );
 			if ( ! buoy ) return this._say( o.end( 'failed', 'gone', 'That buoy\'s out of reach' ) );
 			o.trap = buoy.trap;
-			g.traps.hook( buoy.trap );
+			if ( g.crab && g.crab.on ) g.crab.act( 'hook' );
+			else g.traps.hook( buoy.trap );
 			return null;
 
 		}
 
+		// ((M22) a string half set is ended there: she's not to go off with it running out)
+		if ( g.crab && g.crab.job && g.crab.job.kind === 'set' ) g.crab.act( 'end' );
 		// (he has the wheel: you're up from it)
 		if ( p.mode === 'boat' ) p.leaveHelm();
 		this._find();
@@ -197,7 +209,7 @@ export class Hands {
 		let low = Infinity;
 		for ( let h = 0; h <= 13; h += 0.5 ) low = Math.min( low, tideAt( T + h ) );
 		low = Math.min( low, G.seaLevel.value );
-		const berth = b.berth.position, home = lieAt( id, berth.x, berth.z, b.berth.heading + Math.PI ) || { x: berth.x, z: berth.z, heading: b.berth.heading };
+		const berth = b.berth.position, home = comeIn( id );
 		const lane = approachOf( id ).out, from = { x: b.position.x, z: b.position.z, yaw: b.getYaw(), lane: b.moored || Math.hypot( b.position.x - berth.x, b.position.z - berth.z ) < 10 ? lane : null };
 		let to;
 		if ( o.id === 'offshore' ) to = { out: Math.max( 100, o.metres - ( o.gone || 0 ) ) };
@@ -341,6 +353,14 @@ export class Hands {
 		if ( ! this._has ) {
 
 			this._has = true;
+			const fend = b.moored ? approachOf( id ).fend : null;
+			if ( fend ) { // ((M22) pushed off, as her lines are let go)
+
+				b.velocity.x += fend[ 0 ];
+				b.velocity.z += fend[ 1 ];
+
+			}
+
 			b.moored = false;
 			const M = app.boat;
 			if ( M && M.helm && 'helmInUse' in M ) M.helmInUse = M.helm;
@@ -416,6 +436,15 @@ export class Hands {
 
 	// ---- the buoy: thrown for, drawn in and on to the hauler by TrapWork, his part done with the trap on her rail
 	_work( o, said ) {
+
+		// ((M22) a string of the crab boat's: her hands' till it's all in, CrabWork's doing)
+		const crab = this.game.crab;
+		if ( crab && crab.on ) {
+
+			if ( ! o.over && crab.job && crab.job.string === o.trap ) return;
+			return this._end( o.over ? said : o.end( 'done', 'there', null ) );
+
+		}
 
 		const j = this.game.traps.job;
 		if ( o.over ) {

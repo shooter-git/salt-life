@@ -20,6 +20,7 @@ export function sortOf( { s, kg, rec = false } ) {
 	if ( ! F ) return null;
 	if ( rec || isTrophy( s, kg ) ) return F.protected && ! rec ? 'free' : 'big';
 	if ( F.protected ) return 'free';
+	if ( F.pot ) return 'fish'; // ((M22) a crab's cm is its shell's width: a good one's no tiny fish)
 	const cm = fishLengthCm( s, kg ), [ a, b ] = F.kg;
 	return cm < 18 || ( cm < 45 && ( kg - a ) / Math.max( b - a, 1e-6 ) < 0.08 ) ? 'tiny' : 'fish';
 

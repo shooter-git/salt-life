@@ -2,7 +2,7 @@
 // a full game takes minutes to start on a CPU, this a few seconds. Her real look's checked in the game itself.
 //   /tools/sportfisher/view.html?tier=low
 import * as THREE from '../../src/engine/index.js';
-import { SportfisherModel } from '../../src/world/boat/sportfisher/SportfisherModel.js';
+import { loadBoat } from '../../src/world/boat/Boats.js';
 
 const q = new URLSearchParams( location.search ), W = + ( q.get( 'w' ) || 1280 ), H = + ( q.get( 'h' ) || 720 );
 const renderer = new THREE.WebGLRenderer( { antialias: true, preserveDrawingBuffer: true } );
@@ -36,7 +36,7 @@ water.rotation.x = - Math.PI / 2;
 water.receiveShadow = true;
 scene.add( water );
 
-const model = new SportfisherModel( q.get( 'tier' ) || 'high' );
+const model = await loadBoat( q.get( 'boat' ) || 'sportfisher', q.get( 'tier' ) || 'high' ); // ((M22) ?boat=crabber: any of them)
 scene.add( model.group );
 model.update( 0.016 );
 const camera = new THREE.PerspectiveCamera( 40, W / H, 0.05, 3000 );

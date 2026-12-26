@@ -28,6 +28,8 @@ export const ORDERS = {
 export const HANDS = {
 	lobster: { stat: 'deckhand', day: 'deckhandDay', name: 'deckhand', orders: [ 'retrieve', 'dock', 'offshore', 'marker' ], looks: [ 'player-m1' ] },
 	sportfisher: { stat: 'mate', day: 'mateDay', name: 'mate', orders: [ 'dock', 'offshore', 'marker' ], looks: [ 'player-m1' ] },
+	// ((M22) one or two of them: game/CrabWork.js has them at their jobs, docs/m22/crab.md. `retrieve` is a string of pots)
+	crabber: { stat: 'hands', day: 'handsDay', name: 'deckhand', orders: [ 'retrieve', 'dock', 'offshore', 'marker' ], looks: [ 'player-m1', 'player-m2' ] },
 };
 // her hands, as she's fitted (stats: Gear's), or null: none on that boat, or none hired
 export const handsOf = ( boat, stats ) => ( HANDS[ boat ] && stats && stats[ HANDS[ boat ].stat ] ? HANDS[ boat ] : null );
@@ -71,8 +73,9 @@ export function whyNot( id, now, mark = null ) {
 	if ( id === 'retrieve' ) {
 
 		if ( now.moored ) return 'Not at the dock';
-		if ( now.rail ) return 'There\'s a trap at her rail already';
+		if ( now.rail ) return now.crab ? 'Her gear\'s busy already' : 'There\'s a trap at her rail already';
 		const b = now.buoy;
+		if ( ! b && now.crab ) return now.set ? 'None of your strings about: go to one\'s mark' : 'You\'ve no crab strings down';
 		if ( ! b ) return now.stripped ? 'Its buoy\'s gone: dive on your mark, and tie on another' : now.set ? 'None of your buoys about: go to a trap\'s mark' : 'You\'ve no traps set';
 		if ( b.m > LIMIT.reach ) return `Your buoy's ${ Math.round( b.m / FT / 5 ) * 5 } ft off: he throws ${ Math.round( LIMIT.reach / FT / 5 ) * 5 }`;
 		if ( b.port ) return 'It\'s on her port side: bring her starboard side to it';
@@ -84,7 +87,7 @@ export function whyNot( id, now, mark = null ) {
 
 	if ( now.fuelL <= 0 ) return `Out of ${ now.fuelName || 'fuel' }`;
 	if ( now.flooding ) return 'She\'s taking on water: bail her out first';
-	if ( now.hauling ) return 'There\'s a trap on the hauler';
+	if ( now.hauling ) return now.crab ? 'There\'s a string on the hauler' : 'There\'s a trap on the hauler';
 	if ( now.moored && now.wind > now.lay ) return 'Blowing too hard to take her off her berth';
 	if ( id === 'dock' ) return now.moored || now.metresHome < 3 ? 'She\'s home' : now.metresHome * now.perM > now.fuelL ? `Not the fuel for it: ${ nm( now.metresHome ) } NM` : null;
 	if ( now.warned ) return 'Not with a hurricane on its way';

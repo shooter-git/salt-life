@@ -37,7 +37,7 @@ export const WAKE = {
 	near: [ 1, 2.5 ], // waterline lengths behind her middle: her arms come up between these (none on her own hull)
 	range: { low: 600, mid: 1000, high: 1000 }, // m: a boat's wake's drawn out to this from you
 	// (a boat in company's waterline's length and displaced volume (m, m^3), as her model has them (test/wakes.mjs))
-	hulls: { console: [ 5.61, 2.49 ], lobster: [ 7.79, 3.26 ], sportfisher: [ 12.84, 18.48 ] },
+	hulls: { console: [ 5.61, 2.49 ], lobster: [ 7.79, 3.26 ], sportfisher: [ 12.84, 18.48 ], crabber: [ 14.62, 21.87 ] },
 };
 const MAX = { low: 24, mid: 40, high: 40 }; // samples sent to the sea
 const TRACKS = { low: 2, mid: 4, high: 4 }; // boats' wakes at once

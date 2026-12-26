@@ -54,6 +54,8 @@ export function offers( player, game = null, o = {} ) {
 	o.bait = fishing && rod.state === 'idle' ? 'Bait' : null;
 	// ((v2.8.0) at the lobster boat's hauler: bait into a trap)
 	if ( ! fishing && game && game.traps && game.traps.baitOffer ) o.bait = game.traps.baitOffer;
+	// ((M22) and aboard the crab boat, what B does where you are: CrabWork)
+	if ( ! fishing && game && game.crab && game.crab.offer ) o.bait = game.crab.offer;
 	o.rig = fishing && rod.state === 'idle' ? 'Rig' : null;
 	o.leader = fishing && rod.state === 'idle' && game.state?.stats?.leader > 0 ? 'Leader' : null;
 	// ((M16) a rod gone off in its holder)

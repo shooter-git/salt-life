@@ -30,8 +30,8 @@ await MeshoptSimplifier.ready;
 const OUT = fileURLToPath( new URL( '../public/boats/moored/', import.meta.url ) );
 // how far her simplified surface may be from her own (m), chosen by looking at her from the pier and the beach: the kayak's
 // passed close by on the sand. And the most triangles she's let have, every part of her at once
-const ERROR = { kayak: 0.01, console: 0.02, lobster: 0.02, sportfisher: 0.025 };
-const TARGET = { kayak: 1500, console: 3800, lobster: 3800, sportfisher: 4800 };
+const ERROR = { kayak: 0.01, console: 0.02, lobster: 0.02, sportfisher: 0.025, crabber: 0.025 };
+const TARGET = { kayak: 1500, console: 3800, lobster: 3800, sportfisher: 4800, crabber: 4800 };
 const VIEWS = 128; // ways she's looked at, all round her
 const PIXEL = 0.012; // m: the z-buffer's
 const CREASE = Math.cos( 38 * Math.PI / 180 ); // a hard edge between faces more than this apart
@@ -54,6 +54,7 @@ const smoothstep = ( a, b, x ) => {
 const TINTED = new Color( 0x0b0f12 ), DISPLAY = new Color( 0x0a1418 );
 // (her teak-look soles: from the pier, about as much of their pale seams as their planks, as the shader draws them that far off)
 const TEAK_SF = lin( 0xc48a52 ).multiplyScalar( 0.98 ).lerp( lin( 0xd9c7aa ), 0.45 );
+const RUST = lin( 0x7a3a16 );
 const MAT_CONSOLE = new Color( 0.47, 0.29, 0.15 );
 // a surface painted in bands: of( p, aux ) how far up it a corner is, at: the lines between them, bottom to top, colors:
 // each band's ( null: her paint, as she came, made as her model makes it: MooredLooks' paintColor )
@@ -62,6 +63,7 @@ const BANDS = {
 	// (her antifouling, her boot top, her topsides; BoatMaterials' hull and SportfisherMaterials')
 	lobster: { of: boot( 0.8, 4.3, 0.06 ), at: [ 0.05, 0.15 ], colors: [ lin( 0x7a1d15 ), lin( 0x0f1a30 ), null ], boat: 'lobster', paint: 0xf2efe6 },
 	sportfisher: { of: boot( 2.0, 7.0, 0.1 ), at: [ 0.04, 0.13 ], colors: [ lin( 0x141d2c ), lin( 0x1a56a0 ), null ], boat: 'sportfisher', paint: 0xf4f2ec },
+	crabber: { of: boot( 2.0, 7.5, 0.12 ), at: [ 0.06, 0.2 ], colors: [ lin( 0x5f2116 ), lin( 0x1d2b33 ), null ], boat: 'crabber', paint: 0x9fbfb2 }, // ((M22))
 	// (the console's, ConsoleMaterials': her bottom white over her antifouling; her topsides, a red pinstripe at their foot)
 	consoleBottom: { of: boot( 0.8, 3.0, 0.08 ), at: [ 0.07 ], colors: [ lin( 0x1c2c44 ), new Color( 0.86, 0.86, 0.84 ) ] },
 	consoleTopsides: { of: ( p, aux ) => aux[ 3 ], at: [ 0.012, 0.05 ], colors: [ null, new Color( 0.55, 0.03, 0.03 ), null ], boat: 'console', paint: 0x234a75 },
@@ -78,6 +80,7 @@ function lookOf( id, material ) {
 	if ( n === 'boatHull' ) return { bands: BANDS[ id ] };
 	if ( n === 'consoleBody' ) return { console: true };
 	if ( n === 'boatGelcoat' && id === 'sportfisher' ) return { teak: true };
+	if ( id === 'crabber' && ( n === 'boatGelcoat' || n === 'boatFittings' ) ) return { worn: n === 'boatFittings' ? 0.3 : 0.08 }; // ((M22) her rust and grime, evened out: CrabberMaterials')
 	return {};
 
 }
@@ -115,6 +118,7 @@ function shade( look, c, aux, B, band, out ) {
 
 	}
 
+	if ( look.worn && aux[ 2 ] > 0.5 && aux[ 2 ] < 2.5 ) return out.copy( c ).multiplyScalar( 0.92 ).lerp( RUST, look.worn ), 0;
 	if ( look.teak && aux[ 2 ] > 1.5 && aux[ 2 ] < 2.5 ) return out.copy( TEAK_SF ), 0;
 	return out.copy( c ), 0;
 
@@ -259,7 +263,7 @@ function cut( tri, v, level ) {
 // (and clear glass, the console's windscreen and the lobster boat's windows: what's behind it's what's seen. The sportfisher's is
 // tinted near black from outside, and is drawn so)
 const MESHES_SKIPPED = new Set( [ 'boat-compass', 'boat-towerCompass', 'boat-underGlowOwn' ] );
-const SKIPPED = { console: new Set( [ 'boat-glass' ] ), lobster: new Set( [ 'boat-glass' ] ) };
+const SKIPPED = { console: new Set( [ 'boat-glass' ] ), lobster: new Set( [ 'boat-glass' ] ), crabber: new Set( [ 'boat-glass' ] ) };
 
 async function trianglesOf( id ) {
 

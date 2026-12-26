@@ -9,7 +9,7 @@ import { islandTime, towardOf, weatherHere, hurricaneNews } from './Weather.js';
 import { FT, feet, farOff, pounds, knots, gallons } from './Units.js';
 import { FLEET } from './fleet/Fleet.js';
 import { berthOf } from './fleet/Berths.js';
-import { ableOf, ableEnv, awashLs, seaHere, fetchAt, strainOf, windOn, slamK, keepCatch, feedOf, strengthOf, meltKgH, holdWord, GENERATOR_LH, CHILL_KG, ICE_BAG_KG, ICE_BAG_PRICE, STORES_PRICE, STORES_WATER_L, LUNCH_H, DRY_H, FRESH_H, FLARES, FLARE_M, EPIRB_S, PASSING_H, reachTo, boxBars, iceSaid, inSight, SHORE_AERIAL, SHORE_VHF_H, VHF_CLEAR, WATCHERS, FLARE_UP } from './Seaworthy.js';
+import { ableOf, ableEnv, awashLs, seaHere, fetchAt, strainOf, windOn, slamK, keepCatch, feedOf, strengthOf, meltKgH, holdWord, CHILLER_LH, GENERATOR_LH, CHILL_KG, ICE_BAG_KG, ICE_BAG_PRICE, STORES_PRICE, STORES_WATER_L, LUNCH_H, DRY_H, FRESH_H, FLARES, FLARE_M, EPIRB_S, PASSING_H, reachTo, boxBars, iceSaid, inSight, SHORE_AERIAL, SHORE_VHF_H, VHF_CLEAR, WATCHERS, FLARE_UP } from './Seaworthy.js';
 import { pearlJob } from './Help.js';
 
 // (M16) Days out, and what each boat can stand: ice and the catch keeping, stores, sleeping aboard, flares and the EPIRB,
@@ -96,6 +96,7 @@ html.is-touch .do-screen { right: auto; bottom: auto; left: var(--gm-l); top: ca
 html.is-touch .tw-root:has(.gm-panel.is-open, .gm-coach.is-on) .do-screen { display: none; }
 `;
 
+const WATCH_LH = 1.5; // (M22) L of diesel an hour, jogging into it with a hand on watch (judgement: her engine a little over idle)
 export class DaysOut {
 
 	constructor( game ) {
@@ -156,6 +157,8 @@ export class DaysOut {
 	_makes() {
 
 		const st = this.state, s = st.stats, b = this.app.boatCtl, shore = ! b || b.moored || b.hauled;
+		// ((M22) the crab boat's hold: chilled sea water, kept cold for as long as there's shore power or fuel for the chiller. No ice made, none melted)
+		if ( s.chilled ) return shore || st.fuelL > 0 ? meltKgH( s.holdKg, s.insulated ) : 0;
 		return s.icemaker && ( shore || ( s.generator && st.fuelL > 0 ) ) ? s.iceMakesKgH || 0 : 0;
 
 	}
@@ -362,7 +365,7 @@ export class DaysOut {
 		const st = this.state, box = this.box, s = st.stats, had = new Map( st.inventory.map( ( f ) => [ f, f.value ] ) ), her = this.her;
 		const b = this.app.boatCtl, shore = ! b || b.moored || b.hauled, makes = this._makes();
 		// ((M19) one generator for her icemaker and her gyro: GYRO_SPIN)
-		if ( ( makes || this.gyroWanted() ) && ! shore ) st.burn( GENERATOR_LH * hours );
+		if ( ( makes || this.gyroWanted() ) && ! shore ) st.burn( ( s.chilled ? CHILLER_LH : GENERATOR_LH ) * hours );
 		// ((M20) her trolling motor's batteries on the dock's charger: Trolling.js)
 		if ( shore && box.troll > 0 ) box.troll = chargeHours( box.troll, hours );
 		const own = keepCatch( her ? [] : st.inventory, box.ice, hours, meltKgH( s.holdKg, s.insulated ), makes );
@@ -473,10 +476,19 @@ export class DaysOut {
 	}
 
 	// where she lies now, as Away.awayOf has it
+	// (M22) with paid hands aboard the crab boat and you with them, one stands a watch while you rest and jogs her where she is, over water
+	// too deep for any anchor, for as long as there's fuel: a quarter of a mile down is where her work is
+	get watched() {
+
+		const b = this.app.boatCtl, s = this.state.stats;
+		return !! ( ( s.hands | 0 ) > 0 && this.aboard && b && ! b.anchor && ! b.moored && ! b.hauled && this.state.fuelL > 0 );
+
+	}
+
 	_left( T ) {
 
 		const b = this.app.boatCtl;
-		return { x: b.position.x, z: b.position.z, heading: b.getYaw(), anchor: b.anchor ? { x: b.anchor.x, z: b.anchor.z } : null, moored: b.moored || !! b.beached, hauled: !! b.hauled, sock: b.sock, T }; // ((M16) drawn up on the sand, she's as fast as at the dock: App.saveBoat)
+		return { x: b.position.x, z: b.position.z, heading: b.getYaw(), anchor: b.anchor ? { x: b.anchor.x, z: b.anchor.z } : this.watched ? { x: b.position.x, z: b.position.z } : null, moored: b.moored || !! b.beached, hauled: !! b.hauled, sock: b.sock, T }; // ((M16) drawn up on the sand, she's as fast as at the dock: App.saveBoat)
 
 	}
 
@@ -546,6 +558,8 @@ export class DaysOut {
 
 		}
 
+		const watch = this.watched;
+		if ( watch ) st.burn( WATCH_LH * ( T1 - T0 ) );
 		const left = this._left( T0 ), story = awayOf( left, T1, this._env( aboard ) );
 		const paid = st.payTow( story.fee ), towed = story.tows.length > 0;
 		if ( story.wear > 0 ) {
@@ -576,6 +590,13 @@ export class DaysOut {
 		}
 
 		this.settleSoon(); // ((M19) on the sea the clock's brought, where she is now)
+		if ( watch && story.where === 'anchor' ) {
+
+			b.anchor = null;
+			story.where = 'watch';
+
+		}
+
 		if ( aboard ) this._toldAboard( story, left, woke );
 		else {
 
@@ -597,6 +618,7 @@ export class DaysOut {
 		const m = Math.hypot( story.x - left.x, story.z - left.z );
 		if ( story.where === 'adrift' && m > 50 ) said.push( `she drifted ${ m > 1400 ? `${ ( m / 1852 ).toFixed( 1 ) } miles` : feet( m ) }${ left.sock ? ' on her sock' : '' }` );
 		if ( story.where === 'anchor' ) said.push( 'she held on her anchor' );
+		if ( story.where === 'watch' ) said.push( 'your hands kept her where she was' );
 		if ( story.wear >= 0.005 ) said.push( 'she took a beating' );
 		g.toast( said.join( ' · ' ), 5600 );
 
@@ -636,6 +658,8 @@ export class DaysOut {
 	// (M19) ice for her box, by the 10 lb bag: Joe's, and out of hours from the chest by his night box, on trust (trust: true)
 	iceRow( trust = false ) {
 
+		// ((M22) a chilled hold wants none)
+		if ( this.state.stats.chilled ) return '<div class="gm-shop-row"><span>Ice<small>Her crab hold\'s chilled sea water: it wants none while she\'s fuel for the chiller</small></span></div>';
 		const st = this.state, box = this.box, s = st.stats, room = Math.max( 0, s.holdKg - st.holdKg - this.guestsKg - box.ice );
 		const melt = meltKgH( s.holdKg, s.insulated ), hrs = box.ice / melt;
 		return `<div class="gm-shop-row"><span>Ice · $${ ICE_BAG_PRICE } a 10 lb bag${ trust ? ' · from his ice chest, on trust' : '' }<small>${ box.ice > 0 ? `${ pounds( box.ice ) } lb in the box, about ${ Math.max( 1, Math.round( hrs ) ) } hours of it` : 'None in the box: the catch keeps about 12 hours without it' }</small></span><button class="gm-btn" data-ice ${ st.money < ICE_BAG_PRICE || room < ICE_BAG_KG ? 'disabled' : '' }>${ room < ICE_BAG_KG ? 'No room' : `Bag · $${ ICE_BAG_PRICE }` }</button></div>`;

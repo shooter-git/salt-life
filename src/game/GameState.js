@@ -16,6 +16,7 @@ import { ChartLog } from './Chart.js';
 import { BOATS, START_BOAT } from '../world/boat/Boats.js';
 import { cleanDays, shortOf, holdWord } from './Seaworthy.js';
 import { newTraps, cleanTraps } from './Traps.js';
+import { newCrab, cleanCrab } from './Crab.js';
 
 const SAVE_KEY = 'tidewater.save.v1';
 const UPGRADE_KEYS = Object.keys( UPGRADES );
@@ -91,6 +92,7 @@ export class GameState {
 		this.chart = new ChartLog(); // ((M15) the chart you fill in: Chart.js)
 		this.days = cleanDays(); // ((M16) ice, stores, how long you've been out: DaysOut.js)
 		this.traps = newTraps(); // ((M16) your lobster traps out on the sea: Traps.js)
+		this.crab = newCrab(); // ((M22) and your crab pots: Crab.js)
 		// ((M19) Pearl's day's challenges, stream STALLS' (Challenges.js): the trading day they're for, which of the rod's, the
 		// speargun's and the cast net's are done, and what she owes you for them
 		this.challenges = { day: null, done: {}, owed: 0 };
@@ -438,6 +440,43 @@ export class GameState {
 		this.save();
 		this.emit();
 		return f;
+
+	}
+
+	// (M22) a pot's crabs, all of them kept: one lot in the hold (n of them, their weight and worth together: a string's sixty would be sixty
+	// rows), each of them in the log, and the biggest what's told of. crabs: [ { kg, cm } ]. As many as there's room for, the biggest first
+	// -> lastCatch, with n: how many went in, and lotKg; null with none to put in
+	addPot( species, crabs, timeOfDay = 12, { day = null, place = null, method = 'pot' } = {} ) {
+
+		const all = crabs.slice().sort( ( a, b ) => b.kg - a.kg ), best = all[ 0 ];
+		if ( ! best ) return null;
+		let kg = 0, value = 0, n = 0;
+		for ( const c of all ) {
+
+			if ( ! this.fits( kg + c.kg ) ) continue;
+			kg += c.kg;
+			value += fishValue( species, c.kg );
+			n ++;
+
+		}
+
+		const first = this.logFish( species, best.kg, Math.round( best.cm ), day, place );
+		for ( let i = 1; i < all.length; i ++ ) this.logFish( species, all[ i ].kg, Math.round( all[ i ].cm ), day, place );
+		const firstAt = this.logPlace( place, species, day );
+		kg = Math.round( kg * 100 ) / 100;
+		this.lastCatch = { species, kg: Math.round( best.kg * 100 ) / 100, cm: Math.round( best.cm * 10 ) / 10, value: fishValue( species, best.kg ), newSpecies: first.newSpecies, record: first.record, prevBestKg: first.prevBestKg, prevBestCm: first.prevBestCm, kept: n > 0, released: false, why: null, method, bag: null, aboard: null, at: timeOfDay, day, place, firstAt, cls: null, clsRecord: null, n, lotKg: kg };
+		this._caught( { species, kg: this.lastCatch.kg, cm: this.lastCatch.cm, method, rig: null, cls: null, kept: n > 0, released: false, day, place, at: timeOfDay } );
+		if ( n ) {
+
+			const f = { id: this._nextId ++, species, kg, cm: this.lastCatch.cm, value, caughtAt: timeOfDay, record: first.record, method, n };
+			if ( place ) f.place = place;
+			this.inventory.push( f );
+
+		}
+
+		this.save();
+		this.emit();
+		return this.lastCatch;
 
 	}
 
@@ -1124,7 +1163,7 @@ export class GameState {
 	toJSON() {
 
 		this._boatAway();
-		return { v: 2, boat: this.boat, fleet: this.fleet, earned: this.earned, dues: this.dues, money: this.money, inventory: this.inventory, log: this.log, places: this.places, trophies: this.trophies, found: this.found, upgrades: this.upgrades, fuel: this.fuel, hull: this.hull, hauled: this.hauled, look: this.look, orders: this.orders, weekPaid: this.weekPaid, bait: this.bait, baitPick: this.baitPick, leaderPick: this.leaderPick, bag: this.bag, finds: this.finds, picked: this.picked, shells: this.shells, chart: this.chart.toJSON(), days: this.days, traps: this.traps, challenges: this.challenges, nextId: this._nextId };
+		return { v: 2, boat: this.boat, fleet: this.fleet, earned: this.earned, dues: this.dues, money: this.money, inventory: this.inventory, log: this.log, places: this.places, trophies: this.trophies, found: this.found, upgrades: this.upgrades, fuel: this.fuel, hull: this.hull, hauled: this.hauled, look: this.look, orders: this.orders, weekPaid: this.weekPaid, bait: this.bait, baitPick: this.baitPick, leaderPick: this.leaderPick, bag: this.bag, finds: this.finds, picked: this.picked, shells: this.shells, chart: this.chart.toJSON(), days: this.days, traps: this.traps, crab: this.crab, challenges: this.challenges, nextId: this._nextId };
 
 	}
 
@@ -1182,6 +1221,7 @@ export class GameState {
 		this._chartBought();
 		this.days = cleanDays( d.days );
 		this.traps = cleanTraps( d.traps );
+		this.crab = cleanCrab( d.crab ); // ((M22) saves from before had none)
 		this.challenges = cleanChallenges( d.challenges ); // ((M19) saves from before had none)
 		this._nextId = Math.max( d.nextId | 0, ...this.inventory.map( ( f ) => f.id + 1 ), 1 );
 		return true;
@@ -1244,6 +1284,7 @@ export class GameState {
 		this._chartBought();
 		this.days = cleanDays();
 		this.traps = newTraps();
+		this.crab = newCrab();
 		this.challenges = { day: null, done: {}, owed: 0 };
 		this.save();
 		this.emit();

@@ -11,6 +11,7 @@ import { PART } from './FishGeometry.js';
 //    neck (PART.SKIN), flippers (PART.FLIPPER: z = distance from the shoulder, w = flipper id
 //    0 / 1 front left / right, 2 / 3 hind) that stroke about their shoulders.
 //  - (Salt Life) spiny lobster: see lobsterGeometry.
+//  - (M22) golden crab: see crabGeometry.
 
 const TAU = Math.PI * 2;
 const lerp = ( a, b, t ) => a + ( b - a ) * t;
@@ -541,6 +542,73 @@ export function lobsterGeometry( { lod = 0, curl = 0 } = {} ) {
 			A.pos[ i * 3 + 1 ] = p[ 1 ]; A.pos[ i * 3 + 2 ] = p[ 2 ];
 
 		}
+
+	}
+
+	return A.build();
+
+}
+
+// (M22) The golden crab (Chaceon fenneri), after NOAA's photograph and Manning and Holthuis' figures: shell 1 wide and 0.72 long, facing
+// +z and standing on its legs. A smooth, high-domed shell with five blunt teeth down each front edge and four between its eyes, four
+// pairs of long, thin walking legs (the third pair the longest) and a pair of heavy claws, the right the heavier. PART.CHITIN: aData z
+// round the shell from the middle of its back (0) under to its belly (1); w 0 .. 1 the shell from its front to its back, 2 .. 3 a claw
+// from its base to its tips, 9 the eyes. PART.LEG as the lobster's.
+const CRAB_EDGE = [ [ 0, 0.31 ], [ 0.09, 0.325 ], [ 0.18, 0.3 ], [ 0.27, 0.28 ], [ 0.39, 0.17 ], [ 0.5, 0.045 ], [ 0.465, - 0.09 ], [ 0.41, - 0.24 ], [ 0.33, - 0.36 ], [ 0.17, - 0.39 ], [ 0, - 0.395 ] ];
+const CRAB_LEGS = [ [ 0.1, 0.5, 1.08 ], [ 0, 0.18, 1.28 ], [ - 0.1, - 0.2, 1.28 ], [ - 0.2, - 0.52, 1.1 ] ]; // z at the base, z at the tip, how far out
+export function crabGeometry( { lod = 0 } = {} ) {
+
+	const A = new Acc(), L = Math.min( lod, 2 ), nA = [ 64, 28, 14 ][ L ], nR = [ 16, 8, 5 ][ L ];
+	const edge = ( q ) => { // q: 0 the front .. 1 the back, down one side
+
+		const f = q * ( CRAB_EDGE.length - 1 ), i = Math.min( CRAB_EDGE.length - 2, Math.floor( f ) ), t = f - i, a = CRAB_EDGE[ i ], b = CRAB_EDGE[ i + 1 ];
+		return [ lerp( a[ 0 ], b[ 0 ], t ), lerp( a[ 1 ], b[ 1 ], t ) ];
+
+	};
+	// (the teeth, on the nearest's rim alone)
+	const TEETH = [ 0.07, 0.21, 0.31, 0.385, 0.45, 0.505 ], tooth = ( q ) => L ? 0 : TEETH.reduce( ( m, t ) => Math.max( m, 1 - Math.abs( q - t ) / 0.02 ), 0 );
+	const rows = [];
+	for ( let i = 0; i <= nR; i ++ ) {
+
+		const phi = Math.PI * i / nR, c = Math.cos( phi ), r = Math.pow( Math.max( 0, Math.sin( phi ) ), 0.8 ), row = [];
+		for ( let j = 0; j < nA; j ++ ) {
+
+			const u = j / nA, q = u < 0.5 ? u * 2 : 2 - u * 2, s = u < 0.5 ? 1 : - 1, [ x, z ] = edge( q );
+			const k = r * ( 1 + 0.05 * tooth( q ) * Math.pow( Math.sin( phi ), 8 ) );
+			// (domed over its gills either side of its middle, a shallow groove between)
+			const gill = c > 0 ? 0.012 * Math.cos( x * r * 14 ) * c : 0, px = s * x * k, pz = - 0.03 + ( z + 0.03 ) * k;
+			row.push( A.v( px, c >= 0 ? 0.15 * Math.pow( c, 0.7 ) - gill : - 0.12 * Math.pow( - c, 0.7 ), pz, 0.5 - pz, PART.CHITIN, phi / Math.PI, Math.min( 0.999, q ) ) );
+
+		}
+
+		rows.push( row );
+
+	}
+
+	for ( let i = 0; i < nR; i ++ ) for ( let j = 0; j < nA; j ++ ) {
+
+		const j1 = ( j + 1 ) % nA, a = rows[ i ][ j ], b = rows[ i ][ j1 ], c = rows[ i + 1 ][ j1 ], d = rows[ i + 1 ][ j ];
+		A.idx.push( a, d, b, b, d, c );
+
+	}
+
+	const sides = [ 8, 5, 4 ][ L ];
+	for ( const s of [ 1, - 1 ] ) {
+
+		// a claw: the arm out and forward, the hand turned in before its mouth, its two fingers
+		const k = s > 0 ? 1.12 : 0.96, claw = ( pts, from, to ) => tube( A, pts.map( ( [ x, y, z, r, e ] ) => [ s * x, y, z, r * k, e ] ), sides, PART.CHITIN, ( i, t ) => [ 0.3, from + ( to - from ) * t ] );
+		claw( [ [ 0.3, - 0.05, 0.17, 0.045 ], [ 0.43, - 0.03, 0.27, 0.058 ], [ 0.56, 0, 0.36, 0.062 ], [ 0.62, 0.005, 0.42, 0.045 ] ], 2, 2.3 );
+		claw( [ [ 0.62, 0.005, 0.4, 0.05 ], [ 0.61, 0, 0.47, 0.07 ], [ 0.54, - 0.005, 0.54, 0.052 ] ], 2.3, 2.4 );
+		claw( [ [ 0.56, - 0.005, 0.52, 0.05 ], [ 0.49, - 0.01, 0.585, 0.09 ], [ 0.4, - 0.015, 0.645, 0.095 ], [ 0.32, - 0.03, 0.685, 0.066 ] ], 2.4, 2.65 );
+		claw( [ [ 0.34, - 0.045, 0.67, 0.056 ], [ 0.23, - 0.065, 0.71, 0.036 ], [ 0.12, - 0.05, 0.725, 0.006 ] ], 2.65, 2.99 );
+		claw( [ [ 0.33, 0.012, 0.69, 0.05 ], [ 0.22, 0.025, 0.735, 0.036 ], [ 0.115, - 0.03, 0.735, 0.006 ] ], 2.65, 2.99 );
+		if ( ! L ) tube( A, [ [ s * 0.135, 0.02, 0.29, 0.012 ], [ s * 0.16, 0.035, 0.325, 0.017 ], [ s * 0.17, 0.038, 0.345, 0.004 ] ], 6, PART.CHITIN, () => [ 0.2, 9.6 ] );
+		CRAB_LEGS.forEach( ( [ zb, zt, out ], n ) => {
+
+			const at = ( t, y, r ) => [ s * lerp( 0.36, out, t ), y, lerp( zb, zt, t ), r, 1.5 ], pts = [ at( 0, - 0.05, 0.034 ), at( 0.2, 0.03, 0.042 ), at( 0.44, 0.115, 0.036 ), at( 0.53, 0.105, 0.026 ), at( 0.74, - 0.02, 0.027 ), at( 0.8, - 0.05, 0.017 ), at( 1, - 0.21, 0.003 ) ];
+			tube( A, L > 1 ? [ pts[ 0 ], pts[ 2 ], pts[ 4 ], pts[ 6 ] ] : pts, L > 1 ? 3 : L ? 4 : 7, PART.LEG, ( i, t, a ) => [ t, n * 2 + ( s > 0 ? 1 : 0 ) + ( a === undefined ? 0.5 : Math.cos( a ) * 0.45 + 0.5 ) ] );
+
+		} );
 
 	}
 

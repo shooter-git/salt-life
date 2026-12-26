@@ -1,4 +1,5 @@
 import { BOTTOMS } from '../../game/Traps.js';
+import { GROUNDS } from '../../game/Crab.js';
 import { FT, feet } from '../../game/Units.js';
 
 // (M22) The lobster boat's sounder in its bottom mode: the ground she's run over, what it's made of and how it lies, for finding where to
@@ -88,7 +89,7 @@ export function changes( columns ) {
 }
 
 // what's said of the ground: its name and how good it is, the prompt's own words (Traps.BOTTOMS)
-export const groundSaid = ( id ) => `${ BOTTOMS[ id ].name }: ${ BOTTOMS[ id ].say }`;
+export const groundSaid = ( id ) => `${ NAMES[ id ].name }: ${ NAMES[ id ].say }`;
 
 // how each looks (px at the dash screen's 334 tall): tone, its colour on the ribbon and its name; hard 0..1, how bright its return; thick;
 // rough, how it breaks up its edge; over, what stands on it and how high
@@ -100,7 +101,16 @@ export const GROUND = {
 	sand: { short: 'SAND', tone: '#8fa9bd', hard: 0.35, thick: 4, rough: 0 },
 	mud: { short: 'MUD', tone: '#8d7a6c', hard: 0.15, thick: 5, rough: 0 },
 	coral: { short: 'LIVE CORAL', tone: '#ff6a6a', hard: 1, thick: 20, rough: 4, over: 'jag', high: 30 },
+	// ((M22) and the drop-off's, on the crab boat's (Crab.GROUNDS): mud swallows her ping, bare rock throws it back)
+	'crab-shallow': { short: 'SHELF', tone: '#8fa9bd', hard: 0.4, thick: 5, rough: 1 },
+	'crab-mud': { short: 'SOFT MUD', tone: '#e2b25a', hard: 0.12, thick: 4, rough: 0 },
+	'crab-broken': { short: 'MUD, RUBBLE', tone: '#b9a27c', hard: 0.45, thick: 9, rough: 3 },
+	'crab-rock': { short: 'BARE ROCK', tone: '#ff9d5c', hard: 1, thick: 18, rough: 5 },
+	'crab-steep': { short: 'ROCK WALL', tone: '#ff6a6a', hard: 1, thick: 24, rough: 9 },
+	'crab-deep': { short: 'THE DEEP', tone: '#6d8296', hard: 0.15, thick: 4, rough: 0 },
 };
+const NAMES = { ...BOTTOMS };
+for ( const k in GROUNDS ) NAMES[ `crab-${ k }` ] = GROUNDS[ k ];
 
 // 0..1 for a column's number: its own for good, so what's drawn runs along with the bottom
 const hash = ( n, k ) => {
@@ -211,13 +221,13 @@ export function drawBottom( g, [ x, y, w, h ], log, now = null ) {
 	const wide = Math.max( 92 * k, g.measureText( deep ).width + 22 * k );
 	if ( now ) {
 
-		const B = BOTTOMS[ now.id ];
+		const B = NAMES[ now.id ];
 		g.fillStyle = GROUND[ now.id ].tone;
 		g.font = `700 ${ 23 * k }px ${ FONT }`;
 		g.fillText( B.name[ 0 ].toUpperCase() + B.name.slice( 1 ), x + wide, y + 19 * k );
 		g.fillStyle = 'rgba(232,244,255,0.85)';
 		g.font = `600 ${ 17 * k }px ${ FONT }`;
-		g.fillText( B.say, x + wide, y + 42 * k );
+		g.fillText( now.say || B.say, x + wide, y + 42 * k );
 
 	}
 
