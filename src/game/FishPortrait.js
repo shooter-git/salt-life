@@ -39,7 +39,9 @@ const FADE_IN = 0.42; // s: the world dims and blurs as the card comes up
 // body length ahead of it: its share of the stage, and moved this far toward its tail, of its length)
 const LOBSTER_VIEW = { roll: 0.8, fill: 0.42, x: 0.42 };
 // (M22) a golden crab: facing away over the top of the card, its back tipped to be seen; its legs reach well past its shell's width
-const CRAB_VIEW = { roll: 0, fill: 0.42, x: 0, turn: new Quaternion().setFromAxisAngle( new Vector3( 1, 0, 0 ), 0.95 ).multiply( new Quaternion().setFromAxisAngle( new Vector3( 0, 1, 0 ), - Math.PI / 2 ) ) };
+// (tall, y: its claws reach further up than its legs do down, and it's half as high as it's wide, so on a wide, low stage it's fitted by its
+// height, and sits lower: they were cut off)
+const CRAB_VIEW = { roll: 0, fill: 0.42, tall: 0.92, x: 0, y: - 0.11, turn: new Quaternion().setFromAxisAngle( new Vector3( 1, 0, 0 ), 0.95 ).multiply( new Quaternion().setFromAxisAngle( new Vector3( 0, 1, 0 ), - Math.PI / 2 ) ) };
 
 const _q = new Quaternion(), _q2 = new Quaternion(), _a = new Vector3(), _size = new Vector2(), _clear = new Color();
 
@@ -350,12 +352,12 @@ export class FishPortrait {
 				_q.multiply( _q2.setFromAxisAngle( _a.set( 1, 0, 0 ), p.roll + ( lob ? lob.roll : 0 ) ) );
 				if ( lob && lob.turn ) _q.multiply( lob.turn );
 				m.quaternion.copy( _q );
-				m.position.set( ( p.x + ( lob ? lob.x : 0 ) ) * L, p.y * L, 0 );
+				m.position.set( ( p.x + ( lob ? lob.x : 0 ) ) * L, ( p.y + ( lob && lob.y || 0 ) ) * L, 0 );
 				m.scale.setScalar( L );
 
 			} );
 
-			this._aim( L, box.width / box.height, lob ? lob.fill : undefined );
+			this._aim( L, box.width / box.height, lob ? Math.min( lob.fill, ( lob.tall || Infinity ) * box.height / box.width ) : undefined );
 			const x = box.left - cv.left, y = cv.bottom - box.bottom, T = this.target;
 			if ( T ) {
 
