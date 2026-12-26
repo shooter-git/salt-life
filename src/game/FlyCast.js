@@ -1,3 +1,4 @@
+import { flyShare } from './rigs/RodMotion.js';
 import { Vector3 } from '../engine/index.js';
 import { G } from '../core/Globals.js';
 import { BAITS } from './Bait.js';
@@ -43,7 +44,7 @@ export const FLY = {
 	sets: { tarpon: 2 }, setMore: 0.8, // strip-sets a bony mouth wants, and the s it gives you for the next
 	worked: 4, idle: 0.15, // a fly left still more than this long draws the bites at this pace
 	elev: { back: 1.7, fwd: 0.95, follow: 0.45, shot: 0.22, fished: 0.05 }, // the rod's elevation over the view: its stops, after, and the tip kept low stripping
-	bend: { back: 0.08, fwd: - 0.14 }, // the blank loaded through each stroke
+	bend: { back: 0.12, fwd: - 0.2 }, // the blank loaded through each stroke, at its stop
 };
 
 export const strokeTime = ( L ) => FLY.stroke + 2 * L / FLY.speed;
@@ -364,10 +365,12 @@ export class FlyCast {
 	// the rod's elevation and its load at this moment of the stroke
 	_pose( stroke, t, T ) {
 
-		const s = smooth( t / FLY.stroke ), E = FLY.elev;
-		if ( stroke < 0 ) return { elev: this._e0 + ( E.back - this._e0 ) * s + 0.08 * Math.max( 0, t - FLY.stroke ) / Math.max( 0.1, T - FLY.stroke ), bend: t < FLY.stroke ? FLY.bend.back : 0 };
+		// ((M22) speeding up all the way to its stop, and loaded deeper as it does (its line's pull on it), let go as it stops: it eased
+		// off from half way, loaded from the start, and was coming straight again before it had stopped)
+		const u = t / FLY.stroke, s = flyShare( u ), E = FLY.elev;
+		if ( stroke < 0 ) return { elev: this._e0 + ( E.back - this._e0 ) * s + 0.08 * Math.max( 0, t - FLY.stroke ) / Math.max( 0.1, T - FLY.stroke ), bend: u < 1 ? FLY.bend.back * u : 0 };
 		const after = smooth( ( t - FLY.stroke ) / Math.max( 0.1, T - FLY.stroke ) );
-		return { elev: E.back + 0.08 + ( E.fwd - E.back - 0.08 ) * s + ( ( this.shot ? E.shot : E.follow ) - E.fwd ) * after, bend: t < FLY.stroke ? FLY.bend.fwd : 0 };
+		return { elev: E.back + 0.08 + ( E.fwd - E.back - 0.08 ) * s + ( ( this.shot ? E.shot : E.follow ) - E.fwd ) * after, bend: u < 1 ? FLY.bend.fwd * u : 0 };
 
 	}
 
@@ -409,7 +412,7 @@ export class FlyCast {
 		const fwd = this.stroke > 0, D = FLY.loop.good;
 		_w.copy( this.dir ).multiplyScalar( this.stroke );
 		const r = ( FLY.speed / 2 ) * Math.max( 0, this.t - FLY.stroke );
-		loopShape( this.pts, rod.tip, _w, this.L, r, D, fwd ? FLY.rise.fwd : FLY.rise.back );
+		loopShape( this.pts, rod.lineTip, _w, this.L, r, D, fwd ? FLY.rise.fwd : FLY.rise.back );
 		rod.bobber.copy( this.pts[ 12 ] );
 		this._draw();
 
@@ -423,7 +426,7 @@ export class FlyCast {
 		rod.flyPose = this._pose( 1, Math.min( this.t, this.T + 1 ), Math.max( this.T, FLY.stroke + 2 * S.L1 / FLY.speed ) );
 		const r = ( FLY.speed / 2 ) * Math.max( 0, this.t - FLY.stroke ), L = S.L0 + ( S.L1 - S.L0 ) * Math.min( 1, r / S.L1 );
 		if ( r >= S.L1 ) S.lay = Math.min( 1, S.lay + dt / FLY.laid );
-		loopShape( this.pts, rod.tip, S.u, L, r, S.D, FLY.rise.fwd * ( 1 - S.lay ), S.lay, rod.waterY );
+		loopShape( this.pts, rod.lineTip, S.u, L, r, S.D, FLY.rise.fwd * ( 1 - S.lay ), S.lay, rod.waterY );
 		rod.bobber.copy( this.pts[ 12 ] );
 		this._draw();
 		if ( S.lay >= 1 ) this._land();

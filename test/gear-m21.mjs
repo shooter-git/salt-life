@@ -219,11 +219,8 @@ ok( gearModel( 2, 2 ) === gearModel( 2, 2 ) && hasModel( 2, 2 ) && ! hasModel( 7
 	for ( const g of [ { rod: 0, reel: 0, line: 0 }, { rod: 2, reel: 1, line: 2 }, { rod: 2, reel: 2, line: 2 }, { rod: 3, reel: 4, line: 4 } ] ) {
 
 		rod.setGear( { castM: 22, reelSpeed: 1.1, spoolM: 180, model: g } );
-		rod.pose.elev = 0.46;
-		rod.pose.side = 0.22;
-		rod.pose.hand.set( 0.15, - 0.05, - 0.45 );
-		rod.t = 0;
-		rod.bend = rod.bendVel = 0;
+		Object.assign( rod.motion.p, { e: 0.46, s: 0.22, x: 0.15, y: - 0.05, z: - 0.45 } );
+		Object.assign( rod.motion.b, { x: 0, z: 0, vx: 0, vz: 0 } );
 		rod.update( 0, { visible: true } );
 		tips.push( { tip: rod.tip.clone(), line: rod.lineTip.clone(), top: rod.big } );
 
