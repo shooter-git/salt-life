@@ -884,10 +884,34 @@ export class SoundScape {
 
 	}
 
+	// ((M22) what it strikes told apart: steel rings (an iron sheet's landing, sped up till it's a hull's plate struck, the bail's click
+	// at its front), rock cracks (a step on rock under the click), the bottom takes it (a step in sand, slowed), a fish it goes into
+	// thuds and one it glances off ticks, and one that tears off snaps the line slack)
+	spearReady() {
+
+		this.rodReady();
+		for ( const n of [ 'sheet_land', 'step_rock', 'step_sand' ] ) this._want( n );
+
+	}
+
 	spearHit( what ) {
 
-		if ( what === 'fish' ) this._shot( 'plop', 'spear', this.under, MIX.spearThud, 0.55 + Math.random() * 0.1 );
-		else this._shot( 'bail_click', 'spear', this.under, MIX.spearClank, 0.62 + Math.random() * 0.08 );
+		const r = Math.random();
+		if ( what === 'fish' ) this._shot( 'plop', 'spear', this.under, MIX.spearThud, 0.55 + r * 0.1 );
+		else if ( what === 'steel' ) {
+
+			this._shot( 'sheet_land', 'spear', this.under, MIX.spearClank + 2, 1.7 + r * 0.25, 0, r < 0.5 ? 0 : 1 );
+			this._shot( 'bail_click', 'spear', this.under, MIX.spearClank - 1, 0.55 + r * 0.06 );
+
+		} else if ( what === 'sand' ) this._shot( 'step_sand', 'spear', this.under, MIX.spearClank - 3, 0.62 + r * 0.08 );
+		else if ( what === 'glance' ) this._shot( 'bail_click', 'spear', this.under, MIX.spearClank - 5, 0.95 + r * 0.1 );
+		else if ( what === 'tore' ) this._shot( 'line_snap', 'spear', this.near, MIX.spearShot - 7, 0.8 + r * 0.08 );
+		else {
+
+			this._shot( 'step_rock', 'spear', this.under, MIX.spearClank, 0.85 + r * 0.1 );
+			this._shot( 'bail_click', 'spear', this.under, MIX.spearClank - 2, 0.62 + r * 0.08 );
+
+		}
 
 	}
 
@@ -1269,17 +1293,29 @@ export class SoundScape {
 		const info = BANK[ bank ];
 		const buf = this._want( bank );
 		if ( ! buf || ! info ) return null;
-		const n = info.slices.length;
+		// ((M22) a bed (one long loop, no slices: a band drawn back is the line's creak) gives a piece of itself, eased in and out. It
+		// had none to give, and threw: each band drawn was silent and cost its frame)
+		const slices = info.slices || [ [ 0.1, Math.min( 0.75, buf.duration - 0.2 ) ] ], lufs = info.slices ? info.lufs : [ info.lufs ];
+		const n = slices.length;
 		let i = pick >= 0 && pick < n ? pick : Math.floor( Math.random() * n );
 		if ( pick < 0 && n > 1 && i === this._last[ bank ] ) i = ( i + 1 + Math.floor( Math.random() * ( n - 1 ) ) ) % n;
 		this._last[ bank ] = i;
-		const [ start, dur ] = info.slices[ i ];
+		const [ start, dur ] = slices[ i ];
 		const c = this.ctx, t = Math.max( c.currentTime + 0.005, at );
 		const src = c.createBufferSource();
 		src.buffer = buf;
 		src.playbackRate.value = rate;
 		const g = c.createGain();
-		g.gain.value = dB( clamp( targetLufs - info.lufs[ i ], - 80, 24 ) ) * ( buf.numberOfChannels === 1 && ! whole ? MONO : 1 );
+		const level = g.gain.value = dB( clamp( targetLufs - lufs[ i ], - 80, 24 ) ) * ( buf.numberOfChannels === 1 && ! whole ? MONO : 1 );
+		if ( ! info.slices ) {
+
+			g.gain.setValueAtTime( 0.0001, t );
+			g.gain.linearRampToValueAtTime( level, t + 0.06 );
+			g.gain.setValueAtTime( level, t + dur / rate - 0.12 );
+			g.gain.linearRampToValueAtTime( 0.0001, t + dur / rate );
+
+		}
+
 		src.connect( g ).connect( dest );
 		src.start( t, start, dur );
 

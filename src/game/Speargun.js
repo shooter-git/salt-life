@@ -316,7 +316,7 @@ export class Speargun {
 
 		this.equipped = on;
 		if ( on && this.state === 'stowed' ) this.setState( this.load[ 0 ] >= 1 ? 'loaded' : 'empty' );
-		if ( on && this.audio && this.audio.rodReady ) this.audio.rodReady();
+		if ( on && this.audio && this.audio.spearReady ) this.audio.spearReady();
 		if ( ! on ) {
 
 			// the line comes in and the shaft goes back in the gun
@@ -515,12 +515,14 @@ export class Speargun {
 
 	// ---- per frame. env: { visible, groundAt( x, z ) (the seabed, the reef, the pier's decks: m),
 	// colliders (the piles), waterY (the surface over the diver), pierce( a, b ) (the shaft moved from
-	// a to b: true if it went into a fish, the game having struck it) }
-	update( dt, { visible = true, groundAt = null, colliders = null, waterY = 0, pierce = null, waterAt = null } = {} ) {
+	// a to b: true if it went into a fish, the game having struck it), (M22) steel (the wreck's, near her: WreckSteel),
+	// struck( what ) (what a miss ended in: 'ground', 'pile', 'steel', 'line' or null, slowed to nothing) }
+	update( dt, { visible = true, groundAt = null, colliders = null, waterY = 0, pierce = null, waterAt = null, steel = null, struck = null } = {} ) {
 
 		// (held back from the load's first frames, as the rod is: App.prepareLate)
 		if ( this.holdBack ) visible = false;
 		if ( ! this.gear ) return;
+		this.struck = struck;
 		this.t += dt;
 		const cam = this.camera, lay = this.lay;
 
@@ -585,7 +587,7 @@ export class Speargun {
 
 		} else {
 
-			this.stepShaft( dt, groundAt, colliders, waterY, pierce );
+			this.stepShaft( dt, groundAt, colliders, waterY, pierce, steel );
 			this.shaftWorld( this.shaftMesh.matrix );
 
 		}
@@ -654,7 +656,7 @@ export class Speargun {
 	}
 
 	// the shaft out of the gun: flying, in a fish, spent, hauled back in
-	stepShaft( dt, groundAt, colliders, waterY, pierce ) {
+	stepShaft( dt, groundAt, colliders, waterY, pierce, steel = null ) {
 
 		const g = this.gear, L = g.shaftM, v = this.vel;
 		// (the shot's first frame keeps fire()'s longer first stretch)
@@ -679,14 +681,19 @@ export class Speargun {
 					// what it meets first along this step: a fish (the game strikes it: 'stuck'), the
 					// bottom or the reef (it buries its tip there), a pile
 					const gt = groundAt ? groundHit( this.prevTip, this.tip, groundAt ) : Infinity;
-					const ct = colliders ? colliders.segmentHit( this.prevTip, this.tip ) : Infinity;
-					const stop = Math.min( gt, ct );
+					const ct = colliders ? colliders.segmentHit( this.prevTip, this.tip, steel ? 'wreck' : null ) : Infinity;
+					// ((M22) or the wreck's own steel; as it leaves the gun, from your eye on: the barrel's a metre long, and held
+					// up to a plate it's through it)
+					let st = steel ? steel.hit( this.prevTip, this.tip ) : Infinity;
+					if ( steel && this.t <= dt && steel.hit( this.camera.position, this.prevTip ) < 1 ) st = 0;
+					const stop = Math.min( gt, ct, st );
 					const end = stop < 1 ? _w.lerpVectors( this.prevTip, this.tip, stop ) : this.tip;
 					if ( pierce && pierce( this.prevTip, end ) ) break;
 					if ( stop < 1 ) {
 
 						this.tip.copy( end );
-						if ( gt <= ct ) {
+						if ( st <= gt && st <= ct ) this.spend( 'steel' );
+						else if ( gt <= ct ) {
 
 							this.tip.addScaledVector( this.dir, 0.04 );
 							this.stuck = true;
@@ -816,7 +823,8 @@ export class Speargun {
 
 		this.vel.set( 0, 0, 0 );
 		this.setState( 'spent' );
-		if ( what && what !== 'line' && this.audio && this.audio.spearHit ) this.audio.spearHit( what, this.tip );
+		if ( this.struck ) this.struck( what );
+		else if ( what && what !== 'line' && this.audio && this.audio.spearHit ) this.audio.spearHit( what, this.tip );
 
 	}
 

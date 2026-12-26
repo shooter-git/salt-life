@@ -30,6 +30,7 @@ export const slopePace = ( grade ) => Math.max( SCRAMBLE, Math.exp( - 3.5 * ( Ma
 const EYE = 1.62;
 const SWIM_EYE = EYE * 0.1; // eyes above the body's float point while swimming
 const RADIUS = 0.3;
+const STEEL_R = 0.32; // (M22) m kept clear of the wreck's steel: past the view's near plane, and more than the gaps between her frames let through
 const HEIGHT = 1.75;
 // water depth (mean level over the feet) where you start swimming / find your feet again
 const SWIM_DEPTH = 1.35;
@@ -72,7 +73,8 @@ const GASP = 3; // s at the surface after a blackout before you can dive again
 const _v = new THREE.Vector3();
 const _shoreAt = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
-const _fwd = new THREE.Vector3();
+const _fwd = new THREE.Vector3(), _head = new THREE.Vector3(), _s0 = new THREE.Vector3(), _s1 = new THREE.Vector3();
+const SWIM_BODY = [ SWIM_EYE ], WALK_BODY = [ 1.55, 0.95, 0.4 ]; // (M22) m over the feet: where a swimmer and a wader meet the wreck's steel
 const _right = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _e = new THREE.Euler( 0, 0, 0, 'YXZ' );
@@ -114,6 +116,7 @@ export class Player {
 		this.anchorWork = false;
 		this.rideOffer = null; // { name, boat, text }: someone's boat you're next to, aboard it (together/Together.js; text: (M17) her ladder's)
 		this.reef = reef;
+		this.steel = null; // ((M22) set by App: () => the wreck's steel, near her (world/wreck/WreckSteel.js), or null)
 		this.audio = audio;
 
 		this.mode = 'walk';
@@ -224,6 +227,31 @@ export class Player {
 		// ((M15) on a sea cave's roof: its ground's cut to its floor)
 		if ( this.rocks ) g = Math.max( g, this.rocks.roofAt( x, z, maxY ) );
 		return g;
+
+	}
+
+	// (M22) out of the wreck's steel, as it's drawn: a ball about the head at each height over p (m), from where the first was
+	// (from) to where it is now, never through a plate between the two. Her boxes stand in till her steel's here
+	offSteel( S, p, from, heights ) {
+
+		const h0 = heights[ 0 ], moved = _s0.set( p.x, p.y + h0, p.z );
+		const t = S.hit( from, moved );
+		if ( t < 1 ) moved.lerpVectors( from, moved, Math.max( 0, t - 0.05 / Math.max( 0.05, from.distanceTo( moved ) ) ) );
+		let hit = S.push( moved, STEEL_R ) || t < 1;
+		for ( let k = 1; k < heights.length; k ++ ) {
+
+			_s1.set( moved.x, moved.y + heights[ k ] - h0, moved.z );
+			if ( ! S.push( _s1, STEEL_R ) ) continue;
+			hit = true;
+			moved.set( _s1.x, _s1.y - heights[ k ] + h0, _s1.z );
+
+		}
+
+		if ( ! hit ) return false;
+		// (squeezed between two plates, or pushed off one through another: back where you were)
+		if ( S.hit( from, moved ) < 1 ) moved.copy( from );
+		p.set( moved.x, moved.y - h0, moved.z );
+		return true;
 
 	}
 
@@ -457,7 +485,9 @@ export class Player {
 		const p = this.position;
 		const old = p.clone();
 		p.addScaledVector( this.velocity, dt );
-		this.colliders.resolveCapsule( p, RADIUS, HEIGHT, 0.4 );
+		const steel = this.steel && this.steel();
+		if ( steel && G.seaLevel.value - p.y > 0.2 ) this.offSteel( steel, p, _head.copy( old ).setY( old.y + WALK_BODY[ 0 ] ), WALK_BODY );
+		this.colliders.resolveCapsule( p, RADIUS, HEIGHT, 0.4, steel ? 'wreck' : null );
 		const g = this.groundAt( p.x, p.z, p.y + 0.45 );
 		if ( p.y <= g ) {
 
@@ -535,6 +565,7 @@ export class Player {
 		const inp = this.input;
 		const p = this.position;
 		const surfaceY = this.waterH;
+		_head.set( p.x, p.y + SWIM_BODY[ 0 ], p.z ); // ((M22) where it was: offSteel)
 		// look-relative movement (diving follows the view)
 		_fwd.set( 0, 0, - 1 ).applyEuler( _e.set( this.pitch, this.yaw, 0 ) );
 		_right.set( - Math.cos( this.yaw ), 0, Math.sin( this.yaw ) ).negate();
@@ -603,7 +634,10 @@ export class Player {
 		}
 
 		p.y = Math.min( p.y, surfaceY + 0.05 );
-		this.colliders.resolveCapsule( p, RADIUS, 1.0, 0 );
+		// ((M22) not while you're blacked out: floating up, a deck over you would hold you down for good)
+		const steel = this.steel && this.steel();
+		if ( steel && this.blackout !== 1 ) this.offSteel( steel, p, _head, SWIM_BODY );
+		this.colliders.resolveCapsule( p, RADIUS, 1.0, 0, steel ? 'wreck' : null );
 		const g = this.groundAt( p.x, p.z, p.y + 0.3 );
 		if ( p.y < g + 0.25 ) p.y = g + 0.25;
 

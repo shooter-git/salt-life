@@ -66,12 +66,13 @@ export class Colliders {
 	}
 
 	// Push a vertical capsule (feet at pos.y) out of solid geometry. Returns true if collided.
-	resolveCapsule( pos, radius, height, stepHeight = 0.35 ) {
+	// ((M22) pass: a tag whose boxes don't count: the wreck's, for a swimmer who meets her steel itself)
+	resolveCapsule( pos, radius, height, stepHeight = 0.35, pass = null ) {
 
 		let hit = false;
 		for ( const b of this.boxes ) {
 
-			if ( ! b.solid ) continue;
+			if ( ! b.solid || pass && b.tag === pass ) continue;
 			if ( pos.y + height < b.bottom || pos.y + stepHeight > b.top ) continue;
 			if ( Math.abs( pos.x - b.center.x ) > b.radius + radius || Math.abs( pos.z - b.center.z ) > b.radius + radius ) continue;
 			const [ lx, lz ] = this._toLocal( b, pos.x, pos.z );
@@ -121,13 +122,14 @@ export class Colliders {
 
 	// (Salt Life) The segment a -> b against the solid boxes and the cylinders (the pier's piles): the
 	// share of the way along it where it first meets one (0 .. 1), or Infinity. For the speargun's shaft.
-	segmentHit( a, b ) {
+	// ((M22) pass: as resolveCapsule's)
+	segmentHit( a, b, pass = null ) {
 
 		const d = this._v.subVectors( b, a );
 		const len = d.length();
 		if ( len < 1e-6 ) return Infinity;
 		d.divideScalar( len );
-		let best = this.raycast( a, d, len );
+		let best = this.raycast( a, d, len, pass );
 		for ( const c of this.cylinders ) {
 
 			const ox = a.x - c.x, oz = a.z - c.z;
@@ -147,12 +149,12 @@ export class Colliders {
 	}
 
 	// Segment/ray against boxes (XZ-plane rotated) for camera occlusion; returns distance or Infinity.
-	raycast( origin, dir, maxDist ) {
+	raycast( origin, dir, maxDist, pass = null ) {
 
 		let best = maxDist;
 		for ( const b of this.boxes ) {
 
-			if ( ! b.solid ) continue;
+			if ( ! b.solid || pass && b.tag === pass ) continue;
 			const ox = origin.x - b.center.x, oz = origin.z - b.center.z, oy = origin.y - b.center.y;
 			const lox = ox * b.cos - oz * b.sin, loz = ox * b.sin + oz * b.cos;
 			const ldx = dir.x * b.cos - dir.z * b.sin, ldz = dir.x * b.sin + dir.z * b.cos;

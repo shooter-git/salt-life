@@ -4,8 +4,11 @@ import { mulberry32, Noise2D, smoothstep } from '../../util/Noise.js';
 import * as Geo from './ReefGeometry.js';
 import { SURFACE, packColor } from './ReefSurfaces.js';
 import { ROW } from './KindBatch.js';
-import { inWreck } from '../wreck/WreckPlan.js';
+import { clearOfWreck, outward } from '../wreck/WreckPlan.js';
+import { holeAt } from '../wreck/WreckHoles.js';
 import { wreckGeometries } from '../Wreck.js';
+import { packSteel } from '../wreck/WreckSteel.js';
+import { wreckDebris } from '../wreck/WreckDebris.js';
 
 // Caribbean fringing reef around WORLD.reef, 1.5 - 12 m deep.
 //
@@ -37,7 +40,7 @@ export const REEF_SITES = {
 	bay: { center: WORLD.reef.center, radius: WORLD.reef.radius, swell: [ WORLD.swellDir.x, WORLD.swellDir.y ], seed: 20260923, noise: [ 4242, 977 ], heads: 42, bay: true },
 	north: { center: WORLD.northReef.center, radius: WORLD.northReef.radius, swell: [ 0.35, 0.94 ], seed: 20261029, noise: [ 5151, 1303 ], heads: 60, bay: false,
 		// (nothing grows through the wreck's hull: wreck/WreckPlan.js)
-		clear: ( x, z, r ) => inWreck( x, z, r + 0.3 ), wreck: true },
+		clear: clearOfWreck, wreck: true },
 };
 export const CELL = 8; // culling cell (m)
 export const RANGE = 45; // underwater draw distance (m): beyond ~40 m the water leaves < 10% contrast
@@ -572,7 +575,7 @@ export class ReefLayout {
 		let sy = t.sy[ 0 ] + ( t.sy[ 1 ] - t.sy[ 0 ] ) * rng();
 		let s = s0;
 		const foot = model.radius * s * 0.8;
-		if ( this.site.clear && ! this._onWreck && this.site.clear( x, z, foot ) ) return false;
+		if ( this.site.clear && this.site.clear( x, z, foot ) ) return false;
 		if ( this.occupied( layer, x, z, foot, allow ) ) return false;
 
 		// settle on the seabed or on the structures below
@@ -1108,52 +1111,22 @@ export class ReefLayout {
 
 	}
 
-	// (M15) The wreck on the windward reef (world/Wreck.js): its faces that look up, under the sea, stamped into
-	// the height field (its decks and its holds' floors and its fallen plates: ground the swimmer and the fish
-	// stand on), and what's grown on it over the years settled on them, as on a wreck decades down: sponges
-	// (tube, rope, vase, barrel), sea fans, rods and whips, small coral heads and fire coral, urchins and
-	// anemones; thicker where it's deeper and out of the surge, none in the surf over its bow
+	// (M15) What's grown on the wreck on the windward reef (world/Wreck.js) over the years, as on a wreck decades down: sponges
+	// (tube, rope, vase, barrel, elephant ear), sea fans, rods and whips, small coral heads and fire coral, urchins and
+	// anemones; thicker where it's deeper and out of the surge, none in the surf over its bow. (M22) Settled on her steel
+	// itself, not on a height field of it (which was solid all the way down: a spear stopped in the water under her decks, and
+	// nobody could swim in her): most on what faces up and along her edges, a few standing off her sides, none over a hole.
+	// Her steel's packed here for what meets it (wreck/WreckSteel.js)
 	placeWreck( rng, stats ) {
 
-		const geos = wreckGeometries(), hf = this.hf, W = this.hfW, H = this.hfH, c = HF_CELL, x0 = this.hx0, z0 = this.hz0;
-		for ( const g of Object.values( geos ) ) {
-
-			const P = g.attributes.position.array, idx = g.index.array, M = g.attributes.aMeta.array;
-			for ( let t = 0; t < idx.length; t += 3 ) {
-
-				const a = idx[ t ], b = idx[ t + 1 ], d = idx[ t + 2 ];
-				// (plating only, not its thin members: a beam or a rail isn't ground)
-				if ( M[ a * 2 ] > 2.5 ) continue;
-				const ax = P[ a * 3 ], ay = P[ a * 3 + 1 ], az = P[ a * 3 + 2 ], bx = P[ b * 3 ], by = P[ b * 3 + 1 ], bz = P[ b * 3 + 2 ], dx = P[ d * 3 ], dy = P[ d * 3 + 1 ], dz = P[ d * 3 + 2 ];
-				if ( Math.max( ay, by, dy ) > - 0.8 ) continue;
-				// (looking up: its normal's y, either way round: the plating's two-sided)
-				const ux = bx - ax, uy = by - ay, uz = bz - az, vx = dx - ax, vy = dy - ay, vz = dz - az;
-				const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-				if ( Math.abs( ny ) < 0.6 * Math.hypot( nx, ny, nz ) ) continue;
-				const i0 = Math.max( 0, Math.floor( ( Math.min( ax, bx, dx ) - x0 ) / c ) ), i1 = Math.min( W - 1, Math.floor( ( Math.max( ax, bx, dx ) - x0 ) / c ) );
-				const j0 = Math.max( 0, Math.floor( ( Math.min( az, bz, dz ) - z0 ) / c ) ), j1 = Math.min( H - 1, Math.floor( ( Math.max( az, bz, dz ) - z0 ) / c ) );
-				const det = ( bz - dz ) * ( ax - dx ) + ( dx - bx ) * ( az - dz );
-				if ( Math.abs( det ) < 1e-9 ) continue;
-				for ( let j = j0; j <= j1; j ++ ) for ( let i = i0; i <= i1; i ++ ) {
-
-					const px = x0 + ( i + 0.5 ) * c, pz = z0 + ( j + 0.5 ) * c;
-					const l1 = ( ( bz - dz ) * ( px - dx ) + ( dx - bx ) * ( pz - dz ) ) / det, l2 = ( ( dz - az ) * ( px - dx ) + ( ax - dx ) * ( pz - dz ) ) / det, l3 = 1 - l1 - l2;
-					if ( l1 < - 1e-4 || l2 < - 1e-4 || l3 < - 1e-4 ) continue;
-					const y = l1 * ay + l2 * by + l3 * dy, k = j * W + i;
-					if ( y > hf[ k ] ) hf[ k ] = y;
-
-				}
-
-			}
-
-			g.dispose();
-
-		}
-
-		// what grows on it: a pick by depth (the shallow, surged parts sparser, in tougher kinds)
-		const T = this.terrain, step = 0.5;
-		const deep = [ [ 'tube', 3 ], [ 'rope', 2.5 ], [ 'vase', 1.2 ], [ 'barrel', 0.5 ], [ 'fan', 2 ], [ 'rod', 1.6 ], [ 'whip', 1 ], [ 'starlet', 1.6 ], [ 'brain', 0.7 ], [ 'urchin', 1 ], [ 'anemone', 0.6 ], [ 'ear', 0.8 ] ];
-		const shallow = [ [ 'fire', 2.5 ], [ 'starlet', 2 ], [ 'urchin', 2 ], [ 'rope', 1 ], [ 'fan', 1 ], [ 'anemone', 0.8 ] ];
+		const parts = Object.values( wreckGeometries() ).map( ( g ) => ( { position: g.attributes.position.array, index: g.index.array, uv: g.attributes.uv.array, meta: g.attributes.aMeta.array } ) );
+		const debris = this.debris = wreckDebris( ( x, z ) => this.groundAt( x, z ) );
+		parts.push( debris );
+		this.steel = packSteel( parts );
+		// a pick by depth and by which way it faces (the shallow, surged parts sparser, in tougher kinds)
+		const deep = [ [ 'tube', 3 ], [ 'rope', 2.5 ], [ 'vase', 1.4 ], [ 'barrel', 0.5 ], [ 'fan', 2.4 ], [ 'rod', 1.6 ], [ 'whip', 0.8 ], [ 'starlet', 1.4 ], [ 'brain', 0.6 ], [ 'urchin', 1 ], [ 'anemone', 0.6 ], [ 'ear', 1 ] ];
+		const shallow = [ [ 'fire', 2.5 ], [ 'starlet', 2 ], [ 'urchin', 1.5 ], [ 'rope', 1 ], [ 'fan', 1.4 ], [ 'anemone', 0.8 ] ];
+		const sides = [ [ 'fan', 2.4 ], [ 'rope', 2 ], [ 'ear', 1.6 ], [ 'rod', 1 ], [ 'starlet', 1 ], [ 'anemone', 0.7 ], [ 'whip', 0.6 ] ];
 		const pick = ( list ) => {
 
 			let tot = 0;
@@ -1163,24 +1136,85 @@ export class ReefLayout {
 			return list[ 0 ][ 0 ];
 
 		};
-		this._onWreck = true;
-		let n = 0;
-		for ( let z = this.z0; z < this.z1; z += step ) for ( let x = this.x0; x < this.x1; x += step ) {
+		const N = new THREE.Vector3(), near = new Map();
+		// (is there one within r of it already? By half metres)
+		const crowded = ( x, y, z, r ) => {
 
-			const px = x + ( rng() - 0.5 ) * step, pz = z + ( rng() - 0.5 ) * step;
-			if ( ! inWreck( px, pz, 0 ) ) continue;
-			const top = this.structureAt( px, pz );
-			// (on the wreck: its stamped decks over the reef, under the sea, past the surge)
-			if ( ! ( top > T.heightAt( px, pz ) + 0.4 ) || top > - 1.6 ) continue;
-			const depth = - top, dens = 0.55 * smoothstep( 1.6, 4.5, depth ) + 0.15;
-			if ( rng() > dens ) continue;
-			const name = pick( depth > 3.5 ? deep : shallow );
-			if ( TYPES[ name ] && this.place( name, px, pz, rng, { layer: name === 'urchin' || name === 'anemone' ? 2 : 1, allow: 0.35 } ) ) n ++;
+			const i = Math.floor( x * 2 ), j = Math.floor( y * 2 ), k = Math.floor( z * 2 );
+			for ( let a = - 1; a <= 1; a ++ ) for ( let b = - 1; b <= 1; b ++ ) for ( let c = - 1; c <= 1; c ++ ) for ( const q of near.get( ( ( i + a ) * 4099 + j + b ) * 4099 + k + c ) || [] ) if ( Math.hypot( q[ 0 ] - x, q[ 1 ] - y, q[ 2 ] - z ) < r ) return true;
+			return false;
+
+		};
+		let n = 0;
+		for ( const g of parts ) {
+
+			const P = g.position, I = g.index, M = g.meta;
+			for ( let t = 0; t < I.length; t += 3 ) {
+
+				const [ a, b, d ] = [ I[ t ], I[ t + 1 ], I[ t + 2 ] ];
+				if ( Math.min( P[ a * 3 + 1 ], P[ b * 3 + 1 ], P[ d * 3 + 1 ] ) > - 1.5 ) continue;
+				const ux = P[ b * 3 ] - P[ a * 3 ], uy = P[ b * 3 + 1 ] - P[ a * 3 + 1 ], uz = P[ b * 3 + 2 ] - P[ a * 3 + 2 ];
+				const vx = P[ d * 3 ] - P[ a * 3 ], vy = P[ d * 3 + 1 ] - P[ a * 3 + 1 ], vz = P[ d * 3 + 2 ] - P[ a * 3 + 2 ];
+				N.set( uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx );
+				const area = N.length() / 2, solid = M[ a * 3 ] > 2.5;
+				if ( area < 1e-5 ) continue;
+				N.normalize();
+				if ( N.y < 0 ) N.negate(); // (the plating's two-sided)
+				// how many it'd have: its area, how far up it faces (its thin members only where they do: rails and beams are its edges),
+				// how deep it is
+				const up = smoothstep( 0.35, 0.8, N.y ), dens = ( solid ? 1.1 * up : 1.5 * up + 0.3 * ( 1 - up ) ) * ( 0.3 + 0.7 * smoothstep( 1.6, 5, - P[ a * 3 + 1 ] ) );
+				let k = area * dens;
+				for ( k = Math.floor( k ) + ( rng() < k % 1 ? 1 : 0 ); k > 0; k -- ) {
+
+					let u = rng(), v = rng();
+					if ( u + v > 1 ) {
+
+						u = 1 - u;
+						v = 1 - v;
+
+					}
+
+					const w = 1 - u - v, x = P[ a * 3 ] + ux * u + vx * v, y = P[ a * 3 + 1 ] + uy * u + vy * v, z = P[ a * 3 + 2 ] + uz * u + vz * v;
+					if ( y > - 1.5 ) continue;
+					const at = ( A, q, c ) => A[ a * q + c ] * w + A[ b * q + c ] * u + A[ d * q + c ] * v;
+					if ( holeAt( at( g.uv, 2, 0 ), at( g.uv, 2, 1 ), M[ a * 3 ], at( M, 3, 1 ), at( M, 3, 2 ), y ) > 0.05 ) continue;
+					const name = pick( up < 0.5 ? sides : y < - 3.5 ? deep : shallow ), small = solid || up < 0.5 ? 0.75 : 1;
+					if ( crowded( x, y, z, 0.42 * small ) ) continue;
+					// (out from the plating it's on, on the side the sea's on: up, or away from her middle)
+					if ( up < 0.5 && ! outward( x, y, z, N ) ) N.negate();
+					if ( ! this.placeOn( name, x, y, z, N, rng, small, up < 0.5 ? 0.62 : 0.3 ) ) continue;
+					const key = ( Math.floor( x * 2 ) * 4099 + Math.floor( y * 2 ) ) * 4099 + Math.floor( z * 2 );
+					if ( ! near.has( key ) ) near.set( key, [] );
+					near.get( key ).push( [ x, y, z ] );
+					n ++;
+
+				}
+
+			}
 
 		}
 
-		this._onWreck = false;
 		stats.wreck = n;
+
+	}
+
+	// (M22) One of `name` on a surface at x, y, z facing N, `lean` of the way from straight up to square to it, `size` times as big
+	placeOn( name, x, y, z, N, rng, size = 1, lean = 0.3 ) {
+
+		const t = TYPES[ name ], models = this.models[ t.model ], model = models[ Math.floor( rng() * models.length ) ];
+		const s = ( t.scale[ 0 ] + ( t.scale[ 1 ] - t.scale[ 0 ] ) * Math.pow( rng(), 1.3 ) ) * size, sxz = t.sxz[ 0 ] + ( t.sxz[ 1 ] - t.sxz[ 0 ] ) * rng(), sy = t.sy[ 0 ] + ( t.sy[ 1 ] - t.sy[ 0 ] ) * rng();
+		if ( y + model.top * s * sy > MAX_TOP ) return false;
+		_v.copy( _up ).lerp( N, lean ).normalize();
+		_q.setFromUnitVectors( _up, _v );
+		_q2.setFromAxisAngle( _up, t.fan ? Math.atan2( this.swell.x, this.swell.y ) + ( rng() - 0.5 ) * 0.7 : rng() * TAU );
+		_q.multiply( _q2 );
+		const sink = 0.02 + t.sink * model.top * s * sy;
+		this.items[ MODELS[ t.model ].soft ? 'soft' : 'hard' ].push( {
+			name, model, x: x - _v.x * sink, y: y - _v.y * sink, z: z - _v.z * sink, s, sx: sxz, sy, sz: 1 / sxz, q: _q.clone(), wreck: true,
+			c1: packColor( hexColor( t.c1[ Math.floor( rng() * t.c1.length ) ], rng, t.warm ?? 0.5 ) ), c2: packColor( hexColor( t.c2[ Math.floor( rng() * t.c2.length ) ], rng, t.warm ?? 0.5 ) ),
+			seed: rng(), flex: t.flex ? t.flex * ( 0.8 + rng() * 0.4 ) : - ( t.warp ?? 0 ) * ( 0.6 + rng() * 0.8 ), radius: model.radius * s * Math.max( sxz, 1 / sxz, sy ),
+		} );
+		return true;
 
 	}
 
@@ -1369,6 +1403,7 @@ export class ReefLayout {
 			batches, cells: this.cellList, extent: this.extent, anchors: this.anchors,
 			hf: { data: this.hf, x0: this.hx0, z0: this.hz0, w: this.hfW, h: this.hfH },
 			counts: this.counts, timings: this.timings,
+			steel: this.steel || null, debris: this.debris || null, // ((M22) the wreck's: wreck/WreckSteel.js, WreckDebris.js)
 		};
 
 	}
@@ -1387,6 +1422,7 @@ export function reefTransferables( data ) {
 	}
 
 	for ( const c of data.cells ) list.add( c.hard.buffer ).add( c.soft.buffer );
+	for ( const q of [ data.steel, data.debris ] ) if ( q ) for ( const a of Object.values( q ) ) list.add( a.buffer );
 	return [ ...list ];
 
 }

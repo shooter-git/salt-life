@@ -69,6 +69,7 @@ import { wreckSpots } from './world/wreck/WreckPlan.js';
 import { ReefLayout } from './world/reef/ReefLayout.js';
 import { FishSchools } from './world/Fish.js';
 import { fishModelsAsync } from './world/fish/FishModelsAsync.js';
+import { Puffs } from './fx/Puffs.js';
 import { MarineSnow } from './fx/MarineSnow.js';
 import { Whale } from './world/marine/Whale.js';
 import { Spray } from './fx/Spray.js';
@@ -999,6 +1000,7 @@ export class App {
 
 			this.fish.viewHeight = this.renderer.domElement.height;
 			this.fish.lit = lampsLit( this.settings.timeOfDay ); // (Salt Life: the tarpon gather under the pier's lamps)
+			this.fish.islandT = islandTime( this.settings.day, this.settings.timeOfDay ); // ((M22) the tide's flow, at the wreck)
 			this.fish.hour = this.settings.timeOfDay; // (Salt Life: the lobsters come out after dark)
 			this.fish.setSurf( this.shore.surf ); // (M10: the breakers, and the runners in them; (M12) both swells')
 			this.fish.update( dt, this.camera.position );
@@ -1006,6 +1008,7 @@ export class App {
 
 		}
 		if ( this.snow ) this.snow.update( this.camera, under, this.renderer.domElement.height, this.localLights && this.localLights.flashlight );
+		if ( this.puffs ) this.puffs.update( dt, this.camera, under, this.localLights && this.localLights.flashlight );
 		this.vegetation.update( dt, this.camera );
 		if ( this.wildlife ) {
 
@@ -1375,6 +1378,15 @@ export class App {
 		this._heldNet = null;
 		this._heldWeather = null;
 		this._heldLandmarks = null;
+		// ((M22) the puff a shaft throws up where it strikes: fx/Puffs.js)
+		const puffs = new Puffs();
+		roots.push( puffs.mesh );
+		show.push( () => {
+
+			this.scene.add( puffs.mesh );
+			this.puffs = puffs;
+
+		} );
 		for ( const root of roots ) await r.compileAsync( root, this.camera, this.scene );
 		await this.useNewPrograms();
 		for ( const f of show ) f();
@@ -1646,8 +1658,16 @@ export class App {
 
 		} };
 		this.player.reef = reefs;
+		this.player.steel = () => this.steel;
 		await this.pause();
 		await this.fishSwim();
+
+	}
+
+	// (M22) the wreck's steel, as it's drawn (world/wreck/WreckSteel.js): it comes with the windward reef, and goes with it on low
+	get steel() {
+
+		return this.northReef ? this.northReef.steel : null;
 
 	}
 
@@ -1665,6 +1685,10 @@ export class App {
 				reef.shadowsFrom( this.sky.sun );
 				this.northReef = reef;
 				this.reefs.list.push( reef );
+				// ((M22) and what lies about the wreck, on it)
+				if ( this.wreck && reef.debris ) this.wreck.setDebris( reef.debris );
+				reef.debris = null;
+				if ( this.wreck ) releaseGeometries( this.wreck.group );
 
 			}, ( e ) => {
 
@@ -1679,6 +1703,7 @@ export class App {
 			this.reefs.list = this.reefs.list.filter( ( r ) => r !== this.northReef );
 			this.northReef.dispose();
 			this.northReef = null;
+			if ( this.wreck ) this.wreck.setDebris( null );
 
 		}
 

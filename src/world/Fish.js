@@ -2,6 +2,9 @@ import * as THREE from '../engine/index.js';
 import { mulberry32 } from '../util/Noise.js';
 import { KindBatch } from './reef/KindBatch.js';
 import { WORLD } from './WorldLayout.js';
+import { offHull } from './wreck/WreckPlan.js';
+import { startRoute, stepRoute } from './wreck/WreckLife.js';
+import { tideState } from '../game/IslandClock.js';
 import { SPECIES } from './fish/FishSpecies.js';
 import { createSwimMaterial } from './fish/FishMaterial.js';
 import { bandFade } from '../materials/LODFade.js';
@@ -261,6 +264,9 @@ class Group {
 		this.holding = 0; // (Salt Life) its fish held (on a shaft, in a cast net's purse): drawn wherever they are
 		this.pathIndex = 0;
 		this.pathDir = 1;
+		this.route = null; // ((M22) the wreck's own: which of its ways (wreck/WreckLife.js); way: where they are on it)
+		this.way = null;
+		this.byWreck = false; // ((M22) the windward reef's: kept out of the wreck's hull)
 
 	}
 
@@ -364,6 +370,7 @@ export class FishSchools {
 		this.raids = new Map();
 		this.hour = 12;
 		for ( const g of this.groups ) this.initGroup( g );
+		this.islandT = 0; // ((M22) the island's time, h (the app sets it): the tide's flow, which the wreck's fish hold their heads to)
 		this.batch = null; // (setModels)
 		this.viewHeight = 1267; // (the app sets the canvas' height)
 		this._frame = 0;
@@ -712,7 +719,7 @@ export class FishSchools {
 		// bigger than the bay's (zone.big: their lengths), and its hogfish, yellowtail, parrotfish and
 		// barracuda; jacks, a cubera or two, an eagle ray and a reef shark along its drop-off; its lobsters. (Placed
 		// last: everyone else keeps their places)
-		const N = this.north;
+		const N = this.north, from = this.groups.length;
 		if ( ! N ) return;
 		const nr = { x: N.center.x, z: N.center.z, r: N.radius * 0.75, anchors: N.anchors };
 		const big = ( zone, k = 1.3 ) => ( { ...zone, big: k } );
@@ -767,14 +774,26 @@ export class FishSchools {
 		if ( ! N.wreck || ! N.wreck.length ) return;
 		const wx = N.wreck.reduce( ( a, p ) => a + p[ 0 ], 0 ) / N.wreck.length, wzc = N.wreck.reduce( ( a, p ) => a + p[ 1 ], 0 ) / N.wreck.length;
 		const wz = { x: wx, z: wzc, r: 26, anchors: N.wreck };
-		place( 'goliathGrouper', 1, { ...wz, band: [ 3, 14 ] }, true );
-		for ( let i = 0; i < 2; i ++ ) place( 'blackGrouper', 1, big( wz ), true );
-		for ( const c of [ 4, 3 ] ) place( 'muttonSnapper', c, big( wz ), true );
-		for ( const c of [ 10, 8 ] ) place( 'graySnapper', c, big( wz, 1.2 ), true );
+		// ((M22) each group on a way of its own round her and through her: wreck/WreckLife.js. The rest keep station about her)
+		const live = ( name, count, route, zone ) => {
+
+			const g = this.addGroup( name, count, { ...zone, x: wx, z: wzc, r: 26, band: BEHAVIOUR[ name ].band } );
+			g.route = route;
+
+		};
+		live( 'goliathGrouper', 1, 'deep', wz );
+		live( 'blackGrouper', 1, 'hold', big( wz ) );
+		live( 'blackGrouper', 1, 'engine', big( wz ) );
+		live( 'muttonSnapper', 4, 'round', big( wz ) );
+		live( 'muttonSnapper', 3, 'engine', big( wz ) );
+		live( 'graySnapper', 10, 'hatch', big( wz, 1.2 ) );
+		live( 'graySnapper', 8, 'bow', big( wz, 1.2 ) );
 		place( 'barracuda', 1, big( wz, 1.25 ) );
 		place( 'jack', 8, wz );
 		place( 'sergeant', 14, { ...wz, band: [ 0.8, 4 ] }, true );
 		place( 'silverside', 160, wz );
+		// ((M22) everything of the windward reef's keeps out of her hull)
+		for ( const g of this.groups.slice( from ) ) g.byWreck = true;
 
 	}
 
@@ -1520,6 +1539,7 @@ export class FishSchools {
 			g.goal.copy( s[ 0 ] );
 			[ , g.timer, g.alarm, g.ball, g.rest, g.breath, g.jumpTimer ] = s;
 			g.center.copy( g.home );
+			if ( g.route ) startRoute( this, g );
 
 		} );
 
@@ -1649,6 +1669,20 @@ export class FishSchools {
 		}
 
 		g.radius = Math.sqrt( r2 ) + 2;
+		if ( g.way ) {
+
+			// ((M22) the wreck's own, on their ways round her and through her)
+			if ( ( this._floodT = ( this._floodT || 0 ) - dt ) <= 0 ) {
+
+				this._floodT = 5;
+				this._flood = tideState( this.islandT ).flood;
+
+			}
+
+			return stepRoute( this, g, dt, player, { flee: sp.flee * this.wary * ( 1 + 0.8 * g.spooked / SPOOKED ), flood: this._flood, fright: SPOOKED } );
+
+		}
+
 		if ( sp.mode === 'bait' ) return this.stepBait( g, dt, player );
 		if ( sp.mode === 'lobster' ) return this.stepLobster( g, dt, player );
 		if ( sp.mode === 'escort' || sp.mode === 'remora' ) {
@@ -2114,6 +2148,19 @@ export class FishSchools {
 
 				ny = bottom;
 				if ( vy < 0 ) vy = 0;
+
+			}
+
+			// ((M22) round the wreck, not through her: wreck/WreckPlan.js)
+			if ( g.byWreck && offHull( nx, ny, nz, 0.12 + L * 0.2, _off ) ) {
+
+				const ox = _off[ 0 ] - nx, oy = _off[ 1 ] - ny, oz = _off[ 2 ] - nz, o2 = ox * ox + oy * oy + oz * oz || 1, into = Math.min( 0, ( vx * ox + vy * oy + vz * oz ) / o2 );
+				vx -= ox * into;
+				vy -= oy * into;
+				vz -= oz * into;
+				nx = _off[ 0 ];
+				ny = _off[ 1 ];
+				nz = _off[ 2 ];
 
 			}
 
@@ -3627,7 +3674,7 @@ export class FishSchools {
 
 }
 
-const _o3 = [ 0, 0, 0 ], _d3 = [ 0, 0, 0 ];
+const _o3 = [ 0, 0, 0 ], _d3 = [ 0, 0, 0 ], _off = [ 0, 0, 0 ];
 
 // (Salt Life) WARY at the diver's speed (m/s): how far the fish notice them, as a share of their flee
 // distance; (M11) nearer in murky water (murk 0..1: MURK_WARY of it at the murkiest)
