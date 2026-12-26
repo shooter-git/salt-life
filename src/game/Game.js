@@ -777,7 +777,7 @@ export class Game {
 				// with the HUD the fish is shown on the full-screen catch card (studio portrait), not on
 				// the line; without it (headless, or no portrait) it hangs on the line
 				const portrait = this.hud && this.hud.portrait && this.hud.portrait.live;
-				if ( ! L.card || ! portrait ) this.display.show( L.species, L.kg, m, yaw, dt );
+				if ( ! L.card || ! portrait ) this.display.show( L.species, L.kg, m, yaw, dt, !! L.legend );
 				else if ( this.display.shown ) this.display.hide();
 				if ( ! L.card && rod.t > 2.8 ) this.endLanding();
 

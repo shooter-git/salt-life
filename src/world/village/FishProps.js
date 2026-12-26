@@ -3,6 +3,7 @@ import { SPECIES, SKIN } from '../fish/FishSpecies.js';
 import { fishGeometry, splitFishGeometry, section, PART } from '../fish/FishGeometry.js';
 import { crabGeometry, lobsterGeometry as spinyLobster } from '../fish/CreatureGeometry.js';
 import { createPropMaterial } from '../fish/FishMaterial.js';
+import { ORDINARY } from '../fish/LegendLooks.js';
 
 // Fish as village props: whole fish lying on ice or hanging from the stall, split salted fish on
 // the drying racks, a fish cut in two on a cleaning table, plus the crushed ice, banana leaves and
@@ -417,7 +418,7 @@ export class FishProps {
 		const b = bendPoint( a[ 0 ], a[ 1 ], a[ 2 ], curl, sag, new THREE.Vector3() ).multiplyScalar( L ).applyQuaternion( _q );
 		_p.sub( b );
 		this.items.push( {
-			kind, species, L, position: _p.clone(), q: _q.clone(), seed: o.seed ?? 0.5,
+			kind, species, L, position: _p.clone(), q: _q.clone(), seed: o.seed ?? 0.5, legend: !! o.legend, // ((M22) legend: its seed's a legend's, LegendLooks.seedOf)
 			curl, sag, tail, wet: o.wet ?? 1, dried: o.dried ?? 0, blood: o.blood ?? 0,
 		} );
 
@@ -612,7 +613,7 @@ export class FishProps {
 				const P = g.attributes.position, D = g.attributes.aData;
 				rest.set( [ P.getX( i ), P.getY( i ), P.getZ( i ) ], v * 3 );
 				data.set( [ D.getX( i ), D.getY( i ), D.getZ( i ), D.getW( i ) ], v * 4 );
-				fish.set( [ SPECIES[ it.species ].pattern, it.seed % 1, it.L, it.wet * ( 1 - it.dried ) ], v * 4 );
+				fish.set( [ SPECIES[ it.species ].pattern, it.legend ? it.seed : Math.min( ORDINARY, it.seed % 1 ), it.L, it.wet * ( 1 - it.dried ) ], v * 4 );
 
 			}, true );
 			geo.setAttribute( 'aRest', new THREE.BufferAttribute( rest, 3 ) );
