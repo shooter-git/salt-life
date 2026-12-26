@@ -11,6 +11,13 @@ Salt Life is [Tidewater](https://github.com/dgreenheck/tidewater) rebuilt as an 
 `src/main.js` connects to All the Spaces (`connect()` from `@allthespaces/portal`), then hands the portal to `App`, which it loads alongside (`import()`: most of the download). On its own (`pnpm dev`, GitHub Pages) there's no veil from the app, so `src/ui/LoadingVeil.js` puts one up at once, follows the same stages and lifts at the start; it also picks the device's tier, as All the Spaces would:
 
 1. `App.init(progress)` builds the island behind the loading veil, reporting each stage (`portal.progress`, and a `performance.mark('load: …')` for profiles).
+
+   (M22) With a graphics card ([load-time.md](load-time.md)):
+   - **Shaders are asked for as their part's made** (`App.askForShaders`, `askForShadows`, `PostChain.ask`, `VillageTextures.ask`, `LeafAtlas.ask`, `Environment.ahead`), and the driver makes them in the background while the processor goes on. Nothing waits for one until the end (`programsReady`), and the load's first frame only places things (`App._placing`): drawing it made every program one after another. What's asked for early has to be written as it'll be drawn: lit and wet (`lightUp`), with the sky's reflections there (`Environment.ahead`), and on high for the post chain's buffer (`compileForTheChain`). One that isn't is made twice. To check: count `linkProgram`'s calls, and compare the sources of any two of a name.
+   - **What isn't in your hands or falling** (`holdForLater`: the rod, the guns, the net, the weather's when it's dry) is asked for last and not waited for; `prepareLate` puts it in.
+   - **In workers, from the moment the village stands**: the plants (`Vegetation.place`), the shore's field (`ShoreWorker`), the overhangs' shapes (`terrain/OverhangsAsync.js`); each falls back to the page. All to the bit what the page makes. So the order's the sea, the boat, the rocks, the game, the reef and its fish alongside the plants, the animals, the debris.
+   - **Marks**: every stage and part is a `performance.mark` (`load: …`, `part: …`).
+
 2. `portal.ready()`, then `App.start()`.
 3. After the start, `App` brings in the things a person doesn't need at once, one after another:
    - the plants, where the device draws on its CPU;

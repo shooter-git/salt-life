@@ -17,6 +17,7 @@ import { CoverMap, COVER, surroundings } from './world/Cover.js';
 import { RockCover } from './world/RockCover.js';
 import { Terrain } from './world/Terrain.js';
 import { Rocks } from './world/Rocks.js';
+import { overhangsMade } from './world/terrain/OverhangsAsync.js';
 import { LeafAtlas } from './world/vegetation/LeafTextures.js';
 import { Vegetation } from './world/Vegetation.js';
 import { BOATS, loadBoat } from './world/boat/Boats.js';
@@ -427,7 +428,7 @@ export class App {
 		// (and the shore's waves' field solved in another)
 		const shoreSolved = this.cpuGL ? null : this.solveShoreField( swell, TIDE_FIELDS[ 0 ], false, sampledGround( this.terrainData, shoreRes ), true );
 		// (and the rocks' overhangs' shapes in a third)
-		const overhangs = this.cpuGL ? null : Rocks.overhangs( this.terrainData, { lazyCaves: tier === 'low' } );
+		const overhangs = this.cpuGL ? null : overhangsMade( this.terrainData, Rocks.overhangSites( { lazyCaves: tier === 'low' } ) );
 		const placed = this.cpuGL ? null : Vegetation.place( { terrain: this.terrainData, village: this.village, tier } );
 		this.askForShaders();
 		this.terrain = new Terrain( { scene, terrainData: this.terrainData, tier } );
@@ -440,7 +441,7 @@ export class App {
 		const rocksAndPlants = async () => {
 
 			// boulders, blocks, talus and outcrops (shaded like the ground's rock)
-			this.rocks = new Rocks( { scene, terrain: this.terrain, colliders: this.colliders, village: this.village, castShadow: tier !== 'low', lite: tier === 'low', lazyCaves: tier === 'low', coarseCaves: this.cpuGL, made: await overhangs } );
+			this.rocks = new Rocks( { scene, terrain: this.terrain, colliders: this.colliders, village: this.village, castShadow: tier !== 'low', lite: tier === 'low', lazyCaves: tier === 'low', coarseCaves: this.cpuGL, made: await overhangs, make: overhangsMade } );
 			part( 'rocks' );
 			this.askForShaders();
 			this.vegetation = new Vegetation( { scene, terrain: this.terrainData, ground: this.terrain, renderer, tier, village: this.village, rocks: this.rocks, smallBakes: this.cpuGL, bakeSlot: () => this.frameSlot(), coverage: ! this.cpuGL, leafAtlas, placed } );

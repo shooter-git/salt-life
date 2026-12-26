@@ -1,5 +1,3 @@
-import { classicWorker } from '../core/ClassicWorker.js';
-import OverhangWorker from './terrain/OverhangWorker.js?worker&inline';
 import * as THREE from '../engine/index.js';
 import { Noise2D, mulberry32, smoothstep as sstep } from '../util/Noise.js';
 import { WORLD } from './WorldLayout.js';
@@ -47,55 +45,21 @@ const afterFrame = () => new Promise( ( resolve ) => typeof requestAnimationFram
 
 export class Rocks {
 
-	// (M22) The overhangs' and the sea caves' first shapes, two thirds of what the rocks take to make, made in a worker while the page
-	// makes the ground's maps -> a promise for the constructor's `made` (null: to be made on the page). The ground as it is now
-	static overhangs( terrain, options ) {
+	// (M22) the overhangs' and the sea caves' first shapes, two thirds of what the rocks take to make, for a worker to make while the
+	// page makes the ground's maps (terrain/OverhangsAsync.js) and the constructor to be given as `made`
+	static overhangSites( options ) {
 
-		return Rocks.overhangsMade( terrain, overhangSites( options ) );
-
-	}
-
-	// sites: [ { site, opts } ], as buildOverhang takes them
-	static overhangsMade( terrain, sites ) {
-
-		return new Promise( ( resolve, reject ) => {
-
-			const worker = classicWorker( OverhangWorker ), T = terrain;
-			worker.onmessage = ( e ) => {
-
-				worker.terminate();
-				if ( e.data.error ) reject( new Error( e.data.error ) );
-				else resolve( e.data.made );
-
-			};
-
-			worker.onerror = ( e ) => {
-
-				worker.terminate();
-				reject( e );
-
-			};
-
-			worker.postMessage( { sites, ground: { res: T.res, texel: T.texel, origin: T.origin, size: T.size, heights: T.heights } } );
-
-		} ).catch( ( e ) => {
-
-			console.warn( 'Rocks: the overhangs made on the page (no worker)', e && e.message );
-			return null;
-
-		} );
+		return overhangSites( options );
 
 	}
 
-	// terrain: the Terrain (its maps and detail texture shade the rocks like the ground's rock).
-	// castShadow: the near LOD (rocks within ~60-80 m) casts shadow-map shadows; far rocks never do.
 	// lite: the low tier's cheaper surface (no triplanar detail).
 	// lazyCaves: (M15) the low tier: the overhangs' and the sea caves' near shapes (and the caves' light) made only once
 	// you're near one (overhangsNear): the caves are on the far side of the island from where you start, some 20 MB of
 	// the 150 of script memory it's allowed, and more while they're made.
 	// coarseCaves: (M15) a device that draws on its CPU: every overhang's far shape twice as coarse too, an eighth of
 	// the cells to make in the load.
-	constructor( { scene, terrain, village = null, colliders = null, seed = 4242, castShadow = true, lite = false, lazyCaves = false, coarseCaves = false, made = null } ) {
+	constructor( { scene, terrain, village = null, colliders = null, seed = 4242, castShadow = true, lite = false, lazyCaves = false, coarseCaves = false, made = null, make = null } ) {
 
 		this.scene = scene;
 		this.terrain = terrain;
@@ -120,10 +84,10 @@ export class Rocks {
 		// ((M14) and the overhangs to shelter under, placed by hand (terrain/Overhangs.js): made coarse now
 		// (their far shape, and from it what's in the way of standing under them), their near shape after the
 		// start (refineOverhangs); the scattered rocks where they stand taken away, the rest as they were)
-		// ((M22) made: Rocks.overhangs', their shapes made in a worker already)
+		// ((M22) made: their shapes, made in a worker already)
 		this.overhangs = overhangSites( { lazyCaves, coarseCaves } ).map( ( { site, opts }, k ) => buildOverhang( site, this.terrainData, { ...opts, made: made && made[ k ] } ) );
 		this.lazyCaves = lazyCaves;
-		this.inWorker = !! made && ! lazyCaves; // ((M22) and their near shapes too: refineOverhangs)
+		this.make = made && ! lazyCaves ? make : null; // ((M22) what makes their near shapes too, off the page: refineOverhangs)
 		this.instances = this.instances.filter( ( r ) => ! this.overhangs.some( ( o ) => this._crowds( o, r ) ) );
 		// ((M15) nor on the way over to the north beach: terrain/NorthTrail.js)
 		this.instances = this.instances.filter( ( r ) => ! trailClears( r.x, r.z, r.size * 0.5 ) );
@@ -224,7 +188,7 @@ export class Rocks {
 	async refineOverhangs( { slice = afterFrame, budget = SLICE_MS } = {} ) {
 
 		// ((M22) with a graphics card all of them in a worker, and only put together here)
-		const made = this.inWorker ? await Rocks.overhangsMade( this.terrainData, this.overhangs.map( ( o ) => ( { site: o.site, opts: { cell: this._nearCell, light: o.light || null } } ) ) ) : null;
+		const made = this.make ? await this.make( this.terrainData, this.overhangs.map( ( o ) => ( { site: o.site, opts: { cell: this._nearCell, light: o.light || null } } ) ) ) : null;
 		for ( let k = 0; k < this.overhangs.length; k ++ ) {
 
 			const o = this.overhangs[ k ];

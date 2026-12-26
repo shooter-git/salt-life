@@ -1,7 +1,7 @@
 import { TerrainData } from '../TerrainData.js';
 import { overhangData, overhangTransfer } from './Overhangs.js';
 
-// (M22) Makes the overhangs' and the sea caves' first shapes off the page's thread as the island loads (Rocks.overhangs)
+// (M22) Makes the overhangs' and the sea caves' first shapes off the page's thread as the island loads (OverhangsAsync.js)
 self.onmessage = ( e ) => {
 
 	try {
