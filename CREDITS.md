@@ -65,7 +65,10 @@ idle, talk, wave and shrug animations from the [Microsoft Rocketbox Avatar Libra
 `tools/characters/` (textures resized, animations retargeted and baked). The other players
 (`player-m1.glb`, `player-m2.glb`, `player-f1.glb`, `player-f2.glb`) are avatars `Male_Adult_01`,
 `Sports_Male_04`, `Female_Party_01` and `Female_Adult_17` from the same library, with its idle, walk,
-run, umbrella-holding, trolley-pushing, cheer and wave animations (`tools/characters/players.sh`). Paper: M. Gonzalez-Franco
+run, umbrella-holding, trolley-pushing, cheer and wave animations (`tools/characters/players.sh`). The villagers
+(`villager-ezra.glb`, `villager-inez.glb`, `villager-cleve.glb`, `villager-toby.glb`) are `Male_Adult_05`, `Female_Adult_03`,
+`Male_Adult_12` and `Male_Child_02` from the same library, with its idle, walk, talk, wave, sitting, working and
+umbrella-holding animations (`tools/characters/villagers.sh`). Paper: M. Gonzalez-Franco
 et al., "The Rocketbox Library and the Utility of Freely Available Rigged Avatars", Frontiers in
 Virtual Reality, 2020.
 

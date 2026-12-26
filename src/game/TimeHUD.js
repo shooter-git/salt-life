@@ -1,5 +1,7 @@
 import { DAY_RATE, REST, REST_NAMES, isOpen, restTo, sunUp, timeText } from './IslandClock.js';
 import { HOURS, shutFor } from './Orders.js';
+import { FISH } from './FishTable.js';
+import { runningOn, seasonAt, seasonNews, yearDay } from './Season.js';
 import { CONDITIONS, PICK_IDS, SOUTHERLY, WEATHER_NAMES, MURKY, sideText, islandTime, forecast, surfText, swellFrom, windFrom } from './Weather.js';
 import { G } from '../core/Globals.js';
 import { knots } from './Units.js';
@@ -186,6 +188,15 @@ const hoursText = ( h ) => {
 	return m < 60 ? `${ m } min` : `${ Math.floor( m / 60 ) } h${ m % 60 ? ` ${ m % 60 } min` : '' }`;
 
 };
+
+// (M22) the panel's season (Season.js): which, its day, the month it stands for, what's running, and what the law shuts or opens soon
+function seasonLines( T ) {
+
+	const s = seasonAt( T ), run = runningOn( yearDay( T ), 3 ).map( ( k ) => FISH[ k ].name.toLowerCase() );
+	return `<p class="gm-time-sub gm-time-wx"><b>${ s.name }, day ${ s.day } of ${ s.of }</b> · the fishing as in ${ s.monthName }</p>
+			${ run.length ? `<p class="gm-time-sub">Running: ${ run.join( ', ' ) }</p>` : '' }${ seasonNews( T ).map( ( n ) => `<p class="gm-time-sub gm-time-news${ n.shut ? ' is-warn' : '' }">${ n.text }</p>` ).join( '' ) }`;
+
+}
 
 // (after M17) the panel's tide and moon (TideMoon.tideMoon's x): the tide now and the day's tides, springs or neaps, the
 // moon and tonight, what they're doing in the game now, what they do, and what the clock's marks mean. Always shown: the
@@ -495,6 +506,7 @@ export class TimeHUD {
 		const keys = d === 'touch' ? '' : d === 'gamepad' ? 'D-pad to choose, A to take it, R3 to close' : 'T or Esc to close';
 		this.menu.innerHTML = `
 			<div class="gm-time-head"><b class="gm-time-now">${ timeText( st.hour, loc ) }</b><span class="gm-time-day">Day ${ st.day }</span></div>
+			${ seasonLines( islandTime( st.day, st.hour ) ) }
 			<p class="gm-time-sub">${ stalls }</p>
 			${ wxLine ? `<p class="gm-time-sub gm-time-wx">${ wxLine }</p>${ wxSaid ? `<p class="gm-time-sub gm-time-news${ warned ? ' is-warn' : '' }">${ wxSaid }</p>` : '' }<p class="gm-time-sub">${ wxNext }</p>` : '' }
 			${ body }

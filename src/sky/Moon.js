@@ -3,7 +3,7 @@ import { moonAt, TIDE_EPOCH, TIDE_LON } from '../game/IslandClock.js';
 // (M17) The moon in the island's sky (docs/m17/moon.md): where it stands, which way it's lit and how much, the size of
 // its disc, and the light it gives on the island, from the island's time (IslandClock.moonAt: its phase and distance,
 // the same numbers the tide turns on) and the sky's own sun (Sky.sunDirectionFromTime: the island's latitude, and the
-// sun's declination, held as the island has no seasons). Pure (no three.js): the sky draws it, the turtles' hatchlings
+// sun's declination, held: the island's year ((M22) game/Season.js) is 28 days, the length of a moon, and turns the fishing, not the sky). Pure (no three.js): the sky draws it, the turtles' hatchlings
 // and the swordfish mind it, and test/moon.mjs runs it under Node, all of one moon.
 //   moonSky( T, hours, azimuth ) -> { dir, north, radius, phase, lit, alpha, elongation, distance, outside, earthshine }
 //     dir: toward it (world: +x east, +y up, +z south, as the sun's), north: its north pole's way on the sky (its face's

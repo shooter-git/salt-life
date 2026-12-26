@@ -29,6 +29,11 @@ for o in objs:
     if o.type == 'EMPTY': bpy.data.objects.remove(o, do_unlink=True)
 for a in list(bpy.data.actions): bpy.data.actions.remove(a)
 arm.name = 'Avatar'
+# ((M22) the children's skeleton is the grown-ups' under another name: Bip02)
+for b in arm.data.bones:
+    if b.name.startswith('Bip02'): b.name = 'Bip01' + b.name[5:]
+for g in mesh.vertex_groups:
+    if g.name.startswith('Bip02'): g.name = 'Bip01' + g.name[5:]
 mesh.name = 'AvatarMesh'
 
 # ---- materials: base colour, normal, ORM (G = roughness from the specular map), opacity cards
@@ -96,6 +101,13 @@ for path in anims:
     if frames:
         a, b = (int(x) for x in frames.split('-'))
         f0, f1 = max(f0, a), min(f1, b)
+    # ((M22) a child's: the clips are an adult's, so their hips' height and sway are brought to the child's size)
+    hip = lambda r: (r.matrix_world @ r.data.bones['Bip01 Pelvis'].head_local).z
+    ratio = hip(arm) / hip(a_arm)
+    if ratio < 0.9:
+        a_arm.scale = [v * ratio for v in a_arm.scale]
+        view_layer.update()
+        print('SCALED', clip, round(ratio, 3))
     cons = []
     for pb in arm.pose.bones:
         if pb.name not in a_arm.pose.bones: continue

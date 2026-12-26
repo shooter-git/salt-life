@@ -8,7 +8,7 @@ import { gltfLoader } from '@allthespaces/portal/three';
 //   loadCompressed( url, renderer ) -> the glTF, or it fails: for a card with none of the formats, a transcoder that can't run
 //     or doesn't answer, or a texture that doesn't read. (GLTFLoader alone would give the model without its textures.)
 //
-// Loaded on demand (import()): none of it's wanted before ready, nor on low.
+// Loaded on demand (import()): none of it's wanted before ready, nor on low but for the villagers ((M22) coarser, below).
 
 const FILES = {
 	'basis_transcoder.js': new URL( './basis/basis_transcoder.js', import.meta.url ).href,
@@ -70,5 +70,27 @@ export async function loadCompressed( url, renderer ) {
 		letGo();
 
 	}
+
+}
+
+// (M22) the same at half the size, before it goes up to the card: each texture without its finest level, a quarter of its memory (the
+// villagers on low). -> the glTF
+export function coarser( gltf ) {
+
+	const done = new Set();
+	gltf.scene.traverse( ( o ) => {
+
+		if ( o.isMesh ) for ( const m of [ o.material ].flat() ) for ( const k of [ 'map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap' ] ) {
+
+			const t = m[ k ];
+			if ( ! t || ! t.isCompressedTexture || done.has( t ) || t.mipmaps.length < 3 ) continue;
+			done.add( t );
+			t.mipmaps = t.mipmaps.slice( 1 );
+			t.image = { width: t.mipmaps[ 0 ].width, height: t.mipmaps[ 0 ].height };
+
+		}
+
+	} );
+	return gltf;
 
 }

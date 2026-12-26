@@ -53,7 +53,14 @@ deck hand and Pearl's boatman are two of them:
 colour, normal and hair textures in (the roughness stays at 512²) and leaving the mesh, the skin and the
 clips byte for byte as they are.
 
-Their clips: `idle_neutral_01`; `walk_neutral_01` and `run_slow_01` from `motextr_xy` (the forward
+(M22) The villagers (`game/Villagers.js`) are four more, `villager-ezra.glb` … (`Male_Adult_05`, `Female_Adult_03`,
+`Male_Adult_12`, `Male_Child_02`), one file each for every tier, small and compressed; low leaves off each texture's finest
+level (`CompressedTextures.coarser`). A child's skeleton is the grown-ups' with another name on its bones, and `convert.py`
+brings the clips, a grown-up's, down to a child's height:
+
+    tools/characters/villagers.sh [workdir]    # needs what players.sh does; ONLY=villager-toby for one
+
+The other players' clips: `idle_neutral_01`; `walk_neutral_01` and `run_slow_01` from `motextr_xy` (the forward
 motion taken out: in place, with the bob); `umbrella_idle_01` (holding a rod up in front),
 `trolley_idle` (both hands on the boat's wheel) and `cheer_01`, cut to their first seconds
 (`clip@first-last`: the holds play back and forth); `wave_01`. Blender 3.4 (Debian's) runs the glTF

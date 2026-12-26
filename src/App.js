@@ -1453,6 +1453,7 @@ export class App {
 	// there can be four of them on top of the traders; where that can't be, their 512² copy (docs/download.md)
 	async loadPersonModel( url ) {
 
+		if ( /\/villager-[^/]*$/.test( url ) ) return this.loadVillagerModel( url );
 		const small = url.replace( /\.glb$/, '-512.glb' );
 		if ( this.tier === 'low' ) return gltfLoader().loadAsync( small );
 		if ( ! /\/player-[^/]*$/.test( url ) ) return gltfLoader().loadAsync( url );
@@ -1467,6 +1468,15 @@ export class App {
 			return gltfLoader().loadAsync( small );
 
 		}
+
+	}
+
+	// (M22) a villager's: one file for every tier, compressed (tools/characters/villagers.sh). Where that can't be used, they're not
+	// seen (Folk.js). On low at half the size, the finest level of each texture left off, as there can be four of them on top of the traders
+	async loadVillagerModel( url ) {
+
+		const { loadCompressed, coarser } = await import( './core/CompressedTextures.js' ), gltf = await loadCompressed( url, this.renderer );
+		return this.tier === 'low' ? coarser( gltf ) : gltf;
 
 	}
 
