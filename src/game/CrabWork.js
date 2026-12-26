@@ -842,7 +842,7 @@ export class CrabWork {
 
 		if ( ! this.meshes && ! this._building ) this._building = import( '../world/boat/crabber/PotModel.js' ).then( ( m ) => {
 
-			this.meshes = new TrapMeshes( { ground: this.app.terrain, scene: this.app.scene, shadows: this.app.tier !== 'low', kind: m.pots() } );
+			this.meshes = new TrapMeshes( { ground: this.app.terrain, scene: this.app.scene, shadows: this.app.tier !== 'low', kind: m.pots( this.app.tier === 'low' ) } );
 
 		} );
 		return this.meshes;

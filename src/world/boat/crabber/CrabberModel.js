@@ -148,8 +148,8 @@ export class CrabberModel extends Vessel {
 		this.bowAnchor = { x: HELM.x - 0.5, z: HELM.z + 0.2, r: 0.75, y: CB.sole, windlass: true }; // (its switch, at the helm)
 		this.bunks = [ { x: 0, y: CB.foc, z: 5.3 } ];
 		this.lowCopy = [ 'boat-hull', 'boat-gelcoat', 'boat-glass' ];
-		this.nearDetail = [ 'wheel', 'throttle', 'compass', 'display', 'sheave' ];
-		this.nearDist = 45;
+		this.nearDetail = [ 'fittings', 'wheel', 'throttle', 'compass', 'display', 'sheave', 'radar' ];
+		this.nearDist = 38; // (the lobster boat's)
 
 		// ---- her work: the gear's places, and where a hand stands to each job (yaw: rad about up, 0 facing her bow)
 		this.work = { hauler: HAULER, block: BLOCK, rack: RACK, table: TABLE, hold: HOLD, bait: BAIT, launch: LAUNCH, pot: POT, stow: stowMatrix, stowed: STOW, deck: CB.deck };

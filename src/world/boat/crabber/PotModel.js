@@ -1,5 +1,5 @@
 import { Color, Vector3 } from '../../../engine/index.js';
-import { cylinder, mergePrepared, prepare, rod, torus } from '../GeoKit.js';
+import { alignY, cylinder, mergePrepared, prepare, rod, torus } from '../GeoKit.js';
 import { crabGeometry } from '../../fish/CreatureGeometry.js';
 import { tinted, wireFace } from '../TrapModel.js';
 import { POT } from './CrabberGear.js';
@@ -13,9 +13,11 @@ import { POT } from './CrabberGear.js';
 const V = ( x, y, z ) => new Vector3( x, y, z );
 const BAR = { color: 0x4a3426, rough: 0.8, pattern: 2 };
 
-export function potGeometry() {
+// (low: the phones', twenty of them on her deck: its bars open-ended, no rings to its escape gaps)
+export function potGeometry( low = false ) {
 
-	const parts = [], x = POT.L / 2, z = POT.W / 2, h = POT.H, bar = ( a, b, r = 0.0075 ) => parts.push( tinted( prepare( rod( a, b, r, 3 ), BAR ), 0 ) );
+	const open = ( a, b, r ) => cylinder( r, r, a.distanceTo( b ), 3, 1, true ).applyMatrix4( alignY( a.clone().add( b ).multiplyScalar( 0.5 ), b.clone().sub( a ) ) );
+	const parts = [], x = POT.L / 2, z = POT.W / 2, h = POT.H, bar = ( a, b, r = 0.0075 ) => parts.push( tinted( prepare( low ? open( a, b, r ) : rod( a, b, r, 3 ), BAR ), 0 ) );
 	for ( const y of [ 0.01, h ] ) {
 
 		for ( const s of [ 1, - 1 ] ) {
@@ -50,7 +52,7 @@ export function potGeometry() {
 	}
 
 	// two escape gaps in its end, and the bridle's eye
-	for ( const s of [ 1, - 1 ] ) {
+	if ( ! low ) for ( const s of [ 1, - 1 ] ) {
 
 		const g = torus( 0.058, 0.008, 3, 8 );
 		g.rotateY( Math.PI / 2 );
@@ -60,8 +62,8 @@ export function potGeometry() {
 	}
 
 	// the bait well: a plastic drum of holes with its bait in it, seen only in one that's baited
-	parts.push( tinted( prepare( cylinder( 0.08, 0.08, 0.22, 7 ).translate( 0.02, 0.125, 0 ), { color: 0xc9b9a8, rough: 0.7, pattern: 2 } ), 4 ) );
-	parts.push( tinted( prepare( cylinder( 0.084, 0.084, 0.03, 7 ).translate( 0.02, 0.245, 0 ), { color: 0x8a3a30, rough: 0.6, pattern: 2 } ), 4 ) );
+	parts.push( tinted( prepare( cylinder( 0.08, 0.08, 0.22, low ? 5 : 7 ).translate( 0.02, 0.125, 0 ), { color: 0xc9b9a8, rough: 0.7, pattern: 2 } ), 4 ) );
+	if ( ! low ) parts.push( tinted( prepare( cylinder( 0.084, 0.084, 0.03, 7 ).translate( 0.02, 0.245, 0 ), { color: 0x8a3a30, rough: 0.6, pattern: 2 } ), 4 ) );
 	return mergePrepared( parts );
 
 }
@@ -84,4 +86,4 @@ export function crabInPot() {
 }
 
 export const POT_MAX = { trap: 28, buoy: 10, lobster: 14 };
-export const pots = () => ( { trap: potGeometry(), inside: crabInPot(), max: POT_MAX, name: 'CrabPots' } );
+export const pots = ( low = false ) => ( { trap: potGeometry( low ), inside: crabInPot(), max: POT_MAX, name: 'CrabPots' } );

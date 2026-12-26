@@ -54,7 +54,18 @@ Its waves don't reach 200 m down. Nothing's lost, moved or opened; it may take t
 
 - **Worn as one that works:** in her own hull, deck and steel shaders (`CrabberMaterials`): rust down from each scupper and her hawse, the paint rubbed to primer where the pots come up, a scum line, a chalked house, the deck worn pale down the middle. They take the place of the ones another boat would have; nothing new by ready.
 - **How she goes:** 10 knots at a cruising lever, 12 flat out, one screw (`CRABBER_HANDLING`; `tools/boat-figures.mjs`, `test/turns.mjs`). 10 knots is 8 minutes to the nearest ground.
-- **Triangles:** 32,500; 14,400 and 10 draws on low (the sportfisher's low is 21,200 and 13). Moored, 4,700.
+- **Triangles:** 32,500; on low 14,400 and 10 draws (the sportfisher's low is 21,200 and 13), and 5,700 of that gone past 38 m; twenty pots 2,400 more. Moored, 4,700.
+
+  Low, frames counted from fixed spots with every boat owned and all their gear (844 x 390, triangles in thousands, and draws):
+
+  | | without her, in the kayak | with her, in the kayak | without her, in the sportfisher | in her, twenty pots |
+  |---|---|---|---|---|
+  | Pier head, to the village | 372, 77 | 377, 77 | 366, 75 | 383, 87 |
+  | Off the head, the dock and the village | 326, 68 | 327, 69 | 337, 79 | 329, 72 |
+  | Marta's yard | 292, 48 | 291, 48 | 292, 47 | 290, 47 |
+  | Offshore, both hands aboard, looking home | | | 220, 64 | 223, 70 |
+
+  The first two of those spots are past 300,000 without her: they're worse looks than the checks take.
 - 148 KB more to download: her moored look and her picture.
 
 ## Owning her
@@ -78,6 +89,7 @@ One deckhand or two, $160 a day out each, paid as one (`Mate._pay`). They're ORD
 
 - **By B at her helm:** a string set (they put the next over each 24 m as you steer), its end buoyed, a buoy hooked and the whole string brought in.
 - **By O, the orders:** `Retrieve buoy` is a string; home, offshore and a marker as on the other boats, and a string's mark is one you can send her to.
+- **On watch while you sleep:** out there it's ten times too deep to anchor, and a boat left to it drifts miles in a night. With a hand aboard one of them jogs her where she is, at 1.5 L of diesel an hour (judgement), and you wake over your string (`DaysOut.watched`).
 - **With one** it takes him half as long again to sort and twice as long to bait. **With none** it's a press for each pot, at her stern, the hauler and the table.
 - **Home by order** she comes in along a long straight in line with the finger ([test/pilot.mjs](../../test/pilot.mjs)): 15 of 16 starts in fair weather without touching anything, the other a nudge. She's 16 m on one screw with the trades across her: past 19 knots of wind he won't take her off her berth or lay her alongside, and brings her to off the pier. Going out by order her hands push her off the finger first (`Berths.approachOf`'s `fend`).
 
@@ -99,7 +111,8 @@ So she passes the lobster boat with all her pots and the long run out, and there
 ## Checked
 
 - `test/crab.mjs`: the ground over the real seabed, the rules, the catch, hurricanes, the save. `fleet`, `turns`, `moored-looks`, `wakes`, `together-aboard`, `pilot`, `bottom-scan` and `life-list` know her or the crab.
-- **Played in the browser on the graphics card**, high and low, by her own keys: bought at Marta's list, pots and hands and bait bought, baited, a string set alone with her in gear and another from the helm with two hands, hauled both ways, sorted, sold at Joe's. She was put on the ground and the days put by from outside the game: nobody's run the whole trip in one sitting.
+- **One whole trip, played in the browser on the graphics card**, 27 minutes of it: bought from Marta's list with $16,500, five pots, two hands and a tub of bait; aboard from the finger; sent to a mark down the canyon by order (she pushed off clean); a string set from the helm in 1,500 ft, "soft mud, good crab ground" on the sounder; four sleeps in her bunk, "your hands kept her where she was"; the string brought in by order under her floodlights, 64 crabs, 149 lb; home by order and made fast; Joe paid $829. The player was carried to the two counters and the finger, a mark was put on the chart, and the orders and the walk to the bunk were given by script; the shop, the helm, the setting, the sleeping and the selling were her own keys and buttons. Before it: strings set and hauled alone and with hands on high, and her decks walked, through the door and down to the bunks and back.
+- **What playing found:** a night over the string took her 9 miles off and Marta's tow took every dollar aboard. Her hands stand a watch now (above).
 - `tools/two-players/crab.mjs`: 15 checks on two real games.
 
 Judgement: the ground's reading, the soak's and the hauler's speeds, the price, the chiller's fuel, what a hurricane takes. Not checked: a real phone or gamepad; how a string feels in a gale; her cradle in the yard after a real hurricane, looked at only by its test.

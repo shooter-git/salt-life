@@ -96,6 +96,7 @@ html.is-touch .do-screen { right: auto; bottom: auto; left: var(--gm-l); top: ca
 html.is-touch .tw-root:has(.gm-panel.is-open, .gm-coach.is-on) .do-screen { display: none; }
 `;
 
+const WATCH_LH = 1.5; // (M22) L of diesel an hour, jogging into it with a hand on watch (judgement: her engine a little over idle)
 export class DaysOut {
 
 	constructor( game ) {
@@ -475,10 +476,19 @@ export class DaysOut {
 	}
 
 	// where she lies now, as Away.awayOf has it
+	// (M22) with paid hands aboard the crab boat and you with them, one stands a watch while you rest and jogs her where she is, over water
+	// too deep for any anchor, for as long as there's fuel: a quarter of a mile down is where her work is
+	get watched() {
+
+		const b = this.app.boatCtl, s = this.state.stats;
+		return !! ( ( s.hands | 0 ) > 0 && this.aboard && b && ! b.anchor && ! b.moored && ! b.hauled && this.state.fuelL > 0 );
+
+	}
+
 	_left( T ) {
 
 		const b = this.app.boatCtl;
-		return { x: b.position.x, z: b.position.z, heading: b.getYaw(), anchor: b.anchor ? { x: b.anchor.x, z: b.anchor.z } : null, moored: b.moored || !! b.beached, hauled: !! b.hauled, sock: b.sock, T }; // ((M16) drawn up on the sand, she's as fast as at the dock: App.saveBoat)
+		return { x: b.position.x, z: b.position.z, heading: b.getYaw(), anchor: b.anchor ? { x: b.anchor.x, z: b.anchor.z } : this.watched ? { x: b.position.x, z: b.position.z } : null, moored: b.moored || !! b.beached, hauled: !! b.hauled, sock: b.sock, T }; // ((M16) drawn up on the sand, she's as fast as at the dock: App.saveBoat)
 
 	}
 
@@ -548,6 +558,8 @@ export class DaysOut {
 
 		}
 
+		const watch = this.watched;
+		if ( watch ) st.burn( WATCH_LH * ( T1 - T0 ) );
 		const left = this._left( T0 ), story = awayOf( left, T1, this._env( aboard ) );
 		const paid = st.payTow( story.fee ), towed = story.tows.length > 0;
 		if ( story.wear > 0 ) {
@@ -578,6 +590,13 @@ export class DaysOut {
 		}
 
 		this.settleSoon(); // ((M19) on the sea the clock's brought, where she is now)
+		if ( watch && story.where === 'anchor' ) {
+
+			b.anchor = null;
+			story.where = 'watch';
+
+		}
+
 		if ( aboard ) this._toldAboard( story, left, woke );
 		else {
 
@@ -599,6 +618,7 @@ export class DaysOut {
 		const m = Math.hypot( story.x - left.x, story.z - left.z );
 		if ( story.where === 'adrift' && m > 50 ) said.push( `she drifted ${ m > 1400 ? `${ ( m / 1852 ).toFixed( 1 ) } miles` : feet( m ) }${ left.sock ? ' on her sock' : '' }` );
 		if ( story.where === 'anchor' ) said.push( 'she held on her anchor' );
+		if ( story.where === 'watch' ) said.push( 'your hands kept her where she was' );
 		if ( story.wear >= 0.005 ) said.push( 'she took a beating' );
 		g.toast( said.join( ' · ' ), 5600 );
 
