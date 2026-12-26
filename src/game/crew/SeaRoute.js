@@ -891,7 +891,27 @@ export function* plan( { chart, boat, from, to, water = {}, solids = {}, about =
 				lead = straights( win, boat, from, isle, clear, F, { lane: from.lane } );
 				if ( ! lead ) lead = yield* tight( win, boat, from, yield* joins( isle, clear, F, win, boat, false ) );
 				if ( lead ) start = lead.k;
-				else if ( clear[ start ] <= 0 ) return { ok: false, why: WHY.here };
+				else if ( clear[ start ] <= 0 ) {
+
+					// (hard by something and lying awkwardly, but afloat: for the nearest open water, as best he can)
+					let at = - 1, bd = 30;
+					if ( T.heightAt( from.x, from.z ) < low - boat.draught ) for ( let k = 0; k < clear.length; k ++ ) if ( F.g[ k ] < Infinity ) {
+
+						const d = Math.hypot( isle.x( k ) - from.x, isle.z( k ) - from.z );
+						if ( d < bd ) {
+
+							bd = d;
+							at = k;
+
+						}
+
+					}
+
+					if ( at < 0 ) return { ok: false, why: WHY.here };
+					start = at;
+
+				}
+
 
 			}
 
@@ -951,7 +971,7 @@ export function* plan( { chart, boat, from, to, water = {}, solids = {}, about =
 			}
 
 			const P = pulled( isle, clear, way( S, e.k ).reverse() );
-			points = [ ...first, ...( here && ! lead ? P.slice( 1 ) : P ), ...tail ];
+			points = [ ...first, ...( here && ! lead && P.length > 1 ? P.slice( 1 ) : P ), ...tail ];
 
 		}
 

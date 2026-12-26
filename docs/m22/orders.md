@@ -71,13 +71,27 @@ Cruise under orders: 6.2 m/s for the lobster boat, 10 for the sportfisher, 9.5 f
 
 | Of 28 each | Fair, 14 kt | Breezy, 21 kt | Gale, 39 kt |
 |---|---|---|---|
-| Lobster boat | 28 | 28 | 28, home to her berth |
+| Lobster boat | 28 | 28 | 27, home to her berth (one given up on, nothing hit) |
 | Sportfisher | 28 | 27 (one a 1.2 m/s nudge) | 28, to off the pier |
-| Console | 26 | 26 | 28, to off the pier |
+| Console | 26 | 27 | 28, to off the pier |
 
 `pnpm test` runs 16 of each for the first two boats, all clean, plus four each in the CPU's sea and a swimmer lying right in her way (gone round, 10 m off): 90 s. `PILOT_ALL=1` is the table.
 
 `test/crew-orders.mjs`: every reason an order's refused, the caps, and an order through every way it can end.
+
+**Played,** in the real game on a graphics card, by its keys: the lobster boat from her berth out 1.5 NM (8 min 10 s), to a mark in 51 ft, a baited trap set there, off, back to its mark (8 m off her rail, to starboard), the buoy hooked in and the trap hauled (three lobsters kept, a short put back), and home to her lines; off her berth again lying bow in; the helm taken; over her side (stopped, and her anchor down, 19 m off). The sportfisher to a mark with a fish on part way, staged as `tools/deckhand` stages one: the mate backs down on it, then carries on.
+
+**Two players** (`tools/two-players/crew.mjs orders`): none failed. **The menu and the line** at ten sizes, with an iPhone's edges (`EDGES=1 tools/ui-fit.mjs`).
+
+**Low's budgets,** by the pier with four traps: 49 draws and 177k triangles at the most with him aboard and throwing (150 and 300k allowed); about 15 of the draws are his. No program built for him or the hook. Nothing added to the download.
+
+**Not checked:** script memory in a complete check, a real phone, and a real gamepad (its buttons go through the same `Input.trap` as the wheel's).
+
+## Worth knowing
+
+- He's paid each time she leaves her berth on a new trip, as the mate always was. Home and out again the same day is another $160.
+- The crawfish's closed season holds for what he hauls: you take it out of the trap, by the same gauge. The order says it's closed.
+- Shut the game with her under way and she's kept as at anchor, where her rode reaches, not left adrift.
 
 ## The rate
 

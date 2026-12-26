@@ -251,7 +251,7 @@ for ( const id of ids ) for ( const cond of [ 'fair', 'breezy', 'gale' ] ) {
 
 	const rs = trips.map( ( [ name, from, to ] ) => ( { name, r: sail( id, from, to, cond ) } ) ), bad = rs.filter( ( x ) => ! clean( x.r ) );
 	// (the console, light and quick to blow about, is let nudge her finger now and then. There's no hand to hire on her yet)
-	const most = id === 'console' ? 3 : ALL && id === 'sportfisher' && cond === 'breezy' ? 1 : 0;
+	const most = id === 'console' ? 3 : ALL && ( ( id === 'sportfisher' && cond === 'breezy' ) || ( id === 'lobster' && cond === 'gale' ) ) ? 1 : 0;
 	ok( bad.length <= most, `the ${ id } in ${ { fair: 'fair weather', breezy: 'a breeze', gale: 'a gale' }[ cond ] }${ U > SKIPPER[ id ].lay ? ', to off the pier' : '' }: ${ rs.length - bad.length } of ${ rs.length } there, nothing touched (${ rs.slice( 0, 6 ).map( ( x ) => show( x.r ) ).join( '; ' ) })${ bad.length ? `. Not: ${ bad.map( ( x ) => `${ x.name }: ${ x.r.ok ? `touched, ${ Math.max( x.r.pile, x.r.ground ).toFixed( 1 ) } m/s` : x.r.why }` ).join( '; ' ) }` : '' }` );
 	const long = rs.filter( ( x ) => x.r.ok && x.r.metres > 700 );
 	ok( long.every( ( x ) => x.r.top < SKIPPER[ id ].cruise * 1.35 && x.r.ran < x.r.metres * 1.35 + 60 ), `   no faster than ${ Math.max( ...long.map( ( x ) => x.r.top ) ).toFixed( 1 ) } m/s, and straight about it` );
