@@ -62,7 +62,7 @@ export const LEGENDS = {
 		clue: { who: 'inez', say: 'He\'s told you about his Lamplighter. It comes {season}, love, {hours}. {Bait}, {way}. And you put it back after, or he\'ll never forgive you.' } },
 	goliathGrouper: { name: 'The Harbourmaster', kg: 150, set: 'inshore', boat: 'foot', gear: { line: 2, reel: 2 }, pays: 800,
 		line: 'It has a collection of other people\'s hooks, and takes a share of whatever\'s landed.',
-		at: { x: 50, z: 40, r: 22, say: 'in the dark under the pier\'s head' }, when: { season: [ 'summer', 'autumn' ] }, ways: [ 'bottom', 'float' ], baits: [ 'mullet', 'grunt' ], fight: { stamina: 1.3, runs: 0.9 },
+		at: { x: 53, z: 39, r: 17, say: 'in the dark under the pier\'s head' }, when: { season: [ 'summer', 'autumn' ] }, ways: [ 'bottom', 'float' ], baits: [ 'mullet', 'grunt' ], fight: { stamina: 1.3, runs: 0.9 },
 		who: 'joe', tale: 'You\'ve had a fish taken off you out there? That\'ll be the Harbourmaster. It lives {at} and it takes its dues. It\'s as heavy as two of you and nobody\'s ever moved it.',
 		clue: { who: 'cleve', say: 'Ate a whole snapper off my line. And the line. It\'s about {season}, any hour. {Bait}, {way}, right by the piles. Then pull. It goes back, mind.' } },
 	trout: { name: 'The Schoolmistress', kg: 6.2, set: 'inshore', boat: 'kayak', gear: { line: 1 }, pays: 200,
@@ -109,7 +109,7 @@ export const LEGENDS = {
 		clue: { who: 'inez', say: 'Pearl\'s Doubloon? It wants the sand stirred, so go {weather}. {Season}, {hours}. {Bait}, {way}, dropped where the water goes brown.' } },
 	permit: { name: 'Black Tie', kg: 25, set: 'inshore', boat: 'kayak', gear: { line: 2, reel: 1 }, pays: 500,
 		line: 'Dressed for something better than this, and leaving early.',
-		at: { x: - 300, z: - 846, r: 46, say: 'at the west end of the north beach' }, when: { season: [ 'spring' ], hours: [ 9, 15 ] }, ways: [ 'float', 'fly' ], baits: [ 'hermitCrab', 'flyCrab' ], fight: { stamina: 1.5, runs: 1.5 },
+		at: { x: - 300, z: - 846, r: 46, say: 'at the west end of the north beach' }, when: { season: [ 'spring' ], hours: [ 9, 15 ] }, ways: [ 'float' ], baits: [ 'hermitCrab' ], fight: { stamina: 1.5, runs: 1.5 },
 		who: 'pearl', tale: 'I see two black fins going along {at} like a gentleman late for dinner. It\'s a permit, and I never saw a bigger. I\'ve sold a lot of crabs to people who were going to catch Black Tie.',
 		clue: { sign: 'Broken shell on the sand under a yard of water, crab and nothing but, all of it fresh. Two black fins were just here. {Season}, {hours}: {bait}, {way}, and no splash.' } },
 	// ---- the reef's
@@ -196,7 +196,7 @@ export const LEGENDS = {
 		clue: { who: 'marta', say: 'He never says it\'s only {season}. He sat out there a month, the wrong month. {Hours}. {Bait}, {way}, fast, on wire. I sell the wire.' } },
 	sailfish: { name: 'Miss Adelaide', kg: 61, set: 'offshore', boat: 'console', gear: { line: 3, reel: 2, leader: 3 }, pays: 900,
 		line: 'Her sail\'s in ribbons, like a parasol that\'s seen some weather. She puts it up all the same.',
-		at: { x: 40, z: 1430, r: 200, say: 'at the head of the canyon, south of the bay' }, when: { season: [ 'winter' ], hours: [ 8.5, 16.5 ], weather: 'front' }, ways: [ 'kite' ], baits: [ 'silverside', 'mullet', 'grunt' ], fight: { stamina: 1.4, runs: 1.3 },
+		at: { x: 40, z: 1430, r: 200, say: 'at the head of the canyon, south of the bay' }, when: { season: [ 'autumn', 'winter' ], hours: [ 7, 17.5 ], weather: 'front' }, ways: [ 'kite' ], baits: [ 'silverside', 'mullet' ], fight: { stamina: 1.4, runs: 1.3 },
 		who: 'marta', tale: 'A customer of mine had a sailfish up, {at}, with its sail in tatters, and it danced for him. He\'d had a great-aunt Adelaide, who was the same. Miss Adelaide. He let her go. They all do.',
 		clue: { who: 'cleve', say: 'She feeds {weather}. {Season}, {hours}. {Bait}, {way}. Heavy leader, for the bill. When the wind gets up, you go home. She doesn\'t.' } },
 	silkSnapper: { name: 'The Seamstress', kg: 6.7, set: 'offshore', boat: 'lobster', gear: { line: 2, reel: 2 }, pays: 500,
@@ -267,7 +267,7 @@ export const setOf = ( set ) => LEGEND_IDS.filter( ( k ) => set === 'all' || LEG
 // ---- when it's about
 // env: { T (island hours: Weather.islandTime), weather (Weather.weatherAt's) } -> the first of its wants that isn't so now ('season',
 // 'hours', 'tide', 'moon', 'weather'), or null: it's about
-export const CALM = 6.5, BREEZE = [ 9, 17 ], GREY_FRONT = 0.2, DARK = 0.3, BRIGHT = 0.7; // m/s; Weather's front; the moon's lit share
+export const CALM = 6.5, BREEZE = [ 9, 17 ], FRONT = 0.12, DARK = 0.3, BRIGHT = 0.7; // m/s; Weather's front; the moon's lit share
 export function hoursIn( [ a, b ], hour ) {
 
 	return a <= b ? hour >= a && hour <= b : hour >= a || hour <= b;
@@ -277,7 +277,7 @@ export function hoursIn( [ a, b ], hour ) {
 const wx = {
 	calm: ( w ) => w.wind <= CALM && w.rain < 0.3,
 	breeze: ( w ) => w.wind >= BREEZE[ 0 ] && w.wind <= BREEZE[ 1 ],
-	front: ( w ) => w.front >= GREY_FRONT,
+	front: ( w ) => w.front >= FRONT,
 	surf: ( w ) => w.north >= NORTH.day,
 };
 export function wants( id, { T, weather } ) {
