@@ -52,7 +52,7 @@ Judgement, not sourced: every figure of the fish's paths and timings, the light'
 
 ## What isn't
 
-- **The sounds haven't been heard.** They're the recordings there were, resped by reasoning. An ear should judge the steel's ring above all.
+- **The sounds haven't been heard.** They're the recordings there were, sped up or slowed by reasoning. An ear should judge the steel's ring above all.
 - **Not tried on a phone.** The hole test costs fewer noise look-ups than before, in whole numbers, which older phones are slower at.
 - **Her shadow has no holes in it,** as before.
 - **Sponges and fans on her don't stop a spear.**
