@@ -25,7 +25,7 @@ and as another player's copy, and under Node at 20, 60 and 144 frames a second.
 
 | | |
 |---|---|
-| Nothing for 0.06 s, then the rod thrown forward at its fastest in one frame | its tip at 55 to 125 m/s at 60 frames a second, 93 to 171 at 144 |
+| Nothing for 0.06 s, then the rod thrown forward at its fastest in one frame | its tip at 52 to 125 m/s at 60 frames a second, 93 to 171 at 144 |
 | The line left (0.1 s) while the blank was still bending: deepest 0.02 to 0.03 s *after* | a loop thrown in the line behind the tip as the float left |
 | With a reel on top (conventional, stand-up, chair) the blank bent *forward*, into the stroke | `bendDir` was eased between two opposite ways and could never get past the middle |
 | Every rod swung the same: 25% of its length, 2.5 swings a second, back and forth four or five times over 0.9 s | |
@@ -102,7 +102,7 @@ In the game on the GPU, low, mid and high for the rods; the moment on low (ashor
 real games (`tools/two-players/cheers.mjs`, low): the cast, a fish on, and each of the gestures but the clap, which wants a third player (`test/catch-cheer.mjs`
 has it).
 
-**Not checked:** SwiftShader's own frame rate and script memory with the moment; a phone; three real players.
+**Not checked:** a jump with the new spring by eye (the load and the surges were); SwiftShader's own frame rate and script memory with the moment; a phone; three real players.
 
 ## Sources
 
