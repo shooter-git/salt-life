@@ -764,13 +764,24 @@ export class App {
 		// (with the near detail it hid: compiled now, not the first time it shows)
 		const near = ( this.nearDetail || [] ).filter( ( d ) => ! d.o.visible );
 		for ( const d of near ) d.o.visible = true;
-		await renderer.compileAsync( scene, camera );
+		if ( this.cpuGL ) await renderer.compileAsync( scene, camera );
+		else renderer.compile( scene, camera );
 		for ( const d of near ) d.o.visible = false;
-		await this.sky.compiled;
 		part( 'shaders asked for' );
+		// ((M22) with a graphics card what's held back's asked for too, behind the rest, and not waited for: it's made, or nearly, by
+		// the time the first frame's drawn)
+		const needed = [ ...renderer.info.programs ];
+		if ( ! this.cpuGL ) for ( const root of this.held() ) {
+
+			this.lightUp( root );
+			renderer.compile( root, camera, scene );
+
+		}
+
+		await this.sky.compiled;
 		if ( ! this.cpuGL ) {
 
-			await this.programsReady();
+			await this.programsReady( needed );
 			part( 'shaders made' );
 			// (what's drawn once, with programs asked for at the start: the village's textures, the plants' leaves and far crowns)
 			await this.village.textures.bake( renderer );
@@ -782,7 +793,7 @@ export class App {
 		// a shader's first use asks the GPU for its uniforms and attributes, which waits for all the
 		// drawing queued before it: seconds on a device that draws on its CPU. Every one is used here,
 		// before the game starts (the sky's passes would otherwise first run mid-game)
-		for ( const p of renderer.info.programs ) {
+		for ( const p of this.cpuGL ? renderer.info.programs : needed ) {
 
 			p.getUniforms();
 			p.getAttributes();
@@ -1458,11 +1469,11 @@ export class App {
 
 	// (M22) resolves once every program asked for is made (asked without waiting for one: compileAsync looks only at the last
 	// made of each material's, and one drawn both plain and instanced has two)
-	programsReady() {
+	programsReady( programs = this.renderer.info.programs ) {
 
 		return new Promise( ( resolve ) => {
 
-			const look = () => this.renderer.info.programs.every( ( p ) => p.isReady() ) ? resolve() : setTimeout( look, 10 );
+			const look = () => programs.every( ( p ) => p.isReady() ) ? resolve() : setTimeout( look, 10 );
 			look();
 
 		} );
@@ -1509,6 +1520,13 @@ export class App {
 		const s = this.settings, w = weatherAt( islandTime( s.day, s.timeOfDay ), this.weatherPick(), s.weatherSince );
 		if ( ! ( w.rain > 0 || w.thunder > 0 || w.wind > 8 ) ) this._heldWeather = [ this.rain.mesh, this.rain.splash, this.drips.mesh, this.lightning.mesh, this.flying.mesh, this.litter.mesh ].map( ( m ) => [ m, m.parent ] );
 		for ( const [ m ] of [ ...this._heldNet, ...( this._heldWeather || [] ) ] ) m.removeFromParent();
+
+	}
+
+	// all of that
+	held() {
+
+		return [ ...this.heldTools().flatMap( ( [ , meshes ] ) => meshes ), ...[ ...( this._heldNet || [] ), ...( this._heldWeather || [] ) ].map( ( [ m ] ) => m ) ];
 
 	}
 
@@ -2082,7 +2100,9 @@ export class App {
 
 		}
 
-		for ( const p of this.renderer.info.programs ) {
+		// ((M22) but not one that's still being made, with a graphics card, for someone else who's waiting for it: asked about, it
+		// held up the page till it was, one to three seconds just after the start)
+		for ( const p of this.renderer.info.programs ) if ( this.cpuGL || p.isReady() ) {
 
 			p.getUniforms();
 			p.getAttributes();

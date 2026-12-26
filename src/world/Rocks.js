@@ -51,6 +51,13 @@ export class Rocks {
 	// makes the ground's maps -> a promise for the constructor's `made` (null: to be made on the page). The ground as it is now
 	static overhangs( terrain, options ) {
 
+		return Rocks.overhangsMade( terrain, overhangSites( options ) );
+
+	}
+
+	// sites: [ { site, opts } ], as buildOverhang takes them
+	static overhangsMade( terrain, sites ) {
+
 		return new Promise( ( resolve, reject ) => {
 
 			const worker = classicWorker( OverhangWorker ), T = terrain;
@@ -69,7 +76,7 @@ export class Rocks {
 
 			};
 
-			worker.postMessage( { sites: overhangSites( options ), ground: { res: T.res, texel: T.texel, origin: T.origin, size: T.size, heights: T.heights } } );
+			worker.postMessage( { sites, ground: { res: T.res, texel: T.texel, origin: T.origin, size: T.size, heights: T.heights } } );
 
 		} ).catch( ( e ) => {
 
@@ -116,6 +123,7 @@ export class Rocks {
 		// ((M22) made: Rocks.overhangs', their shapes made in a worker already)
 		this.overhangs = overhangSites( { lazyCaves, coarseCaves } ).map( ( { site, opts }, k ) => buildOverhang( site, this.terrainData, { ...opts, made: made && made[ k ] } ) );
 		this.lazyCaves = lazyCaves;
+		this.inWorker = !! made && ! lazyCaves; // ((M22) and their near shapes too: refineOverhangs)
 		this.instances = this.instances.filter( ( r ) => ! this.overhangs.some( ( o ) => this._crowds( o, r ) ) );
 		// ((M15) nor on the way over to the north beach: terrain/NorthTrail.js)
 		this.instances = this.instances.filter( ( r ) => ! trailClears( r.x, r.z, r.size * 0.5 ) );
@@ -215,11 +223,13 @@ export class Rocks {
 	// then), 150 to 390 ms of slices each on a laptop
 	async refineOverhangs( { slice = afterFrame, budget = SLICE_MS } = {} ) {
 
+		// ((M22) with a graphics card all of them in a worker, and only put together here)
+		const made = this.inWorker ? await Rocks.overhangsMade( this.terrainData, this.overhangs.map( ( o ) => ( { site: o.site, opts: { cell: this._nearCell, light: o.light || null } } ) ) ) : null;
 		for ( let k = 0; k < this.overhangs.length; k ++ ) {
 
 			const o = this.overhangs[ k ];
 			if ( o.fine || ( this.lazyCaves && ! o.wanted ) ) continue;
-			const build = overhangBuild( o.site, this.terrainData, { cell: this._nearCell, light: o.light } );
+			const build = overhangBuild( o.site, this.terrainData, { cell: this._nearCell, light: o.light, made: made && made[ k ] } );
 			let r, t = - Infinity;
 			for ( ;; ) {
 
