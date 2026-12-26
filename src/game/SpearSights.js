@@ -41,7 +41,7 @@ const STOPPED = { steel: 'The wreck\'s steel stopped it', rock: 'The rock stoppe
 export function missText( { what, far = 0 }, target, g ) {
 
 	if ( ! target ) return null; // (nothing aimed at: the clang, the puff and the line fetching up say it)
-	const it = `the ${ target.label.toLowerCase() }`;
+	const it = target.named ? target.label.replace( /^The /, 'the ' ) : `the ${ target.label.toLowerCase() }`; // ((M22) named: a legend's)
 	if ( STOPPED[ what ] && far < target.dist - 0.4 ) return `${ STOPPED[ what ] } short of ${ it }`;
 	if ( target.grade === 'out' || target.grade === 'long' ) return `Fell short: ${ feet( target.dist ) } off, your gun reaches ${ feet( g.spearM ) }`;
 	return `Missed: ${ it } moved · it comes to a slow, still diver`;

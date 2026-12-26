@@ -1162,7 +1162,7 @@ export class Together {
 		const o = this.others.get( from );
 		if ( ! o || ! b || ! FISH[ b.s ] || typeof b.kg !== 'number' ) return;
 		const L = b.lg === 1 ? LEGENDS[ b.s ] : null;
-		if ( L ) this.app.game.toast( `${ o.person.name } ${ { s: 'speared', n: 'netted', h: 'took' }[ b.m ] || 'landed' } ${ L.name }, a ${ lb( b.kg, 1 ) } ${ FISH[ b.s ].name.toLowerCase() }!`, 5200 );
+		if ( L ) this.app.game.toast( `${ o.person.name } ${ { s: 'speared', n: 'netted', h: 'took' }[ b.m ] || 'landed' } ${ L.name.replace( /^The /, 'the ' ) }, a ${ lb( b.kg, 1 ) } ${ FISH[ b.s ].name.toLowerCase() }!`, 5200 );
 		else if ( b.rec || isTrophy( b.s, b.kg ) ) this.app.game.toast( `${ o.person.name } ${ { s: 'speared', n: 'netted', h: 'caught by hand' }[ b.m ] || 'caught' } a ${ lb( b.kg, 1 ) } ${ FISH[ b.s ].name.toLowerCase() }${ b.rec ? ': a new island record!' : '' }`, 4200 );
 		theyCaught( o, b, this.others ); // ((M22) a cheer, a laugh, a wave as it's let go, by the catch: Cheers.js)
 		if ( b.m === 'n' ) {

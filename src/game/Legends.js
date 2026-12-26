@@ -38,7 +38,7 @@ export const LEGENDS = {
 	sergeant: { name: 'The Deserter', kg: 0.4, set: 'inshore', boat: 'foot', gear: {}, pays: 60,
 		line: 'A sergeant major that\'s losing its stripes. The others under the pier won\'t swim with it.',
 		at: { x: 54, z: 18, r: 18, say: 'round the piles, halfway along the pier' }, when: { hours: [ 8, 17 ] }, ways: [ 'float' ], baits: null, fight: { stamina: 1.4 },
-		who: 'toby', tale: 'One of the stripy ones {at} is going white in bits. He\'s got hardly any stripes left! The rest chase him. He\'s called the Deserter.',
+		who: 'toby', tale: 'You know the stripy ones? There\'s one {at}, and he\'s going white in bits. He\'s got hardly any stripes left! The rest chase him. He\'s called the Deserter.',
 		clue: { sign: 'A stripy fish hangs by itself off one of the piles, half of it white. It comes up for {bait} {way}, {hours}, and drops back when a shadow falls on it.' } },
 	grunt: { name: 'Mr Grumbles', kg: 1.5, set: 'inshore', boat: 'foot', gear: {}, pays: 80,
 		line: 'You can hear him through the boards. He\'s been under there longer than the bench has been on top.',
@@ -137,7 +137,7 @@ export const LEGENDS = {
 		line: 'Red to the hem, with a dark hood. It turns over stones as if it had lost a ring.',
 		at: { x: - 48, z: 113, r: 27, say: 'on the sand below the reef\'s seaward foot' }, when: { season: [ 'winter' ], hours: [ 8, 12 ] }, ways: [ 'spear' ], baits: null, fight: { stamina: 1.4 }, shy: 1.5,
 		who: 'ezra', tale: 'A hog doesn\'t care for a hook, not a big one. There\'s one {at}, dark red, with a hood on it, and hens all round. The Cardinal. I went down after him with a spear, and he was politer about it than I was.',
-		clue: { who: 'marta', say: 'A hog that size wants more gun than the one you were given: the teak, at least. He\'s up feeding {hours}, {season}. {Way}. Go slowly and don\'t look at him.' } },
+		clue: { who: 'marta', say: 'A hog that size wants more gun than the one you were given: the teak, at least. He\'s up feeding {hours}, {season}. So, {way}, and go slowly, and don\'t look at him.' } },
 	muttonSnapper: { name: 'Sunday Best', kg: 11.5, set: 'reef', boat: 'kayak', gear: { line: 2, reel: 1 }, pays: 300,
 		line: 'Rose pink with red fins, and not a scale out of place.',
 		at: { x: - 113, z: 111, r: 34, say: 'on the sand off the bay reef\'s south-west corner' }, when: { season: [ 'spring' ], hours: [ 16.5, 19.5 ] }, ways: [ 'bottom', 'float' ], baits: [ 'conch', 'cutMullet', 'sardine' ], fight: { stamina: 1.5, runs: 1.2 },
@@ -158,11 +158,11 @@ export const LEGENDS = {
 		at: { x: - 486, z: - 834, r: 30, say: 'by the wreck on the windward reef' }, when: { hours: [ 9, 14 ], weather: 'calm' }, ways: [ 'float', 'bottom' ], baits: [ 'conch', 'shrimp', 'liveShrimp' ], fight: { stamina: 1.6 },
 		who: 'marta', tale: 'I lay over that wreck once with a dead pump and watched an angelfish look me up and down. Dark blue, gold fins. {At}. I bailed, and she disapproved. The Duchess.',
 		clue: { sign: 'A blue angelfish comes round the plates, sees you, and goes in. She\'d be out {hours}, {weather}. {Bait}, {way}, let down beside the hull.' } },
-	blackGrouper: { name: 'The Purser', kg: 50, set: 'reef', boat: 'console', gear: { speargun: 3, diveKit: 1 }, pays: 800,
+	blackGrouper: { name: 'The Purser', kg: 50, set: 'reef', boat: 'console', gear: { speargun: 3, spearFloats: 1, diveKit: 1 }, pays: 800,
 		line: 'It went down with the ship, as far as anyone knows, and still has the keys.',
 		at: { x: - 466, z: - 844, r: 28, say: 'aboard the wreck on the windward reef' }, when: { season: [ 'winter' ], hours: [ 9, 16 ] }, ways: [ 'spear' ], baits: null, fight: { stamina: 1.3, runs: 1.2 }, shy: 1.8,
 		who: 'ezra', tale: 'There\'s a grouper {at}, black as a coal-hole, with barnacles on it. I saw the door it lives behind. It looks out, and it counts you, and it shuts the door. The Purser.',
-		clue: { who: 'marta', say: 'Go at it fast and it\'s in the hold before you\'ve drawn breath. Hang in the water and let it come out. {Season}, {hours}. {Way}, and take the big gun, with a float on it: it\'ll be off through the plates with your shaft.' } },
+		clue: { who: 'marta', say: 'Go at it fast and it\'s in the hold before you\'ve drawn breath. Hang in the water and let it come out. {Season}, {hours}. It\'s {way} or nothing, and the big one at that, with two floats on the line: it\'ll be off through the plates with your shaft.' } },
 	lobster: { name: 'The Constable', kg: 5.4, set: 'reef', boat: 'lobster', gear: { trapPermit: 1, traps: 1 }, pays: 500,
 		line: 'Blue coat, one whisker, and it\'s never been moved along.',
 		at: { x: - 113, z: 103, r: 46, say: 'along the rocky ridge at the reef\'s south-west corner' }, when: { season: [ 'autumn', 'winter' ] }, ways: [ 'trap', 'hand' ], baits: null, fight: null, shy: 1.3,
@@ -257,10 +257,10 @@ export const legendCm = ( id ) => Math.round( fishLengthCm( id, LEGENDS[ id ].kg
 
 // what's paid when every one of a set's been told, and of all of them
 export const SETS = {
-	inshore: { name: 'Every legend inshore', pays: 1000 },
-	reef: { name: 'Every legend of the reef', pays: 1200 },
-	offshore: { name: 'Every legend offshore', pays: 3000 },
-	all: { name: 'Every legend there is', pays: 5000 },
+	inshore: { name: 'Every legend inshore', short: 'Inshore', pays: 1000 },
+	reef: { name: 'Every legend of the reef', short: 'The reef', pays: 1200 },
+	offshore: { name: 'Every legend offshore', short: 'Offshore', pays: 3000 },
+	all: { name: 'Every legend there is', short: 'All of them', pays: 5000 },
 };
 export const setOf = ( set ) => LEGEND_IDS.filter( ( k ) => set === 'all' || LEGENDS[ k ].set === set );
 
@@ -303,6 +303,8 @@ export const onBait = ( id, bait ) => ! LEGENDS[ id ].baits || LEGENDS[ id ].bai
 // ---- how it's told
 const list = ( a, or = 'or' ) => ( a.length < 2 ? a.join( '' ) : `${ a.slice( 0, - 1 ).join( ', ' ) } ${ or } ${ a[ a.length - 1 ] }` );
 const upper = ( t ) => t.charAt( 0 ).toUpperCase() + t.slice( 1 );
+// its name inside a sentence: 'the Landlady', 'Mr Grumbles'
+export const nameIn = ( id ) => LEGENDS[ id ].name.replace( /^The /, 'the ' );
 const BAIT_SAID = { shrimp: 'shrimp', silverside: 'a live silverside', sergeant: 'a live sergeant major', grunt: 'a live grunt', mullet: 'a live mullet', cutMullet: 'cut mullet', ballyhoo: 'ballyhoo', squid: 'squid', jig: 'a jig', plug: 'a plug', skirt: 'a trolling skirt',
 	liveShrimp: 'live shrimp', sardine: 'a sardine', conch: 'cut conch', hermitCrab: 'a live hermit crab', flyShrimp: 'a shrimp fly', flyCrab: 'a crab fly', flyTarpon: 'a tarpon fly' };
 const WAY_SAID = { float: 'under a float', bottom: 'on a sinker, right on the bottom', troll: 'towed behind the boat', kite: 'hung from a kite', drop: 'down on the electric reel', fly: 'on the fly rod', net: 'with the cast net', spear: 'the speargun', hand: 'by hand', trap: 'a baited trap' };

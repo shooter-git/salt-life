@@ -273,6 +273,7 @@ export class ChartMap {
 		const chart = this.game.state.chart;
 		this._names( g, chart, X, Y, v.r, cw, ch );
 		// ((M22) the waters of the legends you've heard of, pencilled rings with their names)
+		const named = []; // (where a name's gone already: two so near aren't written over each other)
 		g.textAlign = 'center';
 		g.textBaseline = 'middle';
 		for ( const c of this.game.legends.circles() ) {
@@ -291,7 +292,11 @@ export class ChartMap {
 			g.lineWidth = 1.8;
 			g.stroke();
 			g.setLineDash( [] );
-			this._label( g, c.name, x, y - r - 9, '600 11px', true );
+			if ( v.r > 1500 && c.r * s < 7 && named.some( ( q ) => Math.hypot( q[ 0 ] - x, q[ 1 ] - y ) < 12 ) ) continue;
+			let ly = y - r - 9;
+			for ( let k = 0; k < 4 && named.some( ( q ) => Math.abs( q[ 0 ] - x ) < 100 && Math.abs( q[ 2 ] - ly ) < 13 ); k ++ ) ly = k === 0 ? y + r + 10 : ly + 13;
+			named.push( [ x, y, ly ] );
+			this._label( g, c.name, x, ly, '600 11px', true );
 
 		}
 

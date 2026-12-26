@@ -7,7 +7,7 @@ import { placeName, farName } from './Places.js';
 import { lb, inches, feet } from './Units.js';
 import { G } from '../core/Globals.js';
 import {
-	LEGENDS, LEGEND_IDS, SETS, LOST, MOST, about, wants, inWater, byWay, onBait, meets, lose, hear, learn, heard, openOnes, nextTale, cluesOf, owedBy, payer, resting,
+	LEGENDS, LEGEND_IDS, SETS, LOST, MOST, nameIn, about, wants, inWater, byWay, onBait, meets, lose, hear, learn, heard, openOnes, nextTale, cluesOf, owedBy, payer, resting,
 	taleOf, clueOf, factsOf, fightOf, legendCm, said, setOf, baitless,
 } from './Legends.js';
 
@@ -39,6 +39,8 @@ const PAID = {
 };
 const SHOW = { toby: 'I caught {N}!', inez: 'About {N}…', ezra: 'About {N}…', cleve: '{N}.', joe: 'About {N}…', marta: 'About {N}…', pearl: 'About {N}…' };
 const NEW_ASK = { toby: 'Seen any monsters?', inez: 'Anything strange about?', ezra: 'What was the one that got away?', cleve: 'What\'s the biggest you\'ve lost?', joe: 'Heard of anything special?', marta: 'What do people talk about in here?', pearl: 'Seen anything out of the ordinary?' };
+// ({N}: as a sentence starts, or inside one)
+const put = ( t, id ) => t.replace( /\{N\}/g, ( m, i ) => ( ! id ? 'it' : i === 0 || /[.!?] $/.test( t.slice( 0, i ) ) ? LEGENDS[ id ].name : nameIn( id ) ) );
 const hashOf = ( s ) => [ ...s ].reduce( ( a, c ) => ( a * 31 + c.charCodeAt( 0 ) ) >>> 0, 7 );
 
 export class LegendHunt {
@@ -88,6 +90,13 @@ export class LegendHunt {
 	about( id ) {
 
 		return about( this.H, id, this.env() );
+
+	}
+
+	// as the sights have it
+	nameOf( id ) {
+
+		return heard( this.H, id ) ? LEGENDS[ id ].name : `Huge ${ FISH[ id ].name.toLowerCase() }`;
 
 	}
 
@@ -318,7 +327,7 @@ export class LegendHunt {
 
 			this._in = id;
 			this._inT = 0;
-			if ( id && this._saidIn !== id && ! this._quiet() ) {
+			if ( id && this._saidIn !== id && ! this._quiet() && ( p.mode !== 'walk' || game.rod.equipped || game.net.equipped ) ) {
 
 				this._saidIn = id;
 				game.toast( `${ LEGENDS[ id ].name }'s water${ this._now( id ) }`, 4200 );
@@ -513,7 +522,7 @@ export class LegendHunt {
 			get ask() {
 
 				const id = find();
-				return kind === 'new' ? NEW_ASK[ who ] : kind === 'clue' ? `What about ${ id ? LEGENDS[ id ].name : 'it' }?` : SHOW[ who ].replace( '{N}', id ? LEGENDS[ id ].name : 'it' );
+				return kind === 'new' ? NEW_ASK[ who ] : kind === 'clue' ? `What about ${ id ? nameIn( id ) : 'it' }?` : put( SHOW[ who ], id );
 
 			},
 			say() {
@@ -538,7 +547,7 @@ export class LegendHunt {
 
 	_paying( who, id ) {
 
-		const d = this.H.done[ id ], list = PAID[ who ], w = list[ hashOf( id ) % list.length ].replace( '{N}', LEGENDS[ id ].name );
+		const d = this.H.done[ id ], list = PAID[ who ], w = put( list[ hashOf( id ) % list.length ], id );
 		return d ? w : null;
 
 	}
@@ -603,14 +612,14 @@ export class LegendHunt {
 		for ( const id of open ) {
 
 			const L = LEGENDS[ id ], on = H.on[ id ], facts = on.clue !== undefined ? factsOf( id, this.locale ) : [], now = on.clue !== undefined ? wants( id, this.env() ) : null;
-			const lines = [ `<em>${ L.line }</em>`, `<b>Where</b> ${ L.at.say } · the ring on your chart` ];
+			const lines = [ `<em>${ L.line }</em>`, `<b>Where</b> ${ L.at.say } · the ring on your chart (${ W( on.by ) } told you)` ];
 			for ( const f of facts ) lines.push( `<b>${ f.label }</b> ${ f.text }` );
 			if ( ! facts.length ) lines.push( L.clue.sign ? 'What it wants, you\'ll have to find there: go and look about in the ring' : `What it wants, ${ W( L.clue.who ) } would know` );
 			else if ( resting( H, id, this.T() ) ) lines.push( 'Gone off for the day, after last time' );
 			else if ( now === null ) lines.push( '<b>It\'s about now</b>' );
 			if ( facts.length && baitless( id, st ) ) lines.push( 'You\'ve none of what it takes' );
 			if ( on.lost ) lines.push( `Lost ${ on.lost.n > 1 ? `${ on.lost.n } times, last ` : '' }${ on.lost.day !== null ? `on day ${ on.lost.day + 1 }` : '' }: ${ LOST[ on.lost.how ] }` );
-			out.push( item( `${ L.name }<small>${ FISH[ id ].name }</small>`, lines.join( '<br>' ), `<span class="gm-item-num">told by ${ W( on.by ) }</span>` ) );
+			out.push( item( `${ L.name }<small>${ FISH[ id ].name }</small>`, lines.join( '<br>' ) ) );
 
 		}
 
@@ -623,7 +632,7 @@ export class LegendHunt {
 		}
 
 		const left = LEGEND_IDS.length - open.length - had.length, sets = Object.keys( SETS ).filter( ( s ) => had.some( ( k ) => setOf( s ).includes( k ) ) )
-			.map( ( s ) => `${ SETS[ s ].name.replace( 'Every legend ', '' ).replace( /^./, ( c ) => c.toUpperCase() ) } ${ setOf( s ).filter( ( k ) => H.done[ k ] ).length } of ${ setOf( s ).length }${ H.sets[ s ] ? '' : ` ($${ SETS[ s ].pays } for them all)` }` );
+			.map( ( s ) => `${ SETS[ s ].short } ${ setOf( s ).filter( ( k ) => H.done[ k ] ).length } of ${ setOf( s ).length }${ H.sets[ s ] ? '' : ` ($${ SETS[ s ].pays } for them all)` }` );
 		const more = left ? `<div class="gm-item is-left"><span class="gm-item-main"><span class="gm-item-meta">${ left } you've not heard of${ open.length || had.length ? '' : '. Ask people what they\'ve seen: there\'s one of every kind that\'s known by name' }${ sets.length ? `<br>${ sets.join( ' · ' ) }` : '' }</span></span></div>` : sets.length ? `<p class="gm-sub">${ sets.join( ' · ' ) }</p>` : '';
 		return `<div class="gm-wanted gm-legends"><span class="gm-wanted-h">Legends · ${ had.length } of ${ LEGEND_IDS.length }</span>${ out.join( '' ) }${ more }</div>`;
 

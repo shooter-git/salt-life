@@ -6,7 +6,7 @@ import { WORLD } from '../world/WorldLayout.js';
 import { FISH, CARAPACE, fishWeightKg, spearRule } from './FishTable.js';
 import { habitatAt, rollWeight } from './Bites.js';
 import { LegendHunt } from './LegendHunt.js';
-import { LEGENDS, legendCm } from './Legends.js';
+import { LEGENDS, heard, legendCm } from './Legends.js';
 import { CatchMinigame } from './CatchMinigame.js';
 import { GameState } from './GameState.js';
 import { FishingRod, buildLineGeometry } from './FishingRod.js';
@@ -566,7 +566,8 @@ export class Game {
 		this.tellAway();
 		const can = this.canFish, canSpear = this.canSpear, gun = this.gun, net = this.net;
 		// (a card with keys of its own: making room, or (v2.1.6) offering to let its fish go, R)
-		const room = this.makingRoom || this.cardFree;
+		// ((M22) or a villager's panel, whose button it is: Folk.keys)
+		const room = this.makingRoom || this.cardFree || !! ( this.hud && this.hud.standOpen && this.hud.vendor.kind === 'villager' );
 		if ( inp.hit( 'KeyR' ) && ! room && this.rigs.rodOn && this.rigs.takeRod() ) {
 
 			// ((M16) a rod's gone off in its holder, and you've taken it)
@@ -2858,7 +2859,7 @@ export class Game {
 		// (Salt Life) a shark or a goliath may come for it while it's out on the line
 		if ( pose && ( gun.state === 'stuck' || gun.state === 'fighting' || gun.state === 'pulling' ) ) {
 
-			const thief = this.thief( sp, dt, pose.pos.x, pose.pos.y, pose.pos.z, 'pull it in fast!' );
+			const thief = sp.legend ? null : this.thief( sp, dt, pose.pos.x, pose.pos.y, pose.pos.z, 'pull it in fast!' );
 			if ( thief ) {
 
 				fish.take( sp.i );
@@ -2975,7 +2976,8 @@ export class Game {
 		const shot = shotAt( g, dist, id ? fishWeightKg( id, cm ) : 0 );
 		// (the shaft's own way there, from the gun: from its tip on, and nothing between your eye and its tip)
 		const wall = seen || ( app.steel && app.steel.hit( _a, gun.tip ) < 1 ? 'steel' : dist > g.shaftM + 0.4 ? this.inTheWay( gun.tip, _b ) : null );
-		this.aim = { i: hit.i, label: id ? FISH[ id ].name : sp.label, cm, rule, dist, grade: shot.grade, wall, far: shot.grade === 'long' || shot.grade === 'out', gun: true };
+		const own = this.legends.at( hit.i ); // ((M22) one you've heard of by its name; one you haven't, only that it's no ordinary one)
+		this.aim = { i: hit.i, label: own ? this.legends.nameOf( own ) : id ? FISH[ id ].name : sp.label, cm, named: !! own && heard( this.state.legends, own ), rule, dist, grade: shot.grade, wall, far: shot.grade === 'long' || shot.grade === 'out', gun: true };
 		gun.safety = rule !== 'ok';
 		return this.aim;
 
@@ -3360,7 +3362,8 @@ export class Game {
 
 		const a = this.lobsterAim;
 		if ( ! a || ! this.submerged ) return null;
-		return { label: a.state === 'den' ? 'Spiny lobster · in its den' : FISH.lobster.name, cm: a.cm, carapace: true, rule: 'ok', far: a.dist > a.reach };
+		const own = this.legends.at( a.i );
+		return { label: own ? this.legends.nameOf( own ) : a.state === 'den' ? 'Spiny lobster · in its den' : FISH.lobster.name, cm: a.cm, carapace: true, rule: 'ok', far: a.dist > a.reach };
 
 	}
 
