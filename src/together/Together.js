@@ -312,6 +312,8 @@ export class Together {
 		s.on( 'rigIs', ( body, from ) => this._rigSaid( body, from ) );
 		s.on( 'slick', ( body ) => this.app.game && this.app.game.rigs.theirSlick( body ) );
 		s.on( 'trap', ( body, from ) => this.app.game && this.app.game.traps.asked( body, from, this.others.get( from ) ) );
+		s.on( 'crab', ( body, from ) => this.app.game && this.app.game.crab.asked( body, from, this.others.get( from ) ) ); // ((M22) her crab gear: CrabWork)
+		s.on( 'crabIs', ( body, from ) => this.app.game && body && body.to === this.me.id && this.app.game.crab.told( body, from ) );
 		s.on( 'trapIs', ( body, from ) => this.app.game && body && body.to === this.me.id && this.app.game.traps.told( body, from ) );
 		s.on( 'horn', ( on, from ) => this._theirHorn( on, from ) );
 		// ((M16) a distress flare: game/DaysOut.js)
@@ -1708,7 +1710,7 @@ export class Together {
 		// ((guest work) her traps stacked on her deck, and the work at her rail: TrapWork.wire)
 		if ( body.B && ! p.riding && app.game.traps ) {
 
-			const tw = app.game.traps.wire();
+			const tw = app.game.traps.wire() || app.game.crab.wire();
 			if ( tw ) Object.assign( body, tw );
 
 		}
@@ -2651,6 +2653,10 @@ export class Together {
 		cur.bv = Number.isFinite( near.bv ) ? Math.max( 0, near.bv ) : near.Y ? 0 : null; // (a game from before it: null)
 		cur.tj = Array.isArray( near.tj ) ? near.tj : null;
 		cur.tb = typeof near.tb === 'string' ? near.tb : null;
+		// ((M22) her crab gear: CrabWork.wire)
+		cur.cw = Array.isArray( near.cw ) && near.cw.length < 16 && near.cw.every( Number.isFinite ) ? near.cw : null;
+		cur.ch = Number.isInteger( near.ch ) ? MathUtils.clamp( near.ch, 0, 2 ) : 0;
+		cur.cs = typeof near.cs === 'string' ? near.cs.slice( 0, 60 ) : '';
 		cur.anchored = near.A === 1;
 		cur.flood = MathUtils.clamp( Number( near.L ) || 0, 0, 1 ); // ((M14) her floodlights' lenses)
 		cur.rpm = ( Number( a.E ) || 0 ) + ( ( Number( b.E ) || 0 ) - ( Number( a.E ) || 0 ) ) * f;

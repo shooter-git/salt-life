@@ -1,9 +1,11 @@
 import { BottomLog, drawBottom } from '../world/boat/BottomScan.js';
+import { DEPTH, goodness } from './Crab.js';
 
 // (M22) The lobster boat's bottom mode: her sounder showing what the ground under her is and where it changed, for scouting where to set
 // a trap (the picture: world/boat/BottomScan.js). She comes with it. U aboard her, or the actions wheel's (a gamepad's and a phone's way
 // to it, as the plotter's range is), turns it on and off: on her dash in place of the depth, and on a screen of its own over the view
 // but at her wheel, so it can be read from behind her, on deck and on a phone. Riding aboard someone else's with them, the same.
+// ((M22) And the crab boat's, for the crab ground past the drop-off: CrabWork.under, under her stern; in shoaler water, what a trap would be on.)
 // What the ground is comes from TrapWork.under, what the prompt to set a trap reads: the same place, over her rail, the same frame.
 //   const b = new BottomMode( game );  b.update( dt )   b.on   b.offer (the wheel's words, or null)   b.reading (Instruments', or null)
 
@@ -31,13 +33,26 @@ export class BottomMode {
 		this.log = new BottomLog();
 		this.now = null;
 		this._drawn = '';
-		this._look = () => this.game.traps.under();
+		this._deep = { depth: 0, id: 'crab-mud', say: '' };
+		this._look = () => this._under();
+
+	}
+
+	_under() {
+
+		const g = this.game, U = g.traps.rail() ? g.traps.under() : g.crab.under();
+		if ( ! U || g.traps.rail() ) return U;
+		const fair = U.depth < DEPTH.top * 0.7, D = this._deep;
+		D.depth = U.depth;
+		D.id = fair ? g.traps.bottom( U.x, U.z ) : `crab-${ U.id }`;
+		D.say = ! fair && U.q > 0 ? goodness( U.q ) : '';
+		return D;
 
 	}
 
 	update() {
 
-		const app = this.app, game = this.game, p = app.player, at = game.traps.rail();
+		const app = this.app, game = this.game, p = app.player, at = game.traps.rail() || ( game.crab && game.crab.rail() );
 		// (the bottom's logged whether it's shown or not: turned on, it has the ground she's just run over)
 		if ( at ) this.log.run( at.x, at.z, this._look );
 		else if ( this.log.columns.length ) this.log.clear();
@@ -46,7 +61,7 @@ export class BottomMode {
 		this.offer = aboard ? ( this.on ? 'Depth mode' : 'Bottom mode' ) : null;
 		const show = aboard && this.on;
 		this.reading = show ? this : null;
-		this.now = show ? game.traps.under() : null;
+		this.now = show ? this._under() : null;
 		// (at her wheel with her dash before you it's there: not twice, but for the low tier's dash and a phone's, too small to read)
 		const dash = p.mode === 'boat' && p.camMode === 'first' && ! p.riding && app.tier !== 'low' && app.input.lastDevice !== 'touch';
 		this._screen( show && ! dash );
@@ -78,7 +93,7 @@ export class BottomMode {
 		this.el.classList.toggle( 'is-on', show );
 		if ( ! show ) return;
 		// (drawn again as a column's laid, or what's under her reads otherwise)
-		const is = this.now, w = Math.round( this.el.clientWidth * Math.min( 2, devicePixelRatio || 1 ) ), key = `${ this.log.version }:${ is.id }:${ Math.round( is.depth / 0.3048 ) }:${ w }`;
+		const is = this.now, w = Math.round( this.el.clientWidth * Math.min( 2, devicePixelRatio || 1 ) ), key = `${ this.log.version }:${ is.id }:${ is.say || '' }:${ Math.round( is.depth / 0.3048 ) }:${ w }`;
 		if ( key === this._drawn || ! w ) return;
 		this._drawn = key;
 		const h = Math.round( w * this.el.clientHeight / this.el.clientWidth );

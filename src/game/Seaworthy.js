@@ -117,6 +117,7 @@ export const slamK = ( strain ) => 1 + 0.5 * Math.min( 1, strain );
 // (a marine diesel generator of a boat this size, about 20 kW, at half load: a gallon an hour (docs/m16/opening.md), from
 // her tank, while it runs the icemaker away from her berth's shore power)
 export const GENERATOR_LH = 3.8;
+export const CHILLER_LH = 1.4; // (M22) the crab boat's seawater chiller: a 3 hp compressor and a pump off a small set (judgement, by the generator's)
 // A bag of ice is 10 lb. How fast the box melts it (kg an hour, in the tropics). ((M17) from sources: docs/m17/figures.md.) The
 // box melts every hour, by night and at her berth as well as out in the sun, so each figure is the mean of a whole day:
 //   - a cheap cooler (thin foam, a lid that leaks): COOLER_KGH for the 48-quart, a bag in about 23 hours. FAO's measured box (below)

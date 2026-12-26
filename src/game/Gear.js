@@ -267,6 +267,13 @@ export const UPGRADES = {
 		{ cost: 0, label: 'Hydraulic crab hauler', crabMs: 7.5 },
 		{ cost: 1400, label: 'Bigger hauler head and pump: half as fast again', crabMs: 11.5 },
 	] },
+	// her hands, by the day out, as the lobster boat's deckhand is (what a Marathon, Florida Keys trap boat offered hers, $160: docs/m22/crab.md).
+	// A real crew's paid a share of the catch, 12.5% to 60% of it (SAFMC)
+	crabHands: { name: 'Deckhands', on: 'crabber', levels: [
+		{ cost: 0, label: 'None: you work the deck yourself', hands: 0, handsDay: 0 },
+		{ cost: 0, label: 'A deckhand, $160 a day out: works the hauler, sorts and baits', hands: 1, handsDay: 160 },
+		{ cost: 0, label: 'Two deckhands, $320 a day out: one hauls and sorts, the other baits and stacks', hands: 2, handsDay: 320 },
+	] },
 	crabHold: { name: 'Crab hold', on: 'crabber', levels: [
 		{ cost: 0, label: 'Chilled seawater tank, 1,300 lb', holdKg: 600 },
 		{ cost: 1800, label: 'A second tank: 2,600 lb', holdKg: 1200 },

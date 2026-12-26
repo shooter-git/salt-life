@@ -3,6 +3,7 @@ import { UPGRADES, nextLevel, fuelOf, fuelPrice } from './Gear.js';
 import { FRESH_H, iceHeld, boxBars, iceSaid } from './Seaworthy.js';
 import { FLEET_CSS, fleetRows, bindFleet, martaSays } from './fleet/FleetPanel.js';
 import { BAIT, baitCovers, baitedAboard, ownedTraps } from './Traps.js';
+import { BAIT as POT_BAIT, baitCovers as potCovers, ownedPots } from './Crab.js';
 import { BAITS, BAIT_IDS, chunksOf } from './Bait.js';
 import { LOOKS, LOOK_NAMES } from '../together/Avatar.js';
 import { NIGHT_BOX, biteHint, orderTerms, orderPlace } from './Orders.js';
@@ -31,8 +32,9 @@ const item = ( name, meta, ...right ) => `<div class="gm-item"><span class="gm-i
 // ((M17) the life list's: one still to get, its name dimmed, what to look for under it)
 const leftItem = ( name, meta ) => `<div class="gm-item is-left"><span class="gm-item-main"><span class="gm-item-name">${ name }</span><span class="gm-item-meta">${ meta }</span></span></div>`;
 // (Salt Life) price: what it fetches here (a wanted fish: the order's price); wanted: on today's list
-const fishItem = ( f, button, price = f.value, wanted = false ) => item( `${ FISH[ f.species ].name }${ f.record ? '<small>record</small>' : '' }${ wanted ? '<small class="is-wanted">wanted</small>' : '' }`,
-	`${ sizeOf( f.species, f.cm ?? fishLengthCm( f.species, f.kg ) ) } · ${ lb( f.kg ) }${ { spear: ' · speared', net: ' · netted', hand: ' · by hand', pot: ' · potted' }[ f.method ] || '' }${ f.w > FRESH_H ? ' · <span class="is-going">going soft</span>' : '' }`, `<span class="gm-item-val">${ cash( price ) }</span>`, button );
+// ((M22) n: a lot of them, a crab pot's: the biggest's size, and what they weigh together)
+const fishItem = ( f, button, price = f.value, wanted = false ) => item( `${ FISH[ f.species ].name }${ f.n > 1 ? ` x ${ f.n }` : '' }${ f.record ? '<small>record</small>' : '' }${ wanted ? '<small class="is-wanted">wanted</small>' : '' }`,
+	`${ f.n > 1 ? 'to ' : '' }${ sizeOf( f.species, f.cm ?? fishLengthCm( f.species, f.kg ) ) } · ${ lb( f.kg ) }${ { spear: ' · speared', net: ' · netted', hand: ' · by hand', pot: ' · potted' }[ f.method ] || '' }${ f.w > FRESH_H ? ' · <span class="is-going">going soft</span>' : '' }`, `<span class="gm-item-val">${ cash( price ) }</span>`, button );
 // ((M22) in thousands, as your purse has it, now one fish can be worth five figures: '$29,508')
 const cash = ( n ) => `$${ n.toLocaleString( 'en-US' ) }`;
 // (Salt Life) why the net's catch went back (GameState.addHaul)
@@ -639,7 +641,7 @@ export class GameHUD {
 		const ice = b.ice > 0 || b.makes > 0 || k.fish > 0;
 		this.iceEl.classList.toggle( 'is-on', ice );
 		if ( ! ice ) return;
-		const said = iceSaid( k.hours ), iw = barW( k.ice );
+		const said = k.hours === Infinity && s.stats.chilled && ! b.whose ? 'Chilled' : iceSaid( k.hours ), iw = barW( k.ice );
 		if ( this.iceT.textContent !== said ) this.iceT.textContent = said;
 		if ( this.iceBar.style.width !== iw ) this.iceBar.style.width = iw;
 		this.iceEl.classList.toggle( 'is-low', k.low );
@@ -1217,7 +1219,7 @@ export class GameHUD {
 
 					const leg = legTo( at.x, at.z, m.x, m.z ), far = leg.m < 1852 * 0.2 ? feet( leg.m ) : `${ ( leg.m / 1852 ).toFixed( 1 ) } NM`;
 					// ((M22) a trap's: how it is, and no taking off a mark with a trap at it: it's how one with no buoy's found, and it goes as it's hauled)
-					const trap = m.trap ? this.game.traps.markSaid( m.id ) : null;
+					const trap = m.trap ? this.game.traps.markSaid( m.id ) || this.game.crab.markSaid( m.id ) : null;
 					return item( `${ m.trap ? 'Trap' : 'Mark' } ${ m.id }`, `${ far } · ${ String( magnetic( leg.bearing ) ).padStart( 3, '0' ) }°${ trap ? ` · ${ trap }` : Number.isFinite( m.day ) ? ` · day ${ m.day + 1 }` : '' }`, trap ? '' : '<span class="gm-btns">' + `<button class="gm-mini" data-unmark="${ m.id }">Remove</button></span>` );
 
 				} ).join( '' );
@@ -1460,12 +1462,22 @@ export class GameHUD {
 	// chest by his night box, on trust ((M22) and trap bait: traps are worked at first light, before he's there)
 	joeBait( box ) {
 
-		const g = this.game, s = g.state, trap = this.trapBait( box );
+		const g = this.game, s = g.state, trap = this.potBait( box ) + this.trapBait( box );
 		if ( box ) return `${ trap }<div class="gm-wanted"><span class="gm-wanted-h">His ice chest</span>${ g.daysOut.iceRow( true ) }</div>`;
 		const bq = s.quoteBait( g.saleTerms( this.vendor ) );
 		const bucket = bq && bq.n ? item( `${ FISH[ bq.species ].name }<small class="is-wanted">wanted</small>`, `${ bq.n } live from your bait bucket · $${ bq.each } each`, `<span class="gm-item-val">$${ bq.total }</span>`, `<button class="gm-mini" data-sellbait>Sell ${ bq.n }</button>` ) : '';
 		const lots = BAIT_IDS.filter( ( k ) => BAITS[ k ].price && ! BAITS[ k ].lure && ( ! BAITS[ k ].seller || BAITS[ k ].seller === 'joe' ) ).map( ( k ) => lotRow( s, k ) ).join( '' );
 		return `${ trap }<div class="gm-wanted"><span class="gm-wanted-h">Bait and ice</span>${ bucket }${ g.daysOut.iceRow() }${ lots }</div>`;
+
+	}
+
+	// (M22) and the crab pots', a tub at a time
+	potBait( trust ) {
+
+		const s = this.game.state, own = ownedPots( s.upgrades );
+		if ( ! own ) return '';
+		const have = potCovers( s.crab, s.upgrades );
+		return `<div class="gm-wanted"><span class="gm-wanted-h">For your crab pots</span><div class="gm-shop-row"><span>A tub of fish heads and frames, bait for ${ POT_BAIT.per } pots${ trust ? ' · from his ice chest, on trust' : '' }<small>${ have ? `You've ${ have }` : `None aboard · a pot with no bait catches next to nothing. ${ own } pots to bait` }</small></span><button class="gm-btn" data-potbait ${ s.money < POT_BAIT.price ? 'disabled' : '' }>Buy · $${ POT_BAIT.price }</button></div></div>`;
 
 	}
 
@@ -1492,6 +1504,14 @@ export class GameHUD {
 		};
 		const sb = this.stand.querySelector( '[data-sellbait]' );
 		if ( sb ) sb.onclick = () => g.sellBait();
+		// ((M22) and the crab pots')
+		const pb = this.stand.querySelector( '[data-potbait]' );
+		if ( pb ) pb.onclick = () => {
+
+			g.crab.buyBait();
+			again();
+
+		};
 		const tb = this.stand.querySelector( '[data-trapbait]' );
 		if ( tb ) tb.onclick = () => {
 

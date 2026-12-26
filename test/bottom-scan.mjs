@@ -2,6 +2,7 @@
 // to the relief there is, where the ground changed; and over a few hundred places, the ground it shows is the one the prompt to set
 // a trap reads and Traps.bottomAt gives, the reef's edge, grass, sand and hard bottom among them.
 import { BOTTOMS, bottomAt } from '../src/game/Traps.js';
+import { GROUNDS } from '../src/game/Crab.js';
 import { BottomLog, GROUND, SCAN, changes, drawBottom, frame, groundSaid } from '../src/world/boat/BottomScan.js';
 import { BottomMode } from '../src/game/BottomMode.js';
 import { TrapWork } from '../src/game/TrapWork.js';
@@ -20,7 +21,7 @@ const ok = ( c, label ) => {
 
 };
 
-ok( Object.keys( GROUND ).sort().join() === Object.keys( BOTTOMS ).sort().join(), 'every ground a trap can be set on has its look' );
+ok( Object.keys( GROUND ).sort().join() === Object.keys( BOTTOMS ).concat( Object.keys( GROUNDS ).map( ( k ) => 'crab-' + k ) ).sort().join(), 'every ground a trap or a crab pot can be set on has its look' );
 ok( GROUND.edge.hard > GROUND.shelf.hard && GROUND.hard.hard > GROUND.sand.hard && GROUND.sand.hard > GROUND.mud.hard && GROUND.edge.thick > GROUND.sand.thick && GROUND.sand.rough === 0 && GROUND.grass.over === 'fuzz' && GROUND.coral.over === 'jag', 'hard returns bright and thick, sand smooth, grass fuzzy, coral jagged' );
 
 // ---- the log: by the distance she's run

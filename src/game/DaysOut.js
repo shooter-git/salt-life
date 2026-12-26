@@ -9,7 +9,7 @@ import { islandTime, towardOf, weatherHere, hurricaneNews } from './Weather.js';
 import { FT, feet, farOff, pounds, knots, gallons } from './Units.js';
 import { FLEET } from './fleet/Fleet.js';
 import { berthOf } from './fleet/Berths.js';
-import { ableOf, ableEnv, awashLs, seaHere, fetchAt, strainOf, windOn, slamK, keepCatch, feedOf, strengthOf, meltKgH, holdWord, GENERATOR_LH, CHILL_KG, ICE_BAG_KG, ICE_BAG_PRICE, STORES_PRICE, STORES_WATER_L, LUNCH_H, DRY_H, FRESH_H, FLARES, FLARE_M, EPIRB_S, PASSING_H, reachTo, boxBars, iceSaid, inSight, SHORE_AERIAL, SHORE_VHF_H, VHF_CLEAR, WATCHERS, FLARE_UP } from './Seaworthy.js';
+import { ableOf, ableEnv, awashLs, seaHere, fetchAt, strainOf, windOn, slamK, keepCatch, feedOf, strengthOf, meltKgH, holdWord, CHILLER_LH, GENERATOR_LH, CHILL_KG, ICE_BAG_KG, ICE_BAG_PRICE, STORES_PRICE, STORES_WATER_L, LUNCH_H, DRY_H, FRESH_H, FLARES, FLARE_M, EPIRB_S, PASSING_H, reachTo, boxBars, iceSaid, inSight, SHORE_AERIAL, SHORE_VHF_H, VHF_CLEAR, WATCHERS, FLARE_UP } from './Seaworthy.js';
 import { pearlJob } from './Help.js';
 
 // (M16) Days out, and what each boat can stand: ice and the catch keeping, stores, sleeping aboard, flares and the EPIRB,
@@ -156,6 +156,8 @@ export class DaysOut {
 	_makes() {
 
 		const st = this.state, s = st.stats, b = this.app.boatCtl, shore = ! b || b.moored || b.hauled;
+		// ((M22) the crab boat's hold: chilled sea water, kept cold for as long as there's shore power or fuel for the chiller. No ice made, none melted)
+		if ( s.chilled ) return shore || st.fuelL > 0 ? meltKgH( s.holdKg, s.insulated ) : 0;
 		return s.icemaker && ( shore || ( s.generator && st.fuelL > 0 ) ) ? s.iceMakesKgH || 0 : 0;
 
 	}
@@ -362,7 +364,7 @@ export class DaysOut {
 		const st = this.state, box = this.box, s = st.stats, had = new Map( st.inventory.map( ( f ) => [ f, f.value ] ) ), her = this.her;
 		const b = this.app.boatCtl, shore = ! b || b.moored || b.hauled, makes = this._makes();
 		// ((M19) one generator for her icemaker and her gyro: GYRO_SPIN)
-		if ( ( makes || this.gyroWanted() ) && ! shore ) st.burn( GENERATOR_LH * hours );
+		if ( ( makes || this.gyroWanted() ) && ! shore ) st.burn( ( s.chilled ? CHILLER_LH : GENERATOR_LH ) * hours );
 		// ((M20) her trolling motor's batteries on the dock's charger: Trolling.js)
 		if ( shore && box.troll > 0 ) box.troll = chargeHours( box.troll, hours );
 		const own = keepCatch( her ? [] : st.inventory, box.ice, hours, meltKgH( s.holdKg, s.insulated ), makes );

@@ -381,7 +381,8 @@ export const FLOAT = { orange: 0xff5f0a, yellow: 0xffcc12 };
 const COLOURS = [ [ FLOAT.orange, 0x1d4f9c ], [ FLOAT.yellow, 0x1a1b1d ], [ FLOAT.orange, 0xf4f1ea ], [ FLOAT.yellow, 0xd6303a ], [ FLOAT.orange, 0x2f7a3c ], [ FLOAT.yellow, 0x1d4f9c ], [ FLOAT.orange, 0x1a1b1d ], [ FLOAT.yellow, 0x7a4fc3 ] ];
 export const buoyColours = ( id ) => COLOURS[ id ? ( stringHash( String( id ) ) >>> 0 ) % COLOURS.length : 0 ];
 
-export const buoyRecord = ( { name, traps, at } ) => ( { v: 1, n: String( name || '' ).slice( 0, 40 ), b: traps.set.filter( ( t ) => t.buoy ).map( ( t ) => [ round( t.x ), round( t.z ) ] ), at } );
+// ((M22) c: their crab strings' buoys (CrabWork.buoysOut), which a game from before them doesn't look for)
+export const buoyRecord = ( { name, traps, at, crab = [] } ) => ( { v: 1, n: String( name || '' ).slice( 0, 40 ), b: traps.set.filter( ( t ) => t.buoy ).map( ( t ) => [ round( t.x ), round( t.z ) ] ), ...( crab.length ? { c: crab } : {} ), at } );
 
 export function cleanBuoys( raw, now = Date.now() ) {
 
@@ -390,8 +391,8 @@ export function cleanBuoys( raw, now = Date.now() ) {
 	for ( const [ id, r ] of Object.entries( raw ) ) {
 
 		if ( ! r || r.v !== 1 || ! Number.isFinite( r.at ) || now - r.at > BUOYS_KEPT_MS || ! Array.isArray( r.b ) ) continue;
-		const b = r.b.filter( ( p ) => Array.isArray( p ) && p.length === 2 && p.every( Number.isFinite ) ).slice( 0, 8 );
-		if ( b.length ) out[ id ] = { v: 1, n: typeof r.n === 'string' ? r.n : '', b, at: r.at };
+		const good = ( list ) => ( Array.isArray( list ) ? list : [] ).filter( ( p ) => Array.isArray( p ) && p.length === 2 && p.every( Number.isFinite ) ).slice( 0, 8 ), b = good( r.b ), c = good( r.c );
+		if ( b.length || c.length ) out[ id ] = { v: 1, n: typeof r.n === 'string' ? r.n : '', b, ...( c.length ? { c } : {} ), at: r.at };
 
 	}
 

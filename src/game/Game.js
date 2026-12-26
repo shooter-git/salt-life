@@ -52,6 +52,7 @@ import { BAITS, BAIT_IDS } from './Bait.js';
 import { LobsterTools } from './LobsterTools.js';
 import { TrapWork } from './TrapWork.js';
 import { BottomMode } from './BottomMode.js';
+import { CrabWork } from './CrabWork.js';
 import { lb, feet, gallons } from './Units.js';
 import { SPECIES } from '../world/fish/FishSpecies.js';
 import { SEABED } from '../world/terrain/SeabedModel.js';
@@ -197,6 +198,7 @@ export class Game {
 		this.lobsterAim = null;
 		// ((M16) lobster traps, at the hauler and out on the sea)
 		this.traps = new TrapWork( this );
+		this.crab = new CrabWork( this ); // ((M22) and the crab boat's pots)
 		this.bottom = new BottomMode( this ); // ((M22) the lobster boat's sounder in its bottom mode)
 		// (Salt Life: the stalls are the app's, built with the village)
 		this.stand = app.stand || new FishStand( { scene: app.scene, terrain: app.terrainData, colliders: app.colliders } );
@@ -376,6 +378,7 @@ export class Game {
 		this._sonar = null;
 		this.fleet.boatChanged();
 		this.traps.boatChanged();
+		this.crab.boatChanged();
 		if ( this.state.hauled ) b.setHauled( this.cradle );
 		if ( app.localLights ) {
 
@@ -831,6 +834,7 @@ export class Game {
 		tankStep( this );
 		// ((M16) lobster traps: set, hauled and on the sea)
 		this.traps.update( dt, lDown && ! panelOpen );
+		this.crab.update( dt, lDown && ! panelOpen ); // ((M22))
 		this.bottom.update();
 		// prompts when the player has nothing to say
 		if ( ! p.prompt && ( can || canSpear ) ) p.prompt = this.prompt();

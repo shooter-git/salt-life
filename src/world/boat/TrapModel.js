@@ -59,7 +59,7 @@ export function trapColliders( L, n ) {
 // ------------------------------------------------------------------ the trap (its frame: the bottom's middle at the origin)
 
 // aux.w: 1 takes the instance's first colour, 2 its second, 3 is a warp, (v2.8.0) 4 a trap's bait, drawn only in one baited (see the material)
-function tinted( g, w ) {
+export function tinted( g, w ) {
 
 	const aux = g.attributes.aux;
 	for ( let i = 0; i < aux.count; i ++ ) aux.setW( i, w );
@@ -71,7 +71,8 @@ const V = ( x, y, z ) => new Vector3( x, y, z );
 
 // A sheet of the wire from corner to corner (uv in metres, from somewhere along the roll; aux.x how rusted it's got). With a bulge it's
 // four triangles about its slack middle, without one it's two
-function wireFace( [ a, b, c, d ], rust, bulge, from ) {
+// ((M22) pattern: 0 chicken wire, 0.25 the crab pots' coated wire: square, 1 by 2 in)
+export function wireFace( [ a, b, c, d ], rust, bulge, from, pattern = 0 ) {
 
 	const w = a.distanceTo( b ), h = a.distanceTo( d ), g = new BufferGeometry();
 	const pos = [ a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, d.x, d.y, d.z ], uv = [ 0, 0, w, 0, w, h, 0, h ];
@@ -87,7 +88,7 @@ function wireFace( [ a, b, c, d ], rust, bulge, from ) {
 	g.setAttribute( 'uv', new Float32BufferAttribute( uv.map( ( v ) => v + from ), 2 ) );
 	g.setIndex( bulge ? [ 0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4 ] : [ 0, 1, 2, 0, 2, 3 ] );
 	g.computeVertexNormals();
-	return tinted( prepare( g, { rough: rust, pattern: 0 } ), 1 );
+	return tinted( prepare( g, { rough: rust, pattern } ), 1 );
 
 }
 
@@ -415,6 +416,14 @@ ${ uw ? UNDERWATER_GLSL : '' }` )
 		float cover = mix( clamp( ( lw - rim ) / fw + 0.5, 0.0, 1.0 ), lw * 4.2, smoothstep( 0.3, 0.9, fw ) );
 		// (here and there a whole cell's rusted through)
 		cover *= step( trapNoise( ( h - c6 ) * 0.22 + vTrapWear.yz * 31.0 ) + 0.1 * trapHash( h - c6 ), 0.84 );
+		if ( vAux.z > 0.1 ) {
+
+			// ((M22) a crab pot's: welded wire in vinyl, 1 by 2 in, straight and sound)
+			vec2 g = vTrapUv / vec2( 0.0254, 0.0508 ), gw = max( fwidth( g ), 0.0001 ), e = 0.5 - abs( fract( g ) - 0.5 );
+			vec2 ln = clamp( ( vec2( 0.06, 0.03 ) - e ) / gw + 0.5, 0.0, 1.0 );
+			cover = mix( max( ln.x, ln.y ), 0.19, smoothstep( 0.35, 1.0, max( gw.x, gw.y ) ) );
+
+		}
 		float door = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
 		diffuseColor.a = step( door, cover );
 		vec3 wire = mix( diffuseColor.rgb, ${ glsl( 0x8d8a80 ) }, smoothstep( 0.5, 0.85, trapNoise( u * 3.1 + vTrapWear.xz * 17.0 ) ) * ( 1.0 - rusted ) * 0.75 );
@@ -451,7 +460,12 @@ const _c = new Color();
 
 export class TrapMeshes {
 
-	constructor( { ground = null, scene, shadows = true } ) {
+	// ((M22) kind: another trap than the lobster boat's: { trap, inside: its geometry and what's in it, max, name }: the crab boat's pots,
+	// crabber/PotModel.js)
+	constructor( { ground = null, scene, shadows = true, kind = null } ) {
+
+		const most = kind ? kind.max : MAX;
+		this.straight = !! kind; // (made to a pattern in a yard, not by hand: not racked)
 
 		this.material = createTrapMaterial( ground );
 		const add = ( geo, n, name, cast ) => {
@@ -471,9 +485,9 @@ export class TrapMeshes {
 		};
 
 		// (no shadow from the wire: a box of it would black out what's in the trap, and the mesh is far finer than the shadow map)
-		this.traps = add( trapGeometry(), MAX.trap, 'LobsterTraps', false );
-		this.buoys = add( buoyGeometry(), MAX.buoy, 'TrapBuoys', true );
-		this.lobsters = add( lobsterInTrap(), MAX.lobster, 'TrappedLobsters', false );
+		this.traps = add( kind ? kind.trap : trapGeometry(), most.trap, kind ? kind.name : 'LobsterTraps', false );
+		this.buoys = add( buoyGeometry(), most.buoy, 'TrapBuoys', true );
+		this.lobsters = add( kind ? kind.inside : lobsterInTrap(), most.lobster, 'TrappedLobsters', false );
 
 	}
 
@@ -501,7 +515,7 @@ export class TrapMeshes {
 		_c.copy( RUST[ 0 ] ).lerp( RUST[ 1 ], wear );
 		G.iOne.setXYZ( i, _c.r, _c.g, _c.b );
 		G.iTwo.setXYZ( i, baited ? 1 : 0, 0, 0 );
-		G.iEnd.setXYZW( i, ( wear * 7.13 ) % 1, ( wear * 13.71 + 0.3 ) % 1, ( wear * 29.37 + 0.6 ) % 1, - 1 );
+		G.iEnd.setXYZW( i, ( wear * 7.13 ) % 1, ( wear * 13.71 + 0.3 ) % 1, ( wear * 29.37 + 0.6 ) % 1, this.straight ? 0 : - 1 );
 
 	}
 
