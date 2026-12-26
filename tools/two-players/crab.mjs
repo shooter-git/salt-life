@@ -89,4 +89,13 @@ const s2 = await hers();
 say( ! s2.job && ! s2.strings.length && s2.inv > 10, `all of it in, and the catch in her hold: ${ JSON.stringify( s2 ) }` );
 say( await guest.game.evaluate( () => ! window.__app.game.state.inventory.some( ( f ) => f.species === 'goldenCrab' ) ), 'and none of it in his' );
 
+// her two hands, on her deck and seen from his
+await owner.game.evaluate( () => { const g = window.__app.game; g.state.upgrades.crabHands = 2; g.applyGear(); g.state.emit(); } );
+await until( guest.game, `Array.isArray( ${ other }.cur.cp ) && ${ other }.cur.cp.length === 2`, 20000 ).catch( () => {} );
+await guest.game.waitForTimeout( 6000 );
+const hands = await guest.game.evaluate( `( ( ${ other }.boat.userData.hands || [] ).map( ( h ) => ( { where: h.where, seen: h.root.visible, dressed: !! h.character } ) ) )` );
+say( hands.length === 2 && hands.every( ( h ) => h.seen && h.where && h.where.startsWith( 'crab-' ) ), `her two hands on her deck, from his game: ${ JSON.stringify( hands ) }` );
+await stand( 0.9, - 2.2 );
+await frames( guest.game, 8 );
+await shot( guest, 'crab-hands' );
 await G.end( 'crab' );

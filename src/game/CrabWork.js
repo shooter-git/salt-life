@@ -288,7 +288,7 @@ export class CrabWork {
 		const bait = S.baited ? `${ Math.min( S.baited, STRING.most ) } of ${ Math.min( S.aboard, STRING.most ) } baited` : S.bait ? 'none baited' : 'no bait: Joe sells it', no = whyNot( { depth: U.depth, id: U.id, speed: S.speed } );
 		const few = baitB && S.baited < STRING.most; // (enough baited for a string: the prompt says no more of it)
 		if ( at === 'launch' ) return no ? say( no, null, few ? `Bait a pot (${ S.bait } left)` : null, 'bait' ) : say( `Set a string here   ·   ${ bait }   ·   ${ this.groundSaid( U ) }`, 'start', few ? `Bait a pot (${ S.bait } left)` : null, 'bait' );
-		if ( at === 'helm' && S.hands && ! no ) return say( null, null, `Set a string here (${ bait })`, 'start' );
+		if ( at === 'helm' && S.hands && ! no ) return say( null, null, `Set a string (${ bait })`, 'start' );
 		return null;
 
 	}
@@ -769,6 +769,14 @@ export class CrabWork {
 
 		this._settleT -= dt;
 		if ( this._settleT > 0 || ! this.crab.strings.length ) return;
+		// (one the game was shut on half set, or that came with a full chart: marked where its buoy is)
+		for ( const s of this.crab.strings ) if ( s.mark === null && ! ( this.job && this.job.string === s ) ) {
+
+			const l = s.pots.at( - 1 ), m = this.game.state.chart.mark( l.x, l.z, this.game.tradeDay, true );
+			s.mark = m ? m.id : null;
+
+		}
+
 		this._settleT = SETTLE_S;
 		const busy = this.job && this.job.string, gone = settleStrings( this.crab.strings.filter( ( s ) => s !== busy ), this._T(), { pick: app.weatherPick ? app.weatherPick() : null, since: app.settings.weatherSince } );
 		if ( ! gone.length ) return;

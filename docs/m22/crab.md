@@ -68,9 +68,18 @@ $14,000, $195 a month, along the finger's far side (`Berths`), her cradle past t
 - **Baiting:** at the chest by the house, a pot a press.
 - **Setting:** at her stern, E puts the first over; the next is ready each 24 m. With nobody at her helm she's left in gear, slow ahead on her course (`BoatController.helmsman` `'gear'`). The fifth, or B, and it's buoyed off and on your chart.
 - **Hauling:** at the hauler, E at the buoy, or over the line at its mark with the buoy gone. Each pot's sorted at the table: the keepers go in the hold as one lot, `GameState.addPot`, each of them in your log.
-- **With hands** all of that's done for you, given the word by B at her helm.
+- **With hands** all of that's done for you (below).
 - **The sounder's bottom mode** (U) names mud, mud and rubble, bare rock and rock wall under her stern, from the same `Crab.groundAt` a pot's judged by. In shoaler water it names what a trap would be on.
 - **A pot's catch is made in one place**, `Crab.potOf`.
+
+## Her hands
+
+One deckhand or two, $160 a day out each, paid as one (`Mate._pay`). They're ORDERS' ([orders.md](orders.md)), with a job each: one works the hauler, sorts and sets; the other baits, stacks, and sorts across the table from him. `CrabWork.crewOf` says where each is and what at, `rigs/Mate.js`' `Deckhand` draws him there, walking from one job to the next. On a phone both wear one look, to save the other's textures.
+
+- **By B at her helm:** a string set (they put the next over each 24 m as you steer), its end buoyed, a buoy hooked and the whole string brought in.
+- **By O, the orders:** `Retrieve buoy` is a string; home, offshore and a marker as on the other boats, and a string's mark is one you can send her to.
+- **With one** it takes him half as long again to sort and twice as long to bait. **With none** it's a press for each pot, at her stern, the hauler and the table.
+- **Home by order** she comes in along a long straight in line with the finger ([test/pilot.mjs](../../test/pilot.mjs)): 15 of 16 starts in fair weather without touching anything, the other a nudge. She's 16 m on one screw with the trades across her: past 19 knots of wind he won't take her off her berth or lay her alongside, and brings her to off the pier. Going out by order her hands push her off the finger first (`Berths.approachOf`'s `fend`).
 
 ## What it pays
 
@@ -86,6 +95,14 @@ $14,000, $195 a month, along the finger's far side (`Berths`), her cradle past t
 | Sportfisher, trolling | $9,380 | |
 
 So she passes the lobster boat with all her pots and the long run out, and there's a good $20,000 in her by then.
+
+## Checked
+
+- `test/crab.mjs`: the ground over the real seabed, the rules, the catch, hurricanes, the save. `fleet`, `turns`, `moored-looks`, `wakes`, `together-aboard`, `pilot`, `bottom-scan` and `life-list` know her or the crab.
+- **Played in the browser on the graphics card**, high and low, by her own keys: bought at Marta's list, pots and hands and bait bought, baited, a string set alone with her in gear and another from the helm with two hands, hauled both ways, sorted, sold at Joe's. She was put on the ground and the days put by from outside the game: nobody's run the whole trip in one sitting.
+- `tools/two-players/crab.mjs`: 15 checks on two real games.
+
+Judgement: the ground's reading, the soak's and the hauler's speeds, the price, the chiller's fuel, what a hurricane takes. Not checked: a real phone or gamepad; how a string feels in a gale; her cradle in the yard after a real hurricane, looked at only by its test.
 
 ## Two players
 

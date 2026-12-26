@@ -252,6 +252,7 @@ function inside_( kit, L, q ) {
 	for ( const [ x, c ] of [ [ - 0.55, ORANGE.color ], [ 0.6, 0xc9a21a ] ] ) kit.add( 'gelcoat', rbx( x - 0.13, s + 0.75, CB.houseAft + 0.06, x + 0.13, s + 1.65, CB.houseAft + 0.16, 0.04 ), { color: c, rough: 0.75 } );
 	kit.add( 'glow', cylinder( 0.09, 0.09, 0.025, 12 ).translate( 0, CB.roofUnder - 0.013, 3.0 ), { color: 0xffe2b0, pattern: 5 } );
 
+	kit.add( 'glow', cylinder( 0.07, 0.07, 0.02, 10 ).translate( 0, foreY( L, 0, 5.3 ) - 0.03, 5.3 ), { color: 0xffe2b0, pattern: 5 } );
 	// the fo'c'sle: a bunk down each side, a blanket on it
 	for ( const sd of [ 1, - 1 ] ) {
 
@@ -259,7 +260,7 @@ function inside_( kit, L, q ) {
 		for ( let i = 0; i < rows; i ++ ) {
 
 			const a = lerp( z0, z1, i / rows ), b = lerp( z0, z1, ( i + 1 ) / rows ), xo = Math.max( 0.4, L.hullXAt( b, y ) - 0.04 ), xi = Math.min( 0.28, xo - 0.1 );
-			kit.add( 'gelcoat', bx( Math.min( sd * xi, sd * xo ), y - 0.05, a, Math.max( sd * xi, sd * xo ), y + 0.09, b ), i ? { color: sd > 0 ? 0x3c5a66 : 0x6b4a3a, rough: 0.95 } : { color: 0xdcd8c8, rough: 0.9 } );
+			kit.add( 'gelcoat', bx( Math.min( sd * xi, sd * xo ), y - 0.05, a, Math.max( sd * xi, sd * xo ), y + 0.09, b ), i ? { color: sd > 0 ? 0x7fa6b2 : 0xa8765c, rough: 0.95 } : { color: 0xf0ecdc, rough: 0.9 } );
 			kit.add( 'gelcoat', bx( sd * xi - 0.015, L.hullXAt( b, CB.foc ) > xi + 0.06 ? CB.foc : y - 0.1, a, sd * xi + 0.015, y + 0.16, b ), ply );
 
 		}

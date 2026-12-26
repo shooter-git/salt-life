@@ -374,7 +374,7 @@ function focsle( kit, L, q ) {
 	}
 
 	const w = Math.max( 0.3, L.hullXAt( z0, CB.foc ) - 0.06 ), w1 = Math.max( 0.1, L.hullXAt( z1, CB.foc ) - 0.06 );
-	kit.add( 'gelcoat', slab( [ [ - w, z0 - 0.05 ], [ w, z0 - 0.05 ], [ w1, z1 ], [ - w1, z1 ] ], [], ( x, z, back ) => V( x, CB.foc - ( back ? 0.03 : 0 ), z ) ), { color: 0x6b5a48, rough: 0.7 } );
+	kit.add( 'gelcoat', slab( [ [ - w, z0 - 0.05 ], [ w, z0 - 0.05 ], [ w1, z1 ], [ - w1, z1 ] ], [], ( x, z, back ) => V( x, CB.foc - ( back ? 0.03 : 0 ), z ) ), { color: 0x9a8468, rough: 0.7 } );
 	bulkhead( kit, L, z1 - 0.03, CB.foc, foreY( L, 0, z1 ) - 0.02, null, PLAIN, 0.05 );
 
 }
