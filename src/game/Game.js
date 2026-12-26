@@ -844,7 +844,7 @@ export class Game {
 		// prompts when the player has nothing to say
 		if ( ! p.prompt && ( can || canSpear ) ) p.prompt = this.prompt();
 		// ((M22) a card's up, with keys of its own at its foot: one out of a trap or a pot had the rod's prompt or the helm's over them)
-		if ( this.hud && this.hud.catchOpen ) p.prompt = null;
+		if ( ( this.hud && this.hud.catchOpen ) || this.moment.on ) p.prompt = null; // (nor as you're seen with it: CatchMoment.js)
 		if ( this.rigs.alert ) p.prompt = this.rigs.alert;
 
 		const aboard = p.mode === 'boat' || p.mode === 'deck';

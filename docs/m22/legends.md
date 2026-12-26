@@ -138,7 +138,7 @@ How big each is is judgement: the big kinds' are under the all-tackle records as
 ## Not done, or not verified
 
 - **The day in the rest of the log is one ahead of the clock's** once Joe's opened: it's the trading day, plus one. The legends' own pages and cards go by the clock. The others are as they were.
-- **Two real games together** weren't run: the catch message's new field, the name told to the others and the look on their screen are by reading. So is a guest's own, off a rod of the boat they're riding (`LegendHunt.riding`).
+
 - **The offshore giants haven't been played**, the bluefin, the blue marlin, the swordfish and the yellowfin: only fought in Node by the game's own fight and tackle.
 - A gamepad and a phone: the button under what a villager says is R and X, and was pressed by R and by the mouse.
 - Joe, Marta and Pearl's talk is pressed by mouse or touch, as the rest of what's on their stalls is.
