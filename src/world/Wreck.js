@@ -399,7 +399,7 @@ function sternGear( b ) {
 	b.tube( [ [ 3.35, Y1 + 0.2, 0.5 ], [ 3.3, Y1 + FH * 0.8, 0.35 ] ], 0.07, PAINT.steel, 5 );
 	// ((M22) the glow sticks: three along her taffrail, two at the break)
 	glow( b, [ [ 0.12, deckAt( 0 ) + 1.02, - 1.1 ], [ 0.12, deckAt( 0 ) + 1.02, 0 ], [ 0.12, deckAt( 0 ) + 1.02, 1.1 ] ] );
-	glow( b, [ [ 15.2, deckAt( 15 ) + 1.02, - halfBreadth( 15.2, D ) + 0.02 ], [ 14.7, deckAt( 15 ) + 1.02, - halfBreadth( 14.7, D ) + 0.02 ] ] );
+	glow( b, [ 15.6, 15.1 ].map( ( x ) => [ x, 2.5, - halfBreadth( x, 2.5 ) - 0.16 ] ) ); // (on her side there, under the sea at any tide)
 	// the davits, a ladder, bollards
 	for ( const z of [ - 1, 1 ] ) {
 
