@@ -217,7 +217,7 @@ function helm( kit, L, q, parts ) {
 function soleOutline( L ) {
 
 	const side = [], x = ( z ) => Math.min( W - 0.04, L.hullXAt( z, CB.sole - 0.03 ) - 0.05 );
-	for ( const z of [ CB.houseAft, 3, 3.55, 4.15, CB.bulkhead ] ) side.push( [ x( z ), z ] );
+	for ( const z of [ CB.houseAft + 0.02, 3, 3.55, 4.15, CB.bulkhead ] ) side.push( [ x( z ), z ] );
 	return side.concat( side.slice().reverse().map( ( [ a, z ] ) => [ - a, z ] ) );
 
 }
