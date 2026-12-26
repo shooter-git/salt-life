@@ -25,10 +25,10 @@ export const RULES = {
 };
 
 // bilinear sample of one channel of the (repeating) detail texture at uv
-function detailSampler() {
+// ((M22) image: the texture's, handed to a worker, which has no texture)
+function detailSampler( image = getDetailTexture().image ) {
 
-	const tex = getDetailTexture();
-	const S = tex.image.width, d = tex.image.data, M = S - 1; // S: a power of two
+	const S = image.width, d = image.data, M = S - 1; // S: a power of two
 	return ( u, v, c ) => {
 
 		const x = u * S - 0.5, y = v * S - 0.5;
@@ -55,7 +55,7 @@ const NEAR_CELL = 8; // m
 
 export class VegSite {
 
-	constructor( terrain, { seed = 1234, footprints = [], paths = null } = {} ) {
+	constructor( terrain, { seed = 1234, footprints = [], paths = null, detail = undefined } = {} ) {
 
 		this.terrain = terrain;
 		this.noise = new Noise2D( seed );
@@ -63,7 +63,7 @@ export class VegSite {
 		this.n = new THREE.Vector3();
 		this.village = WORLD.village.center;
 		this.spawn = WORLD.spawn.position;
-		this.detail = detailSampler();
+		this.detail = detailSampler( detail );
 		this.hasVillage = footprints.length > 0;
 		this.setObstacles( footprints, paths ?? [ { points: RULES.boardwalk, width: RULES.boardwalkWidth } ] );
 

@@ -419,6 +419,9 @@ export class App {
 		this.stand.ready.then( () => this.flyingSheets.add( this.stand.sheetFlyers() ) );
 		this.chandlery.ready.then( () => this.flyingSheets.add( this.chandlery.sheetFlyers() ) );
 		part( 'stalls' );
+		// ((M22) with a graphics card the plants placed in a worker from here on, while the page makes the rocks, the sea, the
+		// boat and the rest of what's before them)
+		const placed = this.cpuGL ? null : Vegetation.place( { terrain: this.terrainData, village: this.village, tier } );
 		this.askForShaders();
 		this.terrain = new Terrain( { scene, terrainData: this.terrainData, tier } );
 		part( 'ground\'s maps' );
@@ -430,10 +433,10 @@ export class App {
 		this.rocks = new Rocks( { scene, terrain: this.terrain, colliders: this.colliders, village: this.village, castShadow: tier !== 'low', lite: tier === 'low', lazyCaves: tier === 'low', coarseCaves: this.cpuGL } );
 		part( 'rocks' );
 		this.askForShaders();
-		this.vegetation = new Vegetation( { scene, terrain: this.terrainData, ground: this.terrain, renderer, tier, village: this.village, rocks: this.rocks, smallBakes: this.cpuGL, bakeSlot: () => this.frameSlot(), coverage: ! this.cpuGL, leafAtlas } );
+		this.vegetation = new Vegetation( { scene, terrain: this.terrainData, ground: this.terrain, renderer, tier, village: this.village, rocks: this.rocks, smallBakes: this.cpuGL, bakeSlot: () => this.frameSlot(), coverage: ! this.cpuGL, leafAtlas, placed } );
 		// (WebGL drawn on the CPU: the plants grow in once the game has started, in start(); their
-		// programs and bakes take seconds there, and a creation has 45 s to load)
-		if ( ! this.cpuGL ) await this.plantsGrow();
+		// programs and bakes take seconds there, and a creation has 45 s to load. ((M22) With a graphics card, after the game's
+		// made, below: they're being placed meanwhile))
 
 		// ---------------------------------------------------------------- ocean
 		await progress( 0.6, 'Rolling in the swell' );
@@ -622,6 +625,8 @@ export class App {
 		if ( ! this.cpuGL ) {
 
 			this.holdForLater();
+			this.askForShaders();
+			await this.plantsGrow();
 			this.askForShaders();
 			await this.lifeAndDebris();
 
