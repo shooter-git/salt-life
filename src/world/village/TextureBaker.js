@@ -792,6 +792,7 @@ export class VillageTextures {
 		const deriveScene = quad( derive ), copyScene = quad( copy );
 		await Promise.all( [ ...steps.map( ( s ) => s.scene ), deriveScene, copyScene ].map( ( s ) => renderer.compileAsync( s, camera ) ) );
 		if ( ready ) await ready();
+		performance.mark( 'part: village shaders' ); // ((M22) App's part)
 
 		for ( const { job, gen, scene } of steps ) {
 

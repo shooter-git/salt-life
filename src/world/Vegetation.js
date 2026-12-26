@@ -187,6 +187,7 @@ export class Vegetation {
 		// ((M15) and each back on the ground where it's been raised or cut since: the north beach's berm)
 		if ( terrain.raisedAt ) for ( const k of Object.keys( recs ) ) if ( Array.isArray( recs[ k ] ) ) for ( const p of recs[ k ] ) if ( p.y !== undefined ) p.y += terrain.raisedAt( p.x, p.z );
 		this.records = recs;
+		performance.mark( 'part: plants placed' ); // ((M22) App's part)
 		const t1 = performance.now();
 		const grassMask = cfg.grass ? await run( grassMaskSteps( site ) ) : null;
 		// ((M15) nor on the way over's tread: its worn path, as it's not in the ground the site reads)
@@ -216,6 +217,7 @@ export class Vegetation {
 		}
 		this.timings.scatter = t1 - t0;
 		this.timings.mask = performance.now() - t1;
+		performance.mark( 'part: grass mask' );
 		await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
 		slice = performance.now();
 
@@ -366,6 +368,7 @@ export class Vegetation {
 			...( this.grass ? { grassNearPatch: this.grass.patchTris[ 0 ], grassMidPatch: this.grass.patchTris[ 1 ], grassFarPatch: this.grass.patchTris[ 2 ] } : {} ),
 		};
 		this.timings.build = performance.now() - slice;
+		performance.mark( 'part: plants built' );
 		// (each bake's drawing in a slot of its own: bakeSlot)
 		await this.bakeSlot();
 
