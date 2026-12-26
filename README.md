@@ -20,7 +20,7 @@ You can walk, swim and take the boat around the island. You can fish from the pi
 boat, or dive and spear a fish, sell your catch to Joe and buy better gear from Marta. It plays with a
 mouse and keyboard, a gamepad or a touch screen.
 
-Done, M0 to M21 (no M18: its list went into M19 and M20), and M22 as it ships:
+Done, M0 to M22 (no M18: its list went into M19 and M20):
 - the sea and its shore, spray, gusts and slicks, and the haze;
 - the whole world: the village, the pier, the reef and its fish, the birds and crabs, the beach's
   debris, the whale and the lights at night;
@@ -265,13 +265,22 @@ Done, M0 to M21 (no M18: its list went into M19 and M20), and M22 as it ships:
   - **Seen by others:** what's in your hands, and your rods in your boat's holders.
   - **The sportfisher's deck hand:** one of the islanders, in her cockpit while she's out, at her helm as he backs her down.
   - **At a helm,** another player's hands are on the wheel.
-- the wish list (M22), so far:
+- the wish list (M22):
   - **Lobster traps you keep:** a hurricane takes none and moves none, at worst a buoy; buoys made out from the helm at 400 m;
     bait you can count, and each trap out there says whether it's baited; and the lobster boat's sounder shows what the bottom's
     made of (U), as the trap will find it.
   - **Bluefin tuna:** the giants on the drop-off, to 990 lb and $42,000, on the heaviest tackle.
   - **The sportfisher has an anchor,** and any boat left with nothing holding her says so before she's on the shallows.
   - **A clear way out of the harbour:** the sportfisher's bow to the open sea, a finger off the pier for the center console.
+  - **The windward wreck:** a hull with a bow, a break and a stern you can tell apart and swim into, fish that live in her, a
+    diver's light at night, and a speargun that says how good a shot it is and why it missed.
+  - **Seasons:** a year of 28 days, each kind's own time in it, and the crawfish's closed season.
+  - **Four villagers to ask** what's biting, when to go and what to bring, worked out from the fishing itself.
+  - **Orders for a hired hand** (O), on the lobster boat, the sportfisher and the crab boat: home, offshore, to a marker, your buoy.
+  - **A crab boat,** and golden crab in strings of pots from 900 ft down and more, with one hand or two to work them.
+  - **Forty-one legends,** one of every kind, heard of from the islanders, ringed on your chart, and paid for once.
+  - **Rods that cast and bend as they should,** and what your islander does at a catch, with a look at you holding it.
+  - **It opens in about half the time,** and a slow laptop gives up pixels to keep its frames.
 - playing together:
   - you see the others on the island, walking, swimming, fishing and out in their boats, each the boat
     she is, with her paint and what's fitted on her; far off a boat is a speck on the horizon;
@@ -325,7 +334,7 @@ The island's day:
 | M19 | The fly, the big fish and the stalls: a fly rod for the flats, the biggest marlin landed alone, the boats' new gear, the bait and the ice at Joe's and Pearl's challenges, line-class records, and most of what M17 left (M18's list: no M18 milestone) ([docs/M19.md](docs/M19.md)) |
 | M20 | What M19 left: the surf's water height, the moon in the sea, wakes in shallow water, the blue-water gun's floats, the landing net, the anchor's splash, the boats' details, the sounds measured in the game, the tone curve's trial, and the checks M19 didn't run ([docs/M20.md](docs/M20.md)) |
 | M21 | The gear as it is: every rod and reel drawn as itself at its real size, in your hands, on others' copies and in the boats' holders; the line in its colour; the sportfisher's deck hand as one of the islanders; hands on the wheel at a helm ([docs/M21.md](docs/M21.md)) |
-| M22 | The wish list, shipped as each part's ready: lobster traps kept through a hurricane, their buoys and bait, a sounder for the bottom; bluefin tuna; the sportfisher's anchor and the harbour's way out; more to come ([docs/M22.md](docs/M22.md)) |
+| M22 | The wish list, shipped as each part was ready (v2.10.1 to v2.18.0): lobster traps kept through a hurricane, their buoys and bait, a sounder for the bottom; bluefin tuna; the sportfisher's anchor and the harbour's way out; the wreck's dive; seasons and villagers; orders for a hired hand; a crab boat; a legend of every kind; the cast, the catch and the load ([docs/M22.md](docs/M22.md)) |
 
 ## How it fits All the Spaces
 
