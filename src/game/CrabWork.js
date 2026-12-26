@@ -4,10 +4,10 @@ import { G } from '../core/Globals.js';
 import { SPRAY } from '../fx/Spray.js';
 import { TrapMeshes } from '../world/boat/TrapModel.js';
 import { FISH } from './FishTable.js';
-import { feet, lb } from './Units.js';
+import { feet, pounds } from './Units.js';
 import { islandTime } from './Weather.js';
 import { buoyColours, buoyGrown, buoyOffset, soakOf } from './Traps.js';
-import { GRAPPLE, GROUNDS, HAUL_SPEED, STRING, aboardPots, baitPot, baitedPots, buyBait, daysSaid, goodness, groundAt, haulS, nextS, ownedPots, potOf, settleStrings, stormTold, stringSaid, whyNot } from './Crab.js';
+import { GRAPPLE, GROUNDS, HAUL_SPEED, SORT_S, STRING, aboardPots, baitPot, baitedPots, buyBait, daysSaid, goodness, groundAt, haulS, nextS, ownedPots, potOf, settleStrings, stormTold, stringSaid, whyNot } from './Crab.js';
 
 // (M22) Golden crab, at the rail of the crab boat and out on the sea (the rules: Crab.js; the boat and where her gear is: world/boat/crabber;
 // docs/m22/crab.md). As TrapWork is for the lobster boat's traps, and drawn by the same meshes, but a line of pots at a time:
@@ -28,8 +28,7 @@ const ABOARD_M = 90, SETTLE_S = 6, ASK_S = 2;
 const PULL = { near: 5, by: 0.22, most: 1.3 }; // m off the next pot, m/s² and m/s: how the hauler draws her along the line
 const REACH = { low: 450, mid: 550, high: 650 }; // a buoy's drawn to here (TrapWork's)
 const T_SET = { slide: 0.8, over: 0.7, sink: 4 }, T_HOOK = 0.9, T_SWING = 1.0, T_STACK = 0.7;
-export const SORT_S = [ 1.6, 2.4, 1.5 ]; // s to sort one, by how many hands she has: you, one hand, two
-const BAIT_S = [ 0, 5, 2.6 ]; // and for a hand to bait one
+const BAIT_S = [ 0, 5, 2.6 ]; // s for her hands to bait one, by how many she has
 const PHASES = [ 'hook', 'drag', 'up', 'swing', 'rail', 'sort', 'stack' ];
 
 const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _p = new Vector3(), _e = new Vector3(), _s = new Vector3( 1, 1, 1 ), _y = new Vector3( 0, 1, 0 );
@@ -633,7 +632,7 @@ export class CrabWork {
 		T.kg += info ? info.lotKg : 0;
 		T.back += P.back;
 		const back = [ females ? plural( females, 'female' ) : '', shorts ? plural( shorts, 'short' ) : '' ].filter( Boolean ).join( ' and ' );
-		game.toast( [ `Pot ${ T.pots } of ${ T.of }`, P.crabs.length ? `${ kept } kept, ${ lb( info ? info.lotKg : 0 ) }` : 'empty', back ? `${ back } back` : '', over ? `no room for ${ over }` : '', P.others.length ? `a ${ P.others[ 0 ].toLowerCase() }, let go` : '' ].filter( Boolean ).join( ' · ' ), 3200 );
+		game.toast( [ `Pot ${ T.pots } of ${ T.of }`, P.crabs.length ? `${ kept } kept, ${ pounds( info ? info.lotKg : 0 ) } lb` : 'empty', back ? `${ back } back` : '', over ? `no room for ${ over }` : '', P.others.length ? `a ${ P.others[ 0 ].toLowerCase() }, let go` : '' ].filter( Boolean ).join( ' · ' ), 3200 );
 		if ( P.back || P.others.length ) this._sound( 'plop' );
 		if ( ! info ) return;
 		game.charted( 'goldenCrab', info.place, _a.set( j.at.x, 0, j.at.z ) );
@@ -673,7 +672,7 @@ export class CrabWork {
 		const T = this._tally, soak = this.job.soak;
 		this.job = null;
 		this._phase( {}, 'stack', 0 );
-		this.game.toast( `The string's in: ${ plural( T.pots, 'pot' ) }, ${ daysSaid( soak.days ) } · ${ T.kept } crab${ T.kept === 1 ? '' : 's' } kept, ${ lb( T.kg ) }, worth about $${ Math.round( T.kg * FISH.goldenCrab.price ).toLocaleString() } · ${ this.hands ? 'your hands are baiting them' : 'bait them and they can go again' }`, 6500 );
+		this.game.toast( `The string's in: ${ plural( T.pots, 'pot' ) }, ${ daysSaid( soak.days ) } · ${ T.kept } crab${ T.kept === 1 ? '' : 's' } kept, ${ pounds( T.kg ) } lb, worth about $${ Math.round( T.kg * FISH.goldenCrab.price ).toLocaleString() } · ${ this.hands ? 'your hands are baiting them' : 'bait them and they can go again' }`, 6500 );
 
 	}
 

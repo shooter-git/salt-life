@@ -155,8 +155,8 @@ export const FISH = {
 	lobster: { name: 'Spiny lobster', sci: 'Panulirus argus', lw: [ 0.0575, 2.9 ], model: 'lobster', habitat: {}, kg: [ 0.25, 3 ], price: 24, fight: 0, stamina: 1, time: 'night', rarity: 0, hand: true, minCm: 24.3, aboardKg: 113.4 },
 	// (M22) the crab boat's, only ever potted, 200 to 900 m down (game/Crab.js, docs/m22/crab.md). Its cm is its shell's width: 193 mm and
 	// 2.09 kg the biggest of Wenner et al.'s 3,217 (1987). $1.76 a pound at the dock in 2006 to 2010 and well over $2 by 2012 (SAFMC,
-	// Amendment 6), about $3 now
-	goldenCrab: { name: 'Golden crab', sci: 'Chaceon fenneri', lw: [ 0.2163, 3.1 ], model: 'goldenCrab', habitat: {}, kg: [ 0.57, 2.1 ], price: 6.6, fight: 0, stamina: 1, time: 'any', rarity: 0, pot: true },
+	// Amendment 6), about $3 now; here 1.8 times that, as the rest of Joe's fish are over what a dock pays
+	goldenCrab: { name: 'Golden crab', sci: 'Chaceon fenneri', lw: [ 0.2163, 3.1 ], model: 'goldenCrab', habitat: {}, kg: [ 0.57, 2.1 ], price: 12, fight: 0, stamina: 1, time: 'any', rarity: 0, pot: true },
 };
 
 // (M17) The flats' fish, seen before they're cast to (game/Sight.js, Bites.seenTake; docs/m17/sight.md), each kind's

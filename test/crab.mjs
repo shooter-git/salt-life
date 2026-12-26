@@ -62,7 +62,7 @@ check( C.byDistance( 2500 ) < 0.7 && C.byDistance( 7000 ) === 1, 'fished down cl
 // ---- the soak, the bait
 check( C.grown( 1 ) > 0.4 && C.grown( 1 ) < 0.55 && C.grown( 3 ) > 0.8 && C.grown( 7 ) === 1, `a day ${ C.grown( 1 ).toFixed( 2 ) } of it, three ${ C.grown( 3 ).toFixed( 2 ) }` );
 check( C.meanCatch( 1, 12 ) < 0.75 * C.meanCatch( 1, 7 ) && C.meanCatch( 1, 40 ) > 0.25 * C.meanCatch( 1, 7 ), 'past its bait they find the way out, down to a floor' );
-check( C.meanCatch( 1, 5, false ) < 1.2, 'next to nothing with no bait' );
+check( C.meanCatch( 1, 5, false ) < 2, 'next to nothing with no bait' );
 {
 
 	const T0 = 24 * 40, string = ( seed, q, over = {} ) => ( { pots: Array.from( { length: 5 }, () => ( { x: 0, z: 0, q, depth: 500, ...over } ) ), T: T0, at: null, seed } );
@@ -79,9 +79,9 @@ check( C.meanCatch( 1, 5, false ) < 1.2, 'next to nothing with no bait' );
 
 	}
 
-	check( mean( kg ) > 9 && mean( kg ) < 14, `a pot on the best ground, five days: ${ mean( keep ).toFixed( 1 ) } to keep, ${ mean( kg ).toFixed( 1 ) } kg (20 to 30 lb a pot is what's hoped for), ${ mean( back ).toFixed( 2 ) } put back` );
-	check( mean( kg ) * 5 * FISH.goldenCrab.price > 280, `a string of five: $${ Math.round( mean( kg ) * 5 * FISH.goldenCrab.price ) }` );
-	check( mean( back ) * 100 > 10 && mean( back ) * 100 < 160, `${ Math.round( mean( back ) * 100 ) } put back of 100 pots` );
+	check( mean( kg ) > 26 && mean( kg ) < 34, `a pot on the best ground, five days: ${ mean( keep ).toFixed( 1 ) } to keep, ${ mean( kg ).toFixed( 1 ) } kg (70 to 100 lb is a good season's), ${ mean( back ).toFixed( 2 ) } put back` );
+	check( mean( kg ) * 5 * FISH.goldenCrab.price > 900, `a string of five: $${ Math.round( mean( kg ) * 5 * FISH.goldenCrab.price ) }` );
+	check( mean( back ) * 100 > 10 && mean( back ) * 100 < 400, `${ Math.round( mean( back ) * 100 ) } put back of 100 pots` );
 	check( odd / 1500 > 0.08 && odd / 1500 < 0.16, 'something else in one pot in eight' );
 	const males = crabs.filter( ( c ) => ! c.female );
 	check( Math.abs( mean( males.map( ( c ) => c.kg ) ) - 0.98 ) < 0.08, `a male's ${ mean( males.map( ( c ) => c.kg ) ).toFixed( 2 ) } kg (0.93 in Wenner's, whose traps kept the small ones)` );

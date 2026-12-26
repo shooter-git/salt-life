@@ -95,6 +95,7 @@ export const HAUL_SPEED = 2.6;
 // there, and each pot behind it a few seconds. The first is the wait, for her hands to bait in and for you to hold her over the line
 export const HAULER_MS = 7.5;
 export const haulS = ( m, ms = HAULER_MS ) => Math.max( 4, m / ( ms > 0 ? ms : HAULER_MS ) );
+export const SORT_S = [ 1.6, 2.4, 1.5 ]; // s to sort one at the table, by how many paid hands she has: you, one, two
 export const nextS = ( ms = HAULER_MS ) => Math.max( 2.2, STRING.gap / ( ms > 0 ? ms : HAULER_MS ) );
 
 // why a pot can't go over here (the prompt's words), or null
@@ -111,9 +112,10 @@ export function whyNot( { depth, id, speed = 0 } ) {
 // ---- the soak. Nothing's down there to see day from night, so it's days. A pot fishes till its bait's gone, about a week (the Nielsens:
 // fish heads and frames packed in a bait well, "7 days before they wear it down"), and after that the crabs find the way out: a string
 // down ten days had fewer in it, and bigger. most: crabs come into a pot on the best ground in a full soak, before the escape gaps let
-// the small ones go: 20 to 30 lb a pot is what's hoped for, and Wenner's best was 22 crabs. tau: how fast they come (judgement: about
-// half of them the first day)
-export const SOAK = { most: 15, full: 7, tau: 1.7, fade: 8, fadeTau: 4, floor: 0.3 };
+// the small ones go. A boat with a patch to itself had 100 lb a trap a week, and 50 to 60 once another came (Lindberg and Wenner 1990); 70 to
+// 100 lb is a good season's, 20 to 30 what's hoped for now (SAFMC): so about 65 lb on the far ground, that nobody's on, and 25 to 35 by the
+// harbour. tau: how fast they come (judgement: about half of them the first day)
+export const SOAK = { most: 36, full: 7, tau: 1.7, fade: 8, fadeTau: 4, floor: 0.3 };
 export const grown = ( days ) => days <= 0 ? 0 : Math.min( 1, ( 1 - Math.exp( - days / SOAK.tau ) ) / ( 1 - Math.exp( - SOAK.full / SOAK.tau ) ) );
 
 // Bait, a pot's worth each: 1.2 to 1.6 kg of herring in Wenner's, fish heads and frames here, Joe's. Unbaited, next to nothing comes
@@ -164,7 +166,7 @@ export function potOf( string, i, T, now = Date.now() ) {
 
 	}
 
-	const n = poisson( meanCatch( p.q, soak.days, p.bait !== false ), r, 40 ), share = females( p.depth );
+	const n = poisson( meanCatch( p.q, soak.days, p.bait !== false ), r, 80 ), share = females( p.depth );
 	for ( let k = 0; k < n; k ++ ) {
 
 		const female = r() < share, [ mean, sd ] = female ? SIZES.female : SIZES.male;
