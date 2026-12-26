@@ -39,7 +39,7 @@ const PAID = {
 	marta: [ '{N}? There\'s been an envelope behind the till with that name on it since I took over the shop. Take it.', 'I\'ve the picture up already. {N}. This has been waiting for somebody.' ],
 	pearl: [ '{N}, after all this time. I keep it in the tea tin. Hold out your hand.', 'You met {N}. I\'m glad it was you. Here.' ],
 };
-const SHOW = { toby: 'I caught {N}!', inez: 'About {N}…', ezra: 'About {N}…', cleve: '{N}.', joe: 'About {N}…', marta: 'About {N}…', pearl: 'About {N}…' };
+const SHOW = { toby: 'I caught {N}!', inez: 'About {N}\u2026', ezra: 'About {N}\u2026', cleve: '{N}.', joe: 'About {N}\u2026', marta: 'About {N}\u2026', pearl: 'About {N}\u2026' };
 const NEW_ASK = { toby: 'Seen any monsters?', inez: 'Anything strange about?', ezra: 'What was the one that got away?', cleve: 'What\'s the biggest you\'ve lost?', joe: 'Heard of anything special?', marta: 'What do people talk about in here?', pearl: 'Seen anything out of the ordinary?' };
 // ({N}: as a sentence starts, or inside one)
 const put = ( t, id ) => t.replace( /\{N\}/g, ( m, i ) => ( ! id ? 'it' : i === 0 || /[.!?] $/.test( t.slice( 0, i ) ) ? LEGENDS[ id ].name : nameIn( id ) ) );
