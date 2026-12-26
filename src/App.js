@@ -2,7 +2,6 @@ import * as THREE from './engine/index.js';
 import './materials/HeightHaze.js'; // (three's fog chunks: before anything is compiled)
 import { viewShadows } from './materials/ViewShadows.js'; // ((M15) and its shadows' chunk)
 import { createStage, gltfLoader } from '@allthespaces/portal/three';
-import { ResolutionGovernor } from '@allthespaces/portal/resolution';
 import { G } from './core/Globals.js';
 import { Input } from './core/Input.js';
 import { SaveStore } from './core/SaveStore.js';
@@ -100,6 +99,7 @@ import { fitStats } from './together/BoatCopies.js';
 import { BoatLamps } from './world/boat/BoatLamps.js';
 import { createGameUI } from './ui/GameUI.js';
 import { PostChain } from './post/PostChain.js';
+import { Pixels } from './post/Pixels.js';
 import { Smoothing } from './post/Smoothing.js';
 import { FLOOD_L } from './game/Hull.js';
 import { releaseGeometries, releaseTextures, uploadTextures, watchContext } from './core/ReleaseAfterUpload.js';
@@ -297,9 +297,9 @@ export class App {
 		this._rest = false; // the frame after a drawn one is skipped
 		if ( this.cpuGL ) this.fitCpuPixels();
 		// dynamic resolution, gentler than the stage's (which aims at 60 frames a second and goes down
-		// to half the pixels, a blur): at least 70%, aiming at 30, and back up when fewer pixels
-		// didn't make frames faster (frames held up by the processor)
-		this.resolution = new ResolutionGovernor( { min: 0.7, targetMs: 1000 / 30, detectCpuBound: true } );
+		// to half the pixels, a blur): at least 70% of a 1080-line screen ((M22) or as many pixels of a bigger one), aiming at 30,
+		// and back up when fewer pixels didn't make frames faster (frames held up by the processor): post/Pixels.js
+		this.resolution = new Pixels();
 		this._ratio = 0; // the pixel ratio last set here
 		this._fullRatio = 1; // the stage's, for the screen
 		this._lastTick = 0;
@@ -2469,6 +2469,8 @@ export class App {
 		this._lastTick = now;
 		const r = this.renderer, ratio = r.getPixelRatio();
 		if ( ratio !== this._ratio ) this._fullRatio = ratio; // the stage sized it again
+		const size = r.getSize( _size );
+		this.resolution.fit( size.x * size.y * this._fullRatio * this._fullRatio );
 		const portrait = this.game && this.game.portrait;
 		if ( portrait && portrait.active ) {
 
