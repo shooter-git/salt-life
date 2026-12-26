@@ -803,7 +803,7 @@ export class Game {
 		// the traders
 		for ( const v of this.vendors ) v.update( dt, p.mode === 'walk' ? p.position : null );
 		this.folk.update( dt );
-		this.legends.update( dt );
+		this.legends?.update( dt );
 		this.updateVendors( inp, p );
 		// ((M15) what the sea's left on the beaches, to pick up)
 		this.updateBeachcomb( inp, p );
@@ -2161,7 +2161,7 @@ export class Game {
 
 			b.species = species;
 			b.kg = rollWeight( species, Math.random, this.hookBait, h.weather, h.big );
-			this.legends.bite( b ); // ((M22) or it's the one with a name, if it's fished for as it wants)
+			this.legends?.bite( b ); // ((M22) or it's the one with a name, if it's fished for as it wants)
 			b.place = placeOf( h, this.rod.bobber.x, this.rod.bobber.z ); // ((M15) where it bit: Places.js)
 			b.at = { x: this.rod.bobber.x, z: this.rod.bobber.z }; // ((M15) and there, for the chart)
 			b.phase = 'nibble';
@@ -2204,7 +2204,7 @@ export class Game {
 
 		} else if ( b.phase === 'take' ) {
 
-			if ( b.legend ) this.legends.lost( b.species, 'missed' );
+			if ( b.legend ) this.legends?.lost( b.species, 'missed' );
 			// ((M19) a fly's spat out, or a tarpon's set once only and the hook not in its bony mouth)
 			if ( rod.rig === 'fly' ) this.toast( b.sets ? 'The hook didn\'t stick in its bony mouth · strip-set again, and again' : 'It spat the fly · strip-set as it eats: the rod low, one long pull', 2600 );
 			else this.toast( this.hookBait ? `It ran off with your ${ BAITS[ this.hookBait ].name.toLowerCase() }` : 'It took the bait and ran', 1800 );
@@ -2231,7 +2231,7 @@ export class Game {
 		// (the line out: no more than the rod casts and a fish could have taken, whatever's gone wrong)
 		// ((M16) past a cast, what the rig has out: and the terms of it, by the tackle on the rod; and hungry, your arm's less)
 		const out = this.rigs.fightOut( Math.min( Math.max( 3, this.rod.lineOut ), this.rod.castM * 1.5 + 10 ) ), T = this.rigs.fightTerms( b );
-		this.fight = new CatchMinigame( { species: b.species, kg: b.kg, ...T, own: b.legend ? this.legends.own( b.species ) : null, reelSpeed: T.reelSpeed * this.daysOut.strength, distance: Number.isFinite( out ) ? out : 3, wind: blowShare( G.windSpeed.value ) } );
+		this.fight = new CatchMinigame( { species: b.species, kg: b.kg, ...T, own: b.legend ? this.legends?.own( b.species ) : null, reelSpeed: T.reelSpeed * this.daysOut.strength, distance: Number.isFinite( out ) ? out : 3, wind: blowShare( G.windSpeed.value ) } );
 		this.fight.leader = T.leader;
 		this.fight.legend = !! b.legend; // ((M22) Legends.js)
 		this.fight.rig = this.rod.rig; // ((M19) what it was taken on: the catch's log and Pearl's challenges, a fly's among them)
@@ -2296,15 +2296,15 @@ export class Game {
 		this.rod.dip = 0;
 		this.hookBait = null; // (Salt Life) taken with the fish, or with the hook
 		const name = FISH[ f.species ].name;
-		if ( f.legend ) this.legends.ended( f, st ); // ((M22) lost, it'll be back)
+		if ( f.legend ) this.legends?.ended( f, st ); // ((M22) lost, it'll be back)
 		if ( st === 'caught' ) {
 
 			// ((M19) on its line's IGFA class (LineClass.js): the line or the fly's tippet it was fought on, yours or the tackle you
 			// had in your hands; not on the electric reel, a powered one IGFA won't have)
 			const cls = f.electric ? null : classOf( f.lineKg, f.rig === 'fly' );
-			const entry = this.state.addFish( f.species, f.kg, this.hour, { day: this.tradeDay, place: f.place, rig: f.rig || null, cls, legend: f.legend ? this.legends.spot( f.at || this.rod.bobber ) : null } );
+			const entry = this.state.addFish( f.species, f.kg, this.hour, { day: this.tradeDay, place: f.place, rig: f.rig || null, cls, legend: f.legend ? this.legends?.spot( f.at || this.rod.bobber ) : null } );
 			const info = this.state.lastCatch;
-			if ( info.legend ) this.legends.landed( info );
+			if ( info.legend ) this.legends?.landed( info );
 			this.charted( f.species, f.place, f.at );
 			info.wanted = entry ? this.wantedFor( entry ) : null; // (Salt Life) on today's wanted list
 			// ((M15) let go where Marta's tag-and-release ask wants one: paid there and then)
@@ -2439,7 +2439,7 @@ export class Game {
 	// (M22) a legend you've had, looked at again (the log's button)
 	showLegend( id ) {
 
-		const card = this.legends.card( id );
+		const card = this.legends?.card( id );
 		if ( ! card || ! this.hud || this.landing || this.fight ) return;
 		this.hud.toggleInventory( false );
 		this.trophyCard = { card, t: 0 };
@@ -2556,7 +2556,7 @@ export class Game {
 		// in the water the fish race the lead line to the bottom; drawn closed, they're in the purse
 		if ( net.state === 'sinking' ) {
 
-			this.legends.underNet();
+			this.legends?.underNet();
 			this.netIn = fish.netStep( net.footprint, dt );
 
 		}
@@ -2605,7 +2605,7 @@ export class Game {
 		} );
 		const where = this.placeAt( net.footprint.x, net.footprint.z );
 		// ((M22) the one with a name, if it's in it: logged and shown by itself)
-		const own = this.legends.netted( caught );
+		const own = this.legends?.netted( caught );
 		if ( own ) this.landNetted( own, where );
 		const r = this.state.addHaul( caught, this.hour, where, this.tradeDay );
 		const got = caught.find( ( f ) => f.species );
@@ -2639,12 +2639,12 @@ export class Game {
 	landNetted( own, where ) {
 
 		const F = this.app.fish, b = this.net.bag, L = LEGENDS[ own.species ];
-		const entry = this.state.addFish( own.species, L.kg, this.hour, { method: 'net', cm: legendCm( own.species ), day: this.tradeDay, place: where, release: L.back ? 'legend' : null, legend: this.legends.spot( this.net.footprint ) } );
+		const entry = this.state.addFish( own.species, L.kg, this.hour, { method: 'net', cm: legendCm( own.species ), day: this.tradeDay, place: where, release: L.back ? 'legend' : null, legend: this.legends?.spot( this.net.footprint ) } );
 		const info = this.state.lastCatch;
-		this.legends.landed( info );
+		this.legends?.landed( info );
 		info.wanted = entry ? this.wantedFor( entry ) : null;
 		this.charted( own.species, where, this.net.footprint );
-		this.legends.gone( own.i );
+		this.legends?.gone( own.i );
 		if ( info.kept ) F.take( own.i );
 		else F.netRelease( own.i, b.x, b.y, b.z, _a.set( 0, 1.2, 1.6 ) );
 		if ( this.app.together ) this.app.together.caught( own.species, info.kg, info.cm, 'net', where, true );
@@ -2884,7 +2884,7 @@ export class Game {
 				// sweep's too: it runs to the end of the line and tears free, with a reel taking line first, on a breakaway out on
 				// its float line, towing the float)
 				const T = spearTerms( g, { tail: sp.tail, distance: Math.max( 1.5, gun.muzzle.distanceTo( gun.tip ) - g.shaftM ), kg: sp.kg } );
-				const f = this.spearFight = new CatchMinigame( { species: sp.id, kg: sp.kg, ...T.terms, own: sp.legend ? this.legends.own( sp.id ) : null } );
+				const f = this.spearFight = new CatchMinigame( { species: sp.id, kg: sp.kg, ...T.terms, own: sp.legend ? this.legends?.own( sp.id ) : null } );
 				f.maxDistance = T.maxDistance;
 				f.floatM = T.floatM;
 				f.spear = true;
@@ -2978,8 +2978,8 @@ export class Game {
 		const shot = shotAt( g, dist, id ? fishWeightKg( id, cm ) : 0 );
 		// (the shaft's own way there, from the gun: from its tip on, and nothing between your eye and its tip)
 		const wall = seen || ( app.steel && app.steel.hit( _a, gun.tip ) < 1 ? 'steel' : dist > g.shaftM + 0.4 ? this.inTheWay( gun.tip, _b ) : null );
-		const own = this.legends.at( hit.i ); // ((M22) one you've heard of by its name; one you haven't, only that it's no ordinary one)
-		this.aim = { i: hit.i, label: own ? this.legends.nameOf( own ) : id ? FISH[ id ].name : sp.label, cm, named: !! own && heard( this.state.legends, own ), rule, dist, grade: shot.grade, wall, far: shot.grade === 'long' || shot.grade === 'out', gun: true };
+		const own = this.legends?.at( hit.i ); // ((M22) one you've heard of by its name; one you haven't, only that it's no ordinary one)
+		this.aim = { i: hit.i, label: own ? this.legends?.nameOf( own ) : id ? FISH[ id ].name : sp.label, cm, named: !! own && heard( this.state.legends, own ), rule, dist, grade: shot.grade, wall, far: shot.grade === 'long' || shot.grade === 'out', gun: true };
 		gun.safety = rule !== 'ok';
 		return this.aim;
 
@@ -3056,7 +3056,7 @@ export class Game {
 		const i3 = hit.i * 3;
 		_a.set( fish.head[ i3 ], fish.head[ i3 + 1 ], fish.head[ i3 + 2 ] );
 		gun.strike( { i: hit.i, L, u: hit.u, body: SPECIES[ sp.model ].body, half: shape.hw * L, head: _a, kill } );
-		const own = this.legends.at( hit.i ); // ((M22) the one with a name)
+		const own = this.legends?.at( hit.i ); // ((M22) the one with a name)
 		this.speared = { i: hit.i, id, legend: !! own, kg: own ? LEGENDS[ own ].kg : kg, cm, kill, tail, big: ! kill && kg > gun.gear.spearHold * 0.3, card: null, cardT: 0 };
 		const au = this.app.audio;
 		if ( au && au.spearHit ) au.spearHit( 'fish', gun.tip );
@@ -3069,9 +3069,9 @@ export class Game {
 
 		const sp = this.speared, gun = this.gun;
 		this.calmThief( sp );
-		const entry = this.state.addFish( sp.id, sp.kg, this.hour, { method: 'spear', cm: sp.cm, day: this.tradeDay, place: this.placeAt( this.app.camera.position.x, this.app.camera.position.z ), legend: sp.legend ? this.legends.spot( this.app.camera.position ) : null } );
+		const entry = this.state.addFish( sp.id, sp.kg, this.hour, { method: 'spear', cm: sp.cm, day: this.tradeDay, place: this.placeAt( this.app.camera.position.x, this.app.camera.position.z ), legend: sp.legend ? this.legends?.spot( this.app.camera.position ) : null } );
 		const info = this.state.lastCatch;
-		if ( info.legend ) this.legends.landed( info );
+		if ( info.legend ) this.legends?.landed( info );
 		this.charted( sp.id, info.place, this.app.camera.position );
 		info.wanted = entry ? this.wantedFor( entry ) : null;
 		if ( this.app.together ) {
@@ -3107,7 +3107,7 @@ export class Game {
 
 		const sp = this.speared, fish = this.app.fish;
 		if ( sp && fish ) fish.take( sp.i );
-		if ( sp && sp.legend ) this.legends.gone( sp.i );
+		if ( sp && sp.legend ) this.legends?.gone( sp.i );
 		this.speared = null;
 		this.app.player.breathPaused = false;
 		this.gun.endLanding();
@@ -3126,7 +3126,7 @@ export class Game {
 			if ( sp.legend ) {
 
 				fish.release( sp.i );
-				this.legends.lost( sp.id, 'tore' );
+				this.legends?.lost( sp.id, 'tore' );
 
 			} else if ( sp.kill ) fish.take( sp.i );
 			else fish.release( sp.i );
@@ -3254,7 +3254,7 @@ export class Game {
 			if ( ok ) {
 
 				const cm = Math.round( fish.size[ i ] * 100 );
-				const own = this.legends.at( i ); // ((M22) the one with a name)
+				const own = this.legends?.at( i ); // ((M22) the one with a name)
 				this.netted = { i, cm, legend: !! own, kg: own ? LEGENDS[ own ].kg : fishWeightKg( 'lobster', cm ), berried: ! own && fish.berried( i ), t: 0, card: null, cardT: 0 };
 				this.toast( 'In the net!', 1200 );
 
@@ -3290,9 +3290,9 @@ export class Game {
 		const n = this.netted;
 		n.gauged = true;
 		const release = lobsterBack( n.cm, n.berried, this.yearDay, FISH.lobster.minCm ); // ((M22) every one in the closed season)
-		const entry = this.state.addFish( 'lobster', n.kg, this.hour, { method: 'hand', cm: n.cm, day: this.tradeDay, release, place: this.placeAt( this.app.camera.position.x, this.app.camera.position.z ), legend: n.legend ? this.legends.spot( this.app.camera.position ) : null } );
+		const entry = this.state.addFish( 'lobster', n.kg, this.hour, { method: 'hand', cm: n.cm, day: this.tradeDay, release, place: this.placeAt( this.app.camera.position.x, this.app.camera.position.z ), legend: n.legend ? this.legends?.spot( this.app.camera.position ) : null } );
 		const info = this.state.lastCatch;
-		if ( info.legend ) this.legends.landed( info );
+		if ( info.legend ) this.legends?.landed( info );
 		this.charted( 'lobster', info.place, this.app.camera.position );
 		info.wanted = entry ? this.wantedFor( entry ) : null;
 		if ( this.app.together ) {
@@ -3327,7 +3327,7 @@ export class Game {
 
 		const n = this.netted, fish = this.app.fish;
 		this.netted = null;
-		if ( n && n.legend && n.gauged ) this.legends.gone( n.i );
+		if ( n && n.legend && n.gauged ) this.legends?.gone( n.i );
 		if ( n && fish ) {
 
 			if ( n.card && n.card.kept ) fish.take( n.i );
@@ -3364,8 +3364,8 @@ export class Game {
 
 		const a = this.lobsterAim;
 		if ( ! a || ! this.submerged ) return null;
-		const own = this.legends.at( a.i );
-		return { label: own ? this.legends.nameOf( own ) : a.state === 'den' ? 'Spiny lobster · in its den' : FISH.lobster.name, cm: a.cm, carapace: true, rule: 'ok', far: a.dist > a.reach };
+		const own = this.legends?.at( a.i );
+		return { label: own ? this.legends?.nameOf( own ) : a.state === 'den' ? 'Spiny lobster · in its den' : FISH.lobster.name, cm: a.cm, carapace: true, rule: 'ok', far: a.dist > a.reach };
 
 	}
 
