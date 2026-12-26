@@ -1569,9 +1569,9 @@ export class App {
 
 		}
 
-		// (and the wreck and the turtles' beach, the other side of the mountain, and the shutters' boards, put up for a hurricane)
-		const far = /^(Wreck|Turtles|BoardedUp)/;
-		this._heldLandmarks = this.scene.children.filter( ( c ) => far.test( c.name ) ).map( ( m ) => [ m, m.parent ] );
+		// (and the wreck and the turtles' beach, the other side of the mountain from the village, if you're not starting by them)
+		const from = this.player.position, box = new THREE.Box3(), at = new THREE.Vector3();
+		this._heldLandmarks = this.scene.children.filter( ( c ) => /^(Wreck|Turtles)/.test( c.name ) && box.setFromObject( c ).getCenter( at ).distanceTo( from ) > 400 ).map( ( m ) => [ m, m.parent ] );
 		for ( const [ m ] of this._heldLandmarks ) m.removeFromParent();
 		this._heldNet = this.game.net.meshes.map( ( m ) => [ m, m.parent ] );
 		const s = this.settings, w = weatherAt( islandTime( s.day, s.timeOfDay ), this.weatherPick(), s.weatherSince );
