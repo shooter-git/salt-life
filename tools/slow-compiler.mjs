@@ -11,7 +11,7 @@
 //
 // What froze that laptop for 16 s, two seconds after it opened, isn't known. Two ways it may be:
 //   (as it comes)   a program first drawn into several textures at once, and the clouds' two marches, are made over again by that
-//                   draw, for as long again. It's what fits: the clouds were first drawn then, one takes 17 s, and the load itself,
+//                   draw, for as long again, by the graphics process's one thread: whatever's asked of it waits, and the next frame. It's what fits: the clouds were first drawn then, one takes 17 s, and the load itself,
 //                   with a dozen long programs on their way, wasn't held at all
 //   SLOW_HOLD=1     from ready on, while a program over HOLD ms is being made, every call that returns something waits, and so does
 //                   the next frame
@@ -69,7 +69,16 @@ export function slowCompiler( { cores, late, far, less, none, hold } ) {
 		return running.find( ( j ) => j.took > hold );
 
 	};
+	let busy = 0, who = '';
 	const held_ = ( by ) => {
+
+		if ( now() < busy ) {
+
+			const from = now();
+			while ( now() < busy );
+			held.push( { name: who, by: `its first draw (${ by })`, at: Math.round( from ), ms: Math.round( now() - from ) } );
+
+		}
 
 		const job = long(), from = now();
 		if ( ! job ) return;
@@ -78,14 +87,14 @@ export function slowCompiler( { cores, late, far, less, none, hold } ) {
 
 	};
 	const frame = window.requestAnimationFrame.bind( window );
-	if ( hold ) window.requestAnimationFrame = ( f ) => frame( ( t ) => {
+	window.requestAnimationFrame = ( f ) => frame( ( t ) => {
 
-		const from = now(), job = long();
-		if ( ! job ) return f( t );
+		const from = now(), job = long(), drawing = from < busy;
+		if ( ! job && ! drawing ) return f( t );
 		const look = () => {
 
-			if ( long() ) return void setTimeout( look, 20 );
-			held.push( { name: job.name, by: 'the frame', at: Math.round( from ), ms: Math.round( now() - from ) } );
+			if ( long() || now() < busy ) return void setTimeout( look, 20 );
+			held.push( { name: job ? job.name : who, by: 'the frame', at: Math.round( from ), ms: Math.round( now() - from ) } );
 			f( now() );
 
 		};
@@ -95,6 +104,7 @@ export function slowCompiler( { cores, late, far, less, none, hold } ) {
 	const wait = ( program, by ) => {
 
 		const job = program && of.get( program );
+		held_( by );
 		if ( ! job || job.used ) return;
 		job.used = true;
 		const from = now();
@@ -188,11 +198,11 @@ export function slowCompiler( { cores, late, far, less, none, hold } ) {
 		if ( job && ! job.drawn ) {
 
 			job.drawn = Math.round( now() );
-			if ( ! none && ( /^SkyClouds(Pano|Trace)$/.test( job.name ) || bound && outputs.get( bound ) > 1 ) ) {
+			if ( ! none && ( /^SkyClouds(Pano|Trace|March)$/.test( job.name ) || bound && outputs.get( bound ) > 1 ) ) {
 
-				const until = now() + job.took;
-				held.push( { name: job.name, by: 'its first draw', at: Math.round( now() ), ms: Math.round( job.took ) } );
-				while ( now() < until );
+				// (the graphics process's thread's: the page goes on till it next asks it something, or for a frame)
+				busy = Math.max( now(), busy ) + job.took;
+				who = job.name;
 
 			}
 
@@ -205,12 +215,12 @@ export function slowCompiler( { cores, late, far, less, none, hold } ) {
 }
 
 // how many times its length's worth each of these took there (`avatar`'s 18 s there was the freeze's, by the look of it, not its own)
-export const FAR = { Water: 3.93, SkyCloudsPano: 33.2, SkyCloudsTrace: 33.2, 'veg-leaf-atlas-bake': 55, FishProp: 3.18, FishPropFins: 3.27, Fish: 2.87, 'veg-plant-leaf': 2.89 };
+export const FAR = { Water: 3.93, SkyCloudsPano: 33.2, SkyCloudsTrace: 33.2, SkyCloudsMarch: 33.2, 'veg-leaf-atlas-bake': 55, FishProp: 3.18, FishPropFins: 3.27, Fish: 2.87, 'veg-plant-leaf': 2.89 };
 // [ whose ( *: any other's ), what's in it now, the share of what there was that's left ]
 export const LESS = [
-	[ 'SkyCloudsPano', 'scLightDepths', 0.36 ], [ 'SkyCloudsTrace', 'scLightDepths', 0.36 ],
+	[ 'SkyCloudsPano', 'scLightDepths', 0.36 ], [ 'SkyCloudsTrace', 'scLightDepths', 0.36 ], [ 'SkyCloudsMarch', 'scLightDepths', 0.36 ],
 	[ 'veg-plant-leaf', 'int many = 3', 0.66 ],
-	[ 'Water', 'define SHORE_ROUNDS', 0.6 ], [ 'Water', '#define WATER_PLAIN', 0.63 ],
+	[ 'Water', 'define SHORE_ROUNDS', 0.6 ], [ 'Water', 'int boils', 0.55 ], [ 'Water', '#define WATER_PLAIN', 0.63 ],
 	[ 'veg-leaf-atlas-bake', 'bool second', 0.06 ], [ 'FishProp', 'llCount', 0.76 ], [ 'FishPropFins', 'llCount', 0.76 ], [ 'Fish', 'llCount', 0.88 ], [ '*', 'llCount', 0.75 ],
 ];
 const HOLD = 5000;

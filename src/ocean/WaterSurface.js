@@ -572,7 +572,8 @@ ${ lean ? '' : /* glsl */`
 	if ( abs( frontOff ) < 80.0 ) {
 		// (round a loop: the ground's height, two maps' worth, is big to have four copies of)
 		vec2 slope = vec2( 0.0 );
-		for ( int i = 0; i < 4; i ++ ) {
+		int sides = 4 + int( min( waterSunColor.r, 0.0 ) );
+		for ( int i = 0; i < sides; i ++ ) {
 			vec2 at = vec2( i == 0 ? 8.0 : i == 1 ? - 8.0 : 0.0, i == 2 ? 8.0 : i == 3 ? - 8.0 : 0.0 );
 			slope += at / 8.0 * terrainHeightAt( vWater.xz + at );
 		}
@@ -671,7 +672,9 @@ ${ lean ? '' : /* glsl */`
 	float weed = 0.0, weedTone = 0.0;
 	float fw = length( fwidth( vWaterX0 ) );
 ${ lean ? '' : /* glsl */`
-	for ( int i = 0; i < ${ WEED_MAX[ tier ] ?? WEED_MAX.low }; i ++ ) {
+	// ((M22) loops a compiler isn't told the length of, so it can't write them out: LocalLights)
+	int weeds = ${ WEED_MAX[ tier ] ?? WEED_MAX.low } + int( min( waterSunColor.r, 0.0 ) );
+	for ( int i = 0; i < weeds; i ++ ) {
 		if ( i >= waterWeedCount ) break;
 		vec4 A = waterWeed[ 2 * i ], B = waterWeed[ 2 * i + 1 ];
 		vec2 ax = A.zw;
@@ -724,7 +727,8 @@ ${ lean ? '' : /* glsl */`
 	weed = clamp( weed, 0.0, 1.0 ) * smoothstep( 0.3, 1.0, depth );
 	// (the water boiling white where a school's driven bait up, in patches that come and go)
 #ifndef WATER_PLAIN
-	for ( int i = 0; i < ${ BOIL_MAX }; i ++ ) {
+	int boils = ${ BOIL_MAX } + int( min( waterSunColor.r, 0.0 ) );
+	for ( int i = 0; i < boils; i ++ ) {
 		if ( i >= waterBoilCount ) break;
 		vec4 b = waterBoil[ i ];
 		vec2 rp = vWaterX0 - b.xy;

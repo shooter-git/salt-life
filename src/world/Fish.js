@@ -7,7 +7,8 @@ import { startRoute, stepRoute } from './wreck/WreckLife.js';
 import { tideState } from '../game/IslandClock.js';
 import { SPECIES } from './fish/FishSpecies.js';
 import { seedOf } from './fish/LegendLooks.js';
-import { createSwimMaterial } from './fish/FishMaterial.js';
+import { createSwimMaterial, halfOf } from './fish/FishMaterial.js';
+import { OWN_SKINS } from './fish/OwnSkins.js';
 import { bandFade } from '../materials/LODFade.js';
 import { CONDITIONS, SURF_MAX, hash } from '../game/Weather.js';
 import { G } from '../core/Globals.js';
@@ -393,8 +394,15 @@ export class FishSchools {
 		const cap = merged.kinds.map( () => 0 );
 		for ( let i = 0; i < n; i ++ ) for ( let l = 0; l < 4; l ++ ) cap[ this.kind[ i ] + l ] ++;
 		this.batch = new KindBatch( 'Fish', { geometry: merged, kinds: merged.kinds, count: n, stride: 4, capacity: cap } );
-		this.material = createSwimMaterial( this.batch, { ground: this.ground, lite: this.cfg.lite } );
+		// ((M22) with a graphics card two materials, each with half the fish's markings in its program: createSwimMaterial's halves)
+		const halves = OWN_SKINS.on ? [ 0, 1 ].map( ( half ) => createSwimMaterial( this.batch, { ground: this.ground, lite: this.cfg.lite, half } ) ) : null;
+		this.material = halves ? halves[ 0 ] : createSwimMaterial( this.batch, { ground: this.ground, lite: this.cfg.lite } );
 		this.batch.setMaterial( this.material );
+		if ( halves ) this.modelNames.forEach( ( name, i ) => {
+
+			for ( let l = 0; l < 4; l ++ ) this.batch.kinds[ i * 4 + l ].mesh.material = halves[ halfOf( name ) ];
+
+		} );
 		this.batch.releaseAfterUpload();
 		for ( const m of this.batch.meshes ) this.group.add( m );
 

@@ -19,6 +19,7 @@ export class Programs {
 
 		this.renderer = renderer;
 		this.started = false;
+		this.paused = false; // (nothing asked of the driver for now: App's first draw of the clouds)
 		this._asked = new WeakMap(); // program -> [ when it was asked for, when it said it was made ]
 		this._turn = null;
 		const compile = renderer.compile;
@@ -95,7 +96,7 @@ export class Programs {
 
 			const look = () => {
 
-				if ( ! this.made( programs ) ) return void setTimeout( look, LOOK );
+				if ( this.paused || ! this.made( programs ) ) return void setTimeout( look, LOOK );
 				if ( this.started ) this.use( programs );
 				resolve();
 

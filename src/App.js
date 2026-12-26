@@ -103,7 +103,7 @@ import { hiddenBox } from './world/SightLine.js';
 import { drawnAt } from './world/SmallThings.js';
 import { Programs } from './core/Programs.js';
 import { earlyStandIns } from './core/EarlyShaders.js';
-import { OWN_SKINS } from './world/village/FishProps.js';
+import { OWN_SKINS } from './world/fish/OwnSkins.js';
 import { PostChain } from './post/PostChain.js';
 import { Pixels } from './post/Pixels.js';
 import { Smoothing } from './post/Smoothing.js';
@@ -383,6 +383,16 @@ export class App {
 		this.rockCover = new RockCover();
 		wetSurfaces.under( this.cover, this.rockCover );
 		if ( ! this.cpuGL ) this.askEarly();
+		// ((M22) the clouds drawn once as soon as they can be, which may have the driver busy for seconds (SkyProClouds.prime): the rest of
+		// the load goes on meanwhile, asking it nothing it would have to wait for)
+		let asking = true;
+		const clouds = this.cpuGL ? null : this.sky.cloudsMade.then( () => {
+
+			this.programs.paused = asking;
+			this.programs.use( this.programs.of( ...this.sky.clouds.meshes ) );
+			this.sky.cloudsIn();
+
+		} );
 		OWN_SKINS.on = ! this.cpuGL; // ((M22) a mesh's fish have only their own markings in their skin's program: FishProps)
 		// the village flattens building pads into the heightmap: build it before the ground (whose
 		// textures are made from the heights) and everything placed on it
@@ -796,10 +806,12 @@ export class App {
 		// ((M22) every one that's in the world waited for, long or not: on a slow compiler's first visit one still being made after the
 		// start may hold the frames up till it is (docs/load-time.md). What's held back's made after, one at a time: prepareLate)
 		const needed = this.cpuGL ? null : new Set( renderer.info.programs );
+		if ( ! this.cpuGL ) asking = this.programs.paused = false;
 		await this.sky.compiled;
 		if ( ! this.cpuGL ) {
 
-			await Promise.all( [ this.programs.ready( needed ), this.sky.cloudsMade.then( () => this.sky.cloudsIn() ) ] );
+			await clouds;
+			await this.programs.ready( needed );
 			for ( const { mesh } of this._early ) mesh.material.dispose();
 			this._early = null;
 			part( 'shaders made' );

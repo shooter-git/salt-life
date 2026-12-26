@@ -44,7 +44,14 @@ try {
 		portal.progress( p, label );
 		veil?.show( p, label );
 		performance.mark( `load: ${ label }` ); // (where the load's time goes, in a profile)
-		await new Promise( ( r ) => requestAnimationFrame( () => setTimeout( r, 0 ) ) );
+		// ((M22) or without one, if none comes in a tenth of a second: while a slow compiler has hold of the graphics process there
+		// are none, and there's all this to do meanwhile)
+		await new Promise( ( r ) => {
+
+			requestAnimationFrame( () => setTimeout( r, 0 ) );
+			setTimeout( r, 100 );
+
+		} );
 
 	};
 

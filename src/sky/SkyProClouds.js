@@ -1223,22 +1223,42 @@ ScMarch scMarch( vec3 origin, vec3 dir, float dither, float pixelConeAngle, floa
 `;
 
 // the view: one lattice slot of every block per frame (colour + depth, MRT)
+// ((M22) and the panorama, by the same program (scPanorama): the march is all but the whole of either, and Direct3D's compiler was
+// seconds over each)
 const TRACE_PASS = ( cirrus ) => ATMOSPHERE_GLSL + UNIFORMS_GLSL + CORE_GLSL + MARCH_GLSL + cirrus + /* glsl */`
 layout( location = 1 ) out highp vec4 scOutMeta;
+uniform vec2 scPanoSize;
+uniform float scPanoSteps;
+uniform float scPanorama; // 1: the panorama's (PANO_PASS, on its own)
 void main() {
-	vec2 id = floor( gl_FragCoord.xy );
-	vec2 uv = scSourceUV( id );
-	// the history is stored y up (WebGL), the camera rays y down
-	vec3 dir = scRay( vec2( uv.x, 1.0 - uv.y ) );
-	// interleaved gradient noise (Jimenez 2014) instead of the blue noise texture, advanced per frame
-	float noise = fract( 52.9829189 * fract( dot( id, vec2( 0.06711056, 0.00583715 ) ) ) );
-	float dither = scfTemporal.x > 0.0 ? fract( noise + scfClock.x * 0.61803398875 ) : 0.5;
-	float pixelConeAngle = 2.0 * scfPosition.w / scfViewport.y;
-	float stepConeAngle = 2.0 * scfPosition.w / scfViewport.w;
-	ScMarch m = scMarch( scfPosition.xyz, dir, dither, pixelConeAngle, stepConeAngle, int( scfMarch.y ), scfDisplay.y > 0.0 );
+	vec3 dir;
+	float dither = 0.5, pixelConeAngle, stepConeAngle;
+	int steps = int( scfMarch.y );
+	bool bounds = scfDisplay.y > 0.0;
+	if ( scPanorama > 0.5 ) {
+		vec2 texel = floor( gl_FragCoord.xy ) * scfPano.z + scfPano.xy;
+		vec2 uv = ( texel + 0.5 ) / scPanoSize;
+		float elev = uv.y * uv.y * ${ f( PANO_RANGE ) } + ${ f( PANO_MIN ) };
+		float az = uv.x * ${ f( 2 * Math.PI ) };
+		dir = vec3( cos( elev ) * cos( az ), sin( elev ), cos( elev ) * sin( az ) );
+		pixelConeAngle = stepConeAngle = ${ f( 2 * Math.PI ) } / scPanoSize.x;
+		steps = int( scPanoSteps );
+		bounds = true;
+	} else {
+		vec2 id = floor( gl_FragCoord.xy );
+		vec2 uv = scSourceUV( id );
+		// the history is stored y up (WebGL), the camera rays y down
+		dir = scRay( vec2( uv.x, 1.0 - uv.y ) );
+		// interleaved gradient noise (Jimenez 2014) instead of the blue noise texture, advanced per frame
+		float noise = fract( 52.9829189 * fract( dot( id, vec2( 0.06711056, 0.00583715 ) ) ) );
+		dither = scfTemporal.x > 0.0 ? fract( noise + scfClock.x * 0.61803398875 ) : 0.5;
+		pixelConeAngle = 2.0 * scfPosition.w / scfViewport.y;
+		stepConeAngle = 2.0 * scfPosition.w / scfViewport.w;
+	}
+	ScMarch m = scMarch( scfPosition.xyz, dir, dither, pixelConeAngle, stepConeAngle, steps, bounds );
 	// Tidewater's cirrus veil behind the cumulus
 	vec4 hi = cloudsHigh( dir, pixelConeAngle );
-	gl_FragColor = vec4( m.color + hi.rgb * ( 1.0 - m.alpha ), 1.0 - ( 1.0 - m.alpha ) * hi.a );
+	gl_FragColor = vec4( m.color + hi.rgb * ( 1.0 - m.alpha ), scPanorama > 0.5 ? ( 1.0 - m.alpha ) * hi.a : 1.0 - ( 1.0 - m.alpha ) * hi.a );
 	// km depth fits half float
 	scOutMeta = vec4( m.depth * 0.001, 1.0, 0.0, 0.0 );
 }
@@ -1610,7 +1630,10 @@ export class SkyProClouds {
 		this.warmLattice = q.warmLattice || WARM_LATTICE;
 		this.warmFrames = this.warmLattice ** 2;
 		const slot = Math.min( this.warmLattice, q.panoLattice );
-		this.panoSlot = floatTarget( Math.ceil( PW / slot ), Math.ceil( PH / slot ), { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } );
+		// ((M22) with a view trace it's drawn by the view's program, which has a second picture to draw: TRACE_PASS)
+		this.panoSlot = floatTarget( Math.ceil( PW / slot ), Math.ceil( PH / slot ), { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, count: q.view ? 2 : 1 } );
+		if ( q.view ) this.panoSlot.textures[ 1 ].format = THREE.RGFormat;
+
 		if ( q.view ) {
 
 			// the trace (1/lattice² of the history) and the history ping-pong: colour + ( depth, carried depth )
@@ -1699,18 +1722,20 @@ export class SkyProClouds {
 		this.noisePass = new Pass( NOISE_PASS, { nzLayer: { value: 0 } }, {}, 'SkyCloudsNoise' );
 		this.weatherPass = new Pass( WEATHER_PASS, { scsWeatherMass: U.scsWeatherMass, scsWeatherDetail: U.scsWeatherDetail, scsWeather: U.scsWeather, scWeatherSize: { value: this.quality.weather } }, {}, 'SkyCloudsWeather' );
 		this.boundsPass = new Pass( BOUNDS_PASS, { scWeatherMap: U.scWeatherMap }, {}, 'SkyCloudsBounds' );
-		this.panoPass = new Pass( PANO_PASS( cirrus ), { ...marchUniforms, scPanoSize: { value: new THREE.Vector2( ...this.quality.pano ) }, scPanoSteps: { value: this.quality.panoSteps } }, {}, 'SkyCloudsPano' );
+		// ((M22) where there's a view trace, one program for both: TRACE_PASS)
+		const panorama = { ...marchUniforms, scPanoSize: { value: new THREE.Vector2( ...this.quality.pano ) }, scPanoSteps: { value: this.quality.panoSteps } };
+		this.panoPass = this.quality.view ? new Pass( TRACE_PASS( cirrus ), { ...panorama, scPanorama: { value: 0 } }, {}, 'SkyCloudsMarch' ) : new Pass( PANO_PASS( cirrus ), panorama, {}, 'SkyCloudsPano' );
 		this.panoScatterPass = new Pass( PANO_SCATTER_PASS, { scfPano: U.scfPano, scPanoSlot: { value: this.panoSlot.texture } }, {}, 'SkyCloudsPanoScatter' );
 		this.passList = [ this.noisePass, this.weatherPass, this.boundsPass, this.panoPass, this.panoScatterPass, ...this.cirrus.passList ];
 		if ( this.quality.view ) {
 
-			this.tracePass = new Pass( TRACE_PASS( cirrus ), marchUniforms, {}, 'SkyCloudsTrace' );
+			this.tracePass = this.panoPass;
 			this.resolvePass = new Pass( RESOLVE_PASS, {
 				...U,
 				scCurrentColor: { value: this.source.textures[ 0 ] }, scCurrentMeta: { value: this.source.textures[ 1 ] },
 				scPreviousColor: { value: null }, scPreviousMeta: { value: null },
 			}, {}, 'SkyCloudsResolve' );
-			this.passList.push( this.tracePass, this.resolvePass );
+			this.passList.push( this.resolvePass );
 
 		}
 
@@ -1729,7 +1754,8 @@ export class SkyProClouds {
 	prime() {
 
 		const like = [ 1, 2 ].map( ( count ) => new THREE.WebGLRenderTarget( 2, 2, { type: THREE.HalfFloatType, depthBuffer: false, count } ) );
-		for ( const p of this.passList ) p.render( this.renderer, like[ p === this.tracePass || p === this.resolvePass ? 1 : 0 ] );
+		// (the march last: it's what may hold the driver up)
+		for ( const p of [ ...this.passList.filter( ( p ) => p !== this.panoPass ), this.panoPass ] ) p.render( this.renderer, like[ p === this.tracePass || p === this.resolvePass ? 1 : 0 ] );
 		for ( const t of like ) t.dispose();
 
 	}
@@ -2047,6 +2073,7 @@ export class SkyProClouds {
 		sl.scissor.copy( sl.viewport );
 		sl.scissorTest = true;
 		const held = warming ? this._steady : null, live = held ? held.map( ( [ u, v ] ) => swapIn( u, v ) ) : null;
+		if ( q.view ) this.panoPass.uniforms.scPanorama.value = 1;
 		this.panoPass.render( r, sl );
 		if ( live ) held.forEach( ( [ u ], i ) => { u.value = live[ i ]; } );
 		this.panoScatterPass.render( r, warming ? this.panoramas[ 1 ] : this.panorama, false );
@@ -2116,6 +2143,7 @@ export class SkyProClouds {
 				U.scfClock.value = [ this._slotIndex % 4096, this._elapsed, dt, 0 ];
 				U.scfTemporal.value = [ q.historyWeight, Math.min( 1, P.wind.evolutionSpeed * dt / 100 ), this._rebuild < cycle ? 1 : 0, 0 ];
 
+				this.tracePass.uniforms.scPanorama.value = 0;
 				this.tracePass.render( r, this.source );
 				const out = this.history[ this._pp ], last = this.history[ 1 - this._pp ];
 				const ru = this.resolvePass.uniforms;

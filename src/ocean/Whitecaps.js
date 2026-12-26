@@ -248,7 +248,8 @@ vec2 wcCarrier( vec4 A, float u, float s, float du, float ds, float chance, floa
 	// passed here, spreading and thinning at its edges as it ages. (A crest a time round a loop: wcEvent is
 	// in the program once, not once for each)
 	float roller = 0.0, white = 0.0;
-	for ( int j = 0; j <= ${ ages }; j ++ ) {
+	int last = ${ ages } + int( min( chance, 0.0 ) ); // ((M22) ${ ages }: loops a compiler isn't told the length of, so it can't write them out: LocalLights)
+	for ( int j = 0; j <= last; j ++ ) {
 		if ( j == 0 && a >= ${ f( ROLLER * ( 1 + ROLLER_RAG[ 0 ] + ROLLER_RAG[ 1 ] ) ) } + du ) continue;
 		float age = j == 0 ? 0.0 : ( fu + float( j ) - u ) * T;
 		vec3 e = wcEvent( fu + at.y + float( j ), s, at.w, waveTime - age, T, chance, salt, ds + ${ f( SPREAD ) } * age / T );
@@ -274,7 +275,8 @@ vec2 whitecapsAt( vec2 x0 ) {
 	vec3 s = vec3( wcAlong( x0, waveA[ W[ 0 ] ] ), wcAlong( x0, waveA[ W[ 1 ] ] ), wcAlong( x0, waveA[ W[ 2 ] ] ) ) + vec3( whitecapAt[ 0 ].z, whitecapAt[ 1 ].z, whitecapAt[ 2 ].z );
 	vec3 du = fwidth( u ), ds = fwidth( s );
 	vec2 r = vec2( 0.0 );
-	for ( int k = 0; k < 3; k ++ ) {
+	int many = 3 + int( min( whitecapSize, 0.0 ) );
+	for ( int k = 0; k < many; k ++ ) {
 		bool big = k == 2;
 		vec2 c = wcCarrier( waveA[ W[ k ] ], u[ k ], s[ k ], du[ k ], ds[ k ],
 			big ? whitecapBig.x : whitecapChance[ k ], big ? whitecapBig.y : whitecapChance[ k + 2 ], k == 0 ? ${ CARRIERS[ 0 ].salt }u : k == 1 ? ${ CARRIERS[ 1 ].salt }u : ${ BIG.salt }u,

@@ -116,6 +116,7 @@ export class ScannedDebris {
 				const mesh = new THREE.InstancedMesh( geo, material, counts[ k ] );
 				mesh.name = 'debris-scan-' + id + '-lod' + l;
 				mesh.count = 0;
+				mesh.visible = false; // ((M22) till there are some to draw: a mesh with none still has its program used)
 				mesh.castShadow = this.castShadow && l === 0;
 				mesh.receiveShadow = true;
 				mesh.frustumCulled = false;
