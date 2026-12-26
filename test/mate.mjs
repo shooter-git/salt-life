@@ -213,6 +213,42 @@ ok( rough.closing > 0.6 * MATE.least && rough.closing < 1.4 * MATE.least, `in 3 
 
 }
 
+// ---- (M22) his day's pay: once for each of the island's days, however often she's in and out
+{
+
+	const { Mate } = await import( '../src/game/rigs/Mate.js' );
+	const { cleanDays } = await import( '../src/game/Seaworthy.js' );
+	const state = { boat: 'lobster', stats: { deckhandDay: 160 }, days: cleanDays( {} ), money: 1000, dues: { owed: 0 }, save() {}, emit() {} };
+	const settings = { day: 5 }, b = { moored: false, hauled: false }, mate = Object.create( Mate.prototype );
+	mate.game = { state, toast() {}, app: { settings } };
+	Object.defineProperty( mate, 'crew', { value: { day: 'deckhandDay', name: 'deckhand' } } );
+	const out = ( day, h = 0 ) => {
+
+		settings.day = day;
+		state.days.out = h;
+		mate._pay( state.stats, b );
+		return state.money;
+
+	};
+	const home = () => {
+
+		state.days.mate = 0;
+		state.days = cleanDays( JSON.parse( JSON.stringify( state.days ) ) ); // (and a save and a load)
+
+	};
+	ok( out( 5 ) === 840 && out( 5, 6 ) === 840, 'out: his day paid, once' );
+	home();
+	ok( out( 5 ) === 840, 'home and out again the same day, saved and loaded between: not paid twice' );
+	home();
+	ok( out( 6 ) === 680, 'out the next day: another day' );
+	ok( out( 7, 25 ) === 520, 'and one more for each 24 hours she stays out' );
+	home();
+	state.boat = 'sportfisher';
+	ok( out( 7 ) === 360, 'another boat, another hand: his own day' );
+	ok( cleanDays( { paid: { boat: 'raft', day: 3 } } ).paid === undefined && cleanDays( { paid: { boat: 'lobster', day: 'x' } } ).paid === undefined, 'nonsense in a save is dropped' );
+
+}
+
 if ( fails ) {
 
 	console.log( `${ fails } failed` );

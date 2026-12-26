@@ -487,10 +487,14 @@ export class Mate {
 		const st = this.game.state, d = st.days;
 		const H = this.crew, day = H ? s[ H.day ] : 0;
 		if ( ! day || b.moored || b.hauled ) return;
+		// ((M22) his day's his day: home and out again in it isn't another, as an order home at noon made it)
+		const today = Math.floor( this.game.app?.settings?.day ?? NaN );
+		if ( ! ( d.mate | 0 ) && d.paid && d.paid.boat === st.boat && d.paid.day === today ) d.mate = 1;
 		const due = Math.floor( ( d.out || 0 ) / 24 ) + 1;
 		if ( ( d.mate | 0 ) >= due ) return;
 		const owe = ( due - ( d.mate | 0 ) ) * day;
 		d.mate = due;
+		if ( today >= 0 ) d.paid = { boat: st.boat, day: today };
 		const paid = st.money >= owe;
 		if ( paid ) st.money -= owe;
 		else st.dues.owed += owe;

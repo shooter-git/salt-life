@@ -89,7 +89,7 @@ Cruise under orders: 6.2 m/s for the lobster boat, 10 for the sportfisher, 9.5 f
 
 ## Worth knowing
 
-- He's paid each time she leaves her berth on a new trip, as the mate always was. Home and out again the same day is another $160.
+- He's paid once for each of the island's days she's out, however often she's home and away again in it, and one more for each 24 hours she stays out. The mate the same: until now a second trip the same day was a second day's pay.
 - The crawfish's closed season holds for what he hauls: you take it out of the trap, by the same gauge. The order says it's closed.
 - Shut the game with her under way and she's kept as at anchor, where her rode reaches, not left adrift.
 
