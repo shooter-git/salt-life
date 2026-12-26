@@ -5,12 +5,13 @@
 //   - the line in the air leaves at the last guide: in your hands, in another player's (together/TheirRod.js) and in a holder.
 //   node test/rod-line.mjs
 import { Group, PerspectiveCamera, Scene, Vector3 } from '../src/engine/index.js';
-import { BEND_P, FishingRod, bowRod, createRodMaterial, fitRodMesh } from '../src/game/FishingRod.js';
+import { FishingRod, bowRod, createRodMaterial, fitRodMesh } from '../src/game/FishingRod.js';
 import { gearModel } from '../src/game/rigs/GearModels.js';
 import { HolderRods } from '../src/game/rigs/HolderRods.js';
 import { PART } from '../src/game/rigs/RodParts.js';
 import { theirRod } from '../src/together/TheirRod.js';
 import { bendPoint } from '../src/game/rigs/RodBend.js';
+import { curveOf } from '../src/game/rigs/RodMotion.js';
 
 let fails = 0;
 const ok = ( c, msg ) => {
@@ -41,7 +42,7 @@ const drawn = ( U, x, y, z ) => bendPoint( new Vector3( x, y, z ), U.rodFit.valu
 		ok( strand.length > 20 && m.fit.guides.length > 4, `${ NAMES[ r ] } with reel ${ e }: its line runs through ${ m.fit.guides.length } guides` );
 		for ( const b of BENDS ) for ( const [ dx, dz ] of DIRS ) {
 
-			const tip = bowRod( mat, m.fit, { x: dx, z: dz }, b, BEND_P( b * 2.5 ), new Vector3() ), U = mat.uniforms;
+			const tip = bowRod( mat, m.fit, { x: dx, z: dz }, b, curveOf( r, b ), new Vector3() ), U = mat.uniforms;
 			for ( const g of m.fit.guides ) {
 
 				// (the strand's nearest points to this guide, bent, and the guide, bent)
@@ -71,7 +72,7 @@ const drawn = ( U, x, y, z ) => bendPoint( new Vector3( x, y, z ), U.rodFit.valu
 
 		const m = gearModel( r, e ), mat = createRodMaterial(), g = m.fit.guides, U = mat.uniforms;
 		fitRodMesh( { material: mat }, { rod: r, reel: e, line: 0 } );
-		bowRod( mat, m.fit, { x: 0, z: m.fit.top ? 1 : - 1 }, 0.41, BEND_P( 1 ), new Vector3() );
+		bowRod( mat, m.fit, { x: 0, z: m.fit.top ? 1 : - 1 }, 0.41, curveOf( r, 0.41 ), new Vector3() );
 		for ( let i = 1; i < g.length; i ++ ) {
 
 			const a = drawn( U, g[ i - 1 ].x, g[ i - 1 ].y, g[ i - 1 ].z ), b = drawn( U, g[ i ].x, g[ i ].y, g[ i ].z ), hold = Math.max( Math.abs( g[ i ].z ), Math.abs( g[ i - 1 ].z ) );

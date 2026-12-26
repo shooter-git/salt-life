@@ -6,6 +6,7 @@ import { windBeyondFair } from './Weather.js';
 import { RIGS } from './rigs/Presentation.js';
 import { FLY_LINE_COLOR, FLY_LINE_GLOW } from './rigs/FlyRod.js';
 import { ROD_BEND, bendPoint } from './rigs/RodBend.js';
+import { CAST, RodMotion, curveOf } from './rigs/RodMotion.js';
 import { DEFAULT_GEAR, FLY_LINE, LINES, fitUniforms, gearModel, hasModel, modelOf } from './rigs/GearModels.js';
 
 // (M20) the landing net's hoop, ready, this far off a netted fish as it comes in (m: Rigs' NET.reach, and a little more)
@@ -85,29 +86,6 @@ export function placeNet( mesh, at, from, y ) {
 // (rigs/FlyLine.js); the fly's line on the water is this line, wider and the fly line's colour.
 export const ROD_L = 2.13; // (the 7 ft graphite's length: the one model's before M21)
 
-// The blank's bend: a damped spring toward its load (~2.5 Hz, lightly damped), stepped in substeps of at
-// most BEND_STEP whatever the frame's length. Stepped once a frame, a frame of 0.0985 s or more (the
-// SDK lets one run to 0.1 s: a slow device, a stall as the screen turns from portrait to landscape, a
-// bake's frame owed to the next) made it grow every frame instead of settling, the rod thrashing and its
-// tip, and the line's end with it, flung kilometres off. s: { x (the bend), v (its rate) }, filled
-export const BEND_K = 250, BEND_C = 8, BEND_STEP = 1 / 60;
-export function bendStep( s, target, dt ) {
-
-	const n = Math.max( 1, Math.ceil( dt / BEND_STEP - 1e-9 ) ), h = dt / n;
-	for ( let i = 0; i < n; i ++ ) {
-
-		s.v += ( ( target - s.x ) * BEND_K - s.v * BEND_C ) * h;
-		s.x += s.v * h;
-
-	}
-
-	// (and never a broken one: a bad value starts it again at rest)
-	if ( ! Number.isFinite( s.x ) || ! Number.isFinite( s.v ) ) s.x = s.v = 0;
-	return s;
-
-}
-const _bs = { x: 0, v: 0 };
-
 // (M21) the hand holds the model where its fit says, its blank bends from where its fit says: rigs/GearModels.js
 const LINE_PER_CRANK = 0.8; // m of line per crank turn
 const LINE_SEGS = 48;
@@ -125,12 +103,9 @@ const DRIFT_DEPTH = 0.3;
 // line are pushed), washed up where the water ends, until it's out of sight (LOST_FAR m) or LOST_S s on
 const RIG_S = 8, LOST_TAIL = 1.6, LOST_DRIFT = 0.03, LOST_DRIFT_MIN = 0.08, LOST_FAR = 120, LOST_S = 150;
 
-// bend of the blank at rod height y (same curve in the vertex shader): lateral deflection along the
-// bend direction and the drop along the rod that keeps its length about constant. ((M21) Each model's own: fit's blankStart,
-// length (L) and the length its bend's a share of (bendL: its own, a fly rod's M19's 7 ft, so it bends as FlyCast has it);
-// exported for the rods in the holders: rigs/HolderRods.js)
-export const BEND_P = ( load ) => MathUtils.lerp( 3.4, 1.7, MathUtils.clamp( load, 0, 1 ) );
-export function bendAt( y, bend, p, out, fit ) {
+// the bend of the blank as it was drawn before M22: how far it's across at rod height y, and its drop. Only for the tip the fishing
+// goes by (OLD_TIP); a rod's drawn, and its line, by rigs/RodBend.js
+function bendAt( y, bend, p, out, fit ) {
 
 	const s = MathUtils.clamp( ( y - fit.blankStart ) / ( fit.L - fit.blankStart ), 0, 1 );
 	const lat = bend * fit.bendL * Math.pow( s, p );
@@ -162,14 +137,20 @@ const _tipOld = new Vector3(); // last frame's tip: its own vector (the scratch 
 // end on the water a little further or nearer: lineTip)
 const OLD_TIP = { L: 2.13, blankStart: 0.535, bendL: 2.13, hold: 0.405 }, FLY_K0 = 2.74 / 2.13, FLY_HOLD0 = 0.3;
 const _up = new Vector3( 0, 1, 0 );
-const _h = new Vector3();
+const _h = new Vector3(), _from = new Vector3(), _load = { x: 0, z: 0 }, _hold = { elev: 0, side: 0, hand: null, rate: 0 };
+// (M22) where a cast starts from (camera space, m), by its power: where that tip was as the float left it before M22, at 60 frames a
+// second, so a cast's as long as it always was, wherever the drawn rod's tip is as it lets go; the float's drawn from the drawn
+// one's, and is on its way by LEFT_S
+const CAST_FROM = ( power ) => _from.set( 0.04 - 0.05 * ( 1 - power ), 1.25 - 0.2 * ( 1 - power ) - 0.14 * ( 1 - power ) ** 5, - 1.51 - 0.32 * ( 1 - power ) );
+const LEFT_S = 0.35;
+// the float (or a lead) on the bit of line you leave hanging to cast with, from as you draw back: m of it, s to let it out
+const HANG = 0.38, HANG_S = 0.25;
 
 export const POSES = {
 	stowed: { elev: - 0.9, side: 0.35, hand: [ 0.3, - 0.62, - 0.25 ] },
 	idle: { elev: 0.46, side: 0.22, hand: [ 0.15, - 0.05, - 0.45 ] },
-	windup: { elev: 2.0, side: 0.12, hand: [ 0.22, - 0.08, - 0.2 ] },
-	flick: { elev: 0.16, side: 0.14, hand: [ 0.18, - 0.12, - 0.55 ] },
-	follow: { elev: 0.24, side: 0.02, hand: [ 0.17, - 0.1, - 0.56 ] }, // follow-through: the rod points along the cast
+	windup: { elev: CAST.back, side: 0.12, hand: [ 0.22, - 0.08, - 0.2 ] },
+	follow: { elev: CAST.follow, side: 0.02, hand: [ 0.17, - 0.1, - 0.56 ] }, // follow-through: the rod points along the cast
 	floating: { elev: 0.4, side: 0.18, hand: [ 0.15, - 0.06, - 0.46 ] },
 	fighting: { elev: 0.9, side: 0.12, hand: [ 0.14, - 0.03, - 0.43 ] },
 	landing: { elev: 0.85, side: 0.3, hand: [ 0.16, - 0.08, - 0.46 ] }, // rod up, the fish swinging in view
@@ -272,6 +253,35 @@ export function fitRodMesh( mesh, gear ) {
 
 }
 
+// (M22) what's on the line, hanging from a rod's tip as it's drawn back and thrown (L: { at, was, on }), on by dt, the tip having
+// come from `was` to `tip`; out: how much of its bit of line's let out, 0 to 1
+export function hangLure( L, was, tip, out, dt ) {
+
+	if ( ! L.on ) {
+
+		L.on = true;
+		L.at.copy( was ).y -= 0.02;
+		L.was.copy( L.at );
+
+	}
+
+	if ( ! ( dt > 0 ) ) return;
+	const long = HANG * Math.min( 1, out ), n = Math.max( 1, Math.ceil( dt * 240 - 1e-9 ) ), h = dt / n, drag = Math.exp( - h * 1.5 );
+	for ( let i = 1; i <= n; i ++ ) {
+
+		_v.copy( L.at ).sub( L.was ).multiplyScalar( drag );
+		L.was.copy( L.at );
+		L.at.add( _v );
+		L.at.y -= GRAV * h * h;
+		// (on the end of its line: no further from the tip than that)
+		_v.lerpVectors( was, tip, i / n );
+		_w.copy( L.at ).sub( _v );
+		if ( _w.length() > long ) L.at.copy( _v ).addScaledVector( _w.normalize(), long );
+
+	}
+
+}
+
 // (M21) what you start with: the hand-me-down and the old spinning reel, 8 lb mono (Gear's first levels)
 const START = { rod: 0, reel: 0, line: 0 };
 const sameGear = ( a, b ) => !! a && !! b && a.rod === b.rod && a.reel === b.reel && a.line === b.line;
@@ -293,9 +303,13 @@ export class FishingRod {
 		this.castM = 22;
 		this.reelSpeed = 1.1;
 		this.t = 0; // time in state
+		this.swayT = 0;
 		this.pose = { elev: POSES.stowed.elev, side: POSES.stowed.side, hand: new Vector3( ...POSES.stowed.hand ) };
-		this.bend = 0; // 0..~0.3 (tip deflection / length)
+		this.motion = new RodMotion( POSES.stowed ); // ((M22) how it's held, cast and bent: rigs/RodMotion.js)
+		this.bend = 0; // 0..~0.4 (tip deflection / length)
 		this.bendDir = new Vector3( 0, 0, - 1 );
+		this.lure = { at: new Vector3(), was: new Vector3(), on: false }; // ((M22) what's hanging from its tip as it's cast)
+		this._left = new Vector3(); // ((M22) the float as it left, from where its flight's reckoned from)
 
 		this.bobber = new Vector3();
 		this.bobberVel = new Vector3();
@@ -333,8 +347,6 @@ export class FishingRod {
 		this.scream = 0; // (a rod in its holder taking line, m/s: its reel's the sound you hear)
 
 		// reel / bend animation state
-		this.bendVel = 0;
-		this.load = 0; // 0..1: how deep the bend works into the blank
 		this.rotor = 0; this.crank = 0; this.spoolAng = 0; this.spoolOsc = 0;
 		this.spoolTurn = 0; // ((M21) a drum's spool, turned as you wind)
 		this.bail = 0; // 0 closed .. 1 open
@@ -450,6 +462,7 @@ export class FishingRod {
 		this.fit = this.model.fit;
 		this.big = this.fit.top;
 		this.flyRod = this.fit.fly;
+		this.motion.fit( gear.rod, this.big );
 		this._lineLook();
 
 	}
@@ -521,6 +534,7 @@ export class FishingRod {
 
 		if ( this.state !== 'idle' ) return false;
 		this.setState( 'windup' );
+		this.motion.windup( POSES.windup );
 		this.power = 0;
 		return true;
 
@@ -530,6 +544,7 @@ export class FishingRod {
 
 		if ( this.state !== 'windup' ) return false;
 		this.setState( 'flick' );
+		this.motion.cast( POSES.follow, this.power );
 		return true;
 
 	}
@@ -592,6 +607,7 @@ export class FishingRod {
 		if ( this.holdBack ) visible = false;
 
 		this.t += dt;
+		this.swayT += dt; // ((M22) its own clock: with the state's, the hand jumped at each change)
 		const cam = this.camera;
 		const tipOld = _tipOld.copy( this.lineTip );
 		// ((M14) tying on a new hook and float after a snap: no cast until it's on, whatever's happened since)
@@ -602,30 +618,56 @@ export class FishingRod {
 		// charge while winding up
 		if ( this.state === 'windup' ) this.power = Math.min( 1, this.power + dt / 1.1 );
 
-		// ---- rod pose
-		let target = POSES[ this.state ] || POSES.idle;
-		if ( this.state === 'flying' ) target = POSES.follow;
-		if ( this.state === 'retrieving' ) target = POSES.floating;
-		if ( this.state === 'flick' && this.t < 0.06 ) target = POSES.windup;
-		// ((M19) a fly: false casting, shot, or fished with the rod low: its elevation as FlyCast has it at this moment)
-		const fp = this.flyPose && ( this.state === 'falsecast' || this.state === 'shoot' || this.state === 'floating' ) ? this.flyPose : null;
-		if ( fp ) {
+		// ---- how it's held, and its blank ((M22) rigs/RodMotion.js). ((M19) a fly: false casting, shot, or fished with the rod low:
+		// its elevation, and its load, as FlyCast has them at this moment)
+		const M = this.motion, fp = this.flyPose && ( this.state === 'falsecast' || this.state === 'shoot' || this.state === 'floating' ) ? this.flyPose : null;
+		if ( M.move && this.state !== 'windup' && this.state !== 'flick' && this.state !== 'flying' ) M.stop();
+		const held = fp ? POSES.fly : this.state === 'flying' ? POSES.follow : this.state === 'retrieving' ? POSES.floating : POSES[ this.state ] || POSES.idle;
+		_hold.elev = fp ? fp.elev : held.elev;
+		_hold.side = held.side;
+		_hold.hand = held.hand;
+		_hold.rate = fp && this.state !== 'floating' ? 60 : 10;
+		// what bends it: its line, toward where that goes; else its own weight and what's hanging from its tip, down. (Rod space, as
+		// it was held a frame ago)
+		let bendT = 0;
+		if ( this.state === 'fighting' && fight ) bendT = 0.06 + 0.3 * Math.min( fight.tension, 1.1 ) + 0.05 * fight.surge;
+		else if ( this.state === 'retrieving' ) bendT = 0.035;
+		else if ( this.state === 'floating' ) bendT = 0.012 + this.dip * 0.07;
+		else if ( this.state === 'landing' ) bendT = 0.14;
+		if ( bendT > 0 ) {
 
-			target = POSES.fly;
-			target.elev = fp.elev;
+			_v.copy( this.bobber ).applyMatrix4( _m.copy( this.rodMesh.matrix ).invert() ).setY( 0 );
+			if ( _v.lengthSq() > 1e-6 ) _v.normalize();
+			_load.x = _v.x * bendT;
+			_load.z = _v.z * bendT;
+
+		} else {
+
+			const e = this.rodMesh.matrix.elements, sag = this.state === 'windup' || this.state === 'flick' ? 0.022 : 0.01;
+			_load.x = - e[ 1 ] * sag;
+			_load.z = - e[ 9 ] * sag;
 
 		}
 
-		const speed = this.state === 'flick' ? 28 : this.state === 'windup' ? 7 : fp && this.state !== 'floating' ? 30 : 5;
-		const k = 1 - Math.exp( - speed * dt );
-		const p = this.pose;
-		p.elev += ( target.elev - p.elev ) * k;
-		p.side += ( target.side - p.side ) * k;
-		p.hand.x += ( target.hand[ 0 ] - p.hand.x ) * k;
-		p.hand.y += ( target.hand[ 1 ] - p.hand.y ) * k;
-		p.hand.z += ( target.hand[ 2 ] - p.hand.z ) * k;
-		// fighting: the rod dips and sways with the fish
-		let elev = p.elev, side = p.side;
+		if ( fp && fp.bend ) _load.z -= fp.bend; // ((M19) a fly rod loaded through each stroke, and let go at its stop: back as it's thrown forward)
+		const firm = this.state === 'fighting' ? 1.7 : this.state === 'floating' || this.state === 'retrieving' ? 1.4 : 1; // (a tight line stills it)
+		// ((M22) the float leaves part of the way through a frame, as the stroke stops: the rod there, let go, and on)
+		let flown = dt;
+		if ( this.state === 'flick' && this.t >= M.T ) {
+
+			flown = Math.min( dt, this.t - M.T );
+			M.step( dt - flown, _hold, _load, firm );
+			this._place( 0, 0 );
+			this._hang( dt - flown, tipOld );
+			tipOld.copy( this.lineTip );
+			this._letGo();
+			this.t = flown;
+
+		}
+
+		M.step( flown, _hold, _load, firm );
+		// fighting: the rod dips and sways with the fish; and a live hand: breathing sway, and the tip twitching with each crank turn
+		let elev = 0, side = 0;
 		if ( this.state === 'fighting' && fight ) {
 
 			elev += - 0.35 * fight.surge + 0.12 * Math.sin( this.t * 2.3 );
@@ -633,87 +675,16 @@ export class FishingRod {
 
 		}
 
-		// a live hand: breathing sway, and the tip twitching with each crank turn
-		elev += Math.sin( this.t * 1.3 ) * 0.012 + Math.sin( this.crank ) * 0.006 * Math.min( 1, this.crankRate );
-		side += Math.sin( this.t * 0.9 + 1.7 ) * 0.01;
-
-		// rod basis in camera space: +Y along the rod, +Z roughly up (the reel hangs below the rod);
-		// the hand holds the reel seat, the butt runs back under the forearm
-		_y.set( 0, 0, - 1 ).applyAxisAngle( _x.set( 1, 0, 0 ), elev ).applyAxisAngle( _up, side ).normalize();
-		_z.set( 0, 1, 0 ).addScaledVector( _y, - _y.y ).normalize();
-		_x.crossVectors( _y, _z ).normalize();
-		// ((M16) a conventional rod's reel and guides ride on top of it)
-		const fit = this.fit;
-		if ( this.big ) {
-
-			_x.negate();
-			_z.negate();
-
-		}
-
-		// ((M21) held where the model says: a spinning rod's reel seat, a big rod's fore-grip at its reel, a fly rod's cork. Each at
-		// its real length: M19's fly rod was drawn the spinning rod's length and stretched back by the hand's matrix)
-		_m.makeBasis( _x, _y, _z ).setPosition( _h.copy( p.hand ).addScaledVector( _y, - fit.hold ) );
-		cam.updateMatrixWorld();
-		this.rodMesh.matrix.multiplyMatrices( cam.matrixWorld, _m );
-		this.rodMesh.matrixWorldNeedsUpdate = true;
-		this.rodMesh.visible = visible && ( this.equipped || p.elev > POSES.stowed.elev + 0.1 );
-
-		// ---- bend: a damped spring toward the load (the flick loads the blank back, then it whips
-		// through; bites nod the tip), direction toward the line when it is out
-		let bendT = 0, loadT = 0.15;
-		if ( this.state === 'fighting' && fight ) {
-
-			bendT = 0.06 + 0.3 * Math.min( fight.tension, 1.1 ) + 0.05 * fight.surge;
-			loadT = Math.min( 1, fight.tension * 1.1 );
-
-		} else if ( this.state === 'retrieving' ) bendT = 0.035;
-		else if ( this.state === 'windup' ) bendT = 0.02 + 0.03 * this.power;
-		else if ( this.state === 'flick' ) {
-
-			bendT = this.t < 0.09 ? - 0.2 * ( 0.4 + this.power ) : 0; // loaded back, then released
-			loadT = 0.55;
-
-		} else if ( this.state === 'floating' ) bendT = 0.012 + this.dip * 0.07;
-		else if ( fp && fp.bend !== null ) {
-
-			bendT = fp.bend; // ((M19) a fly rod loaded through each stroke, and let go at its stop
-			loadT = 0.6;
-
-		}
-		else if ( this.state === 'landing' ) {
-
-			bendT = 0.14;
-			loadT = 0.5;
-
-		}
-
-		_bs.x = this.bend;
-		_bs.v = this.bendVel;
-		bendStep( _bs, bendT, dt );
-		this.bend = _bs.x;
-		this.bendVel = _bs.v;
-		this.load += ( loadT - this.load ) * ( 1 - Math.exp( - dt * 6 ) );
-		// bend direction: toward the bobber (rod space, across the blank) when the line is out,
-		// otherwise down toward the reel side (negative bend = loaded back up)
-		if ( this.lineInWater && this.state !== 'flying' && this.state !== 'shoot' ) {
-
-			_v.copy( this.bobber ).applyMatrix4( _m.copy( this.rodMesh.matrix ).invert() ).setY( 0 );
-			if ( _v.lengthSq() > 1e-6 ) this.bendDir.lerp( _v.normalize(), 1 - Math.exp( - dt * 10 ) ).normalize();
-
-		} else this.bendDir.lerp( _w.set( 0, 0, this.big ? 1 : - 1 ), 1 - Math.exp( - dt * 10 ) ).normalize();
-		const P = BEND_P( this.load );
-		// tip in world space (same curve as the shader): ((M21) the drawn rod's, the line's drawn from it)
-		bowRod( this.rodMat, fit, this.bendDir, this.bend, P, this.lineTip ).applyMatrix4( this.rodMesh.matrix );
-		// ((M21) and the one the fishing goes by, as it was before M21: OLD_TIP)
-		bendAt( OLD_TIP.L, this.bend, P, _b, OLD_TIP );
-		const along = this.flyRod ? FLY_K0 * ( OLD_TIP.L - _b.drop ) - FLY_HOLD0 : OLD_TIP.L - _b.drop - OLD_TIP.hold;
-		this.tip.set( this.bendDir.x * _b.lat, fit.hold + along, this.bendDir.z * _b.lat ).applyMatrix4( this.rodMesh.matrix );
+		this.crankSway = Math.sin( this.crank ) * 0.006 * Math.min( 1, this.crankRate );
+		this._place( elev, side );
+		if ( this.state === 'windup' || this.state === 'flick' ) this._hang( dt, tipOld );
+		else this.lure.on = false;
+		this.rodMesh.visible = visible && ( this.equipped || M.elev > POSES.stowed.elev + 0.1 );
 
 		// ---- reel: the bail opens as you wind up (finger on the line) and snaps shut on the first
 		// crank; the handle and rotor turn with the line coming in, the spool slips back when a fish
 		// takes line against the drag
-		const spin = fit.kind === 'spin';
+		const fit = this.fit, spin = fit.kind === 'spin';
 		this.bailTarget = spin && ( this.state === 'windup' || this.state === 'flick' || this.state === 'flying' ) ? 1 : 0; // ((M19) a fly reel's none; (M21) nor a drum's
 		if ( this.bailTarget !== this._bailSnd ) {
 
@@ -749,27 +720,6 @@ export class FishingRod {
 		if ( this.audio && this.audio.rodLoop ) this.audio.rodLoop( this.crankRate, this.state === 'fighting' && dOut > 0 && dt > 0 ? dOut / dt : this.scream || 0, this.state === 'fighting' && fight ? fight.tension : 0, this.electric );
 		this.rodMat.uniforms.reelAnim2.value.set( this.spoolOsc, this.lineFill, 0, 0 );
 
-		// ---- flick: the bobber leaves the tip half way through
-		if ( this.state === 'flick' && this.t > 0.09 ) {
-
-			const v0 = 7 + 13 * this.power * ( this.castM / 22 ) ** 0.5;
-			// toward where you aim: the heading runs from the tip (off to the side of the view) to the
-			// point on the water straight ahead at the cast's reach, so the line leaves along the rod
-			// toward the crosshair instead of parallel to the view from the tip
-			const d = cam.getWorldDirection( _v );
-			const hl = Math.max( Math.hypot( d.x, d.z ), 1e-3 );
-			const reach = this.castM * ( 0.35 + 0.65 * this.power );
-			const tx = cam.position.x + d.x / hl * reach - this.tip.x, tz = cam.position.z + d.z / hl * reach - this.tip.z;
-			const tl = Math.max( Math.hypot( tx, tz ), 1e-3 );
-			d.set( tx / tl * hl, Math.max( d.y, - 0.2 ) + 0.35, tz / tl * hl ).normalize();
-			this.bobber.copy( this.tip );
-			this.bobberVel.copy( d ).multiplyScalar( v0 );
-			this.setState( 'flying' );
-			if ( this.audio && this.audio.whoosh ) this.audio.whoosh( this.power );
-			if ( this.audio && this.audio.lineOut ) this.audio.lineOut( this.power );
-
-		}
-
 		// water at the bobber (read back from last frame's query)
 		this.query.setPoint( this.slot, this.bobber.x, this.bobber.z );
 		if ( this.query.cpuValid ) {
@@ -786,6 +736,7 @@ export class FishingRod {
 			// ballistic with a little drag, capped by the rod's casting range. (M10) In a blow the wind past
 			// a fair day's bellies the line and carries the float along: a cast downwind runs on (as far
 			// as the rod casts), one into it falls short, and a cross wind sets it aside
+			dt = flown; // ((M22) of a frame it left in, what's left)
 			this.bobberVel.y -= GRAV * dt;
 			this.bobberVel.multiplyScalar( Math.exp( - dt * 0.25 ) );
 			const wind = LINE_WIND * windBeyondFair( G.windSpeed.value ), wd = G.windDir.value;
@@ -897,19 +848,25 @@ export class FishingRod {
 		this.lineOut = out ? this.tip.distanceTo( this.bobber ) + ( this.state === 'fighting' ? 0 : this.hookM ) : 0;
 		const lm = this.lineMat.uniforms;
 		lm.lineA.value.copy( this.lineTip );
-		lm.lineB.value.copy( this.bobber );
+		// ((M22) the float where it's seen: hanging from the tip as it's cast, then from there to where its flight's reckoned)
+		const hung = this.lure.on, shown = _w.copy( hung ? this.lure.at : this.bobber );
+		if ( this.state === 'flying' && this.t < LEFT_S ) shown.addScaledVector( this._left, 1 - MathUtils.smoothstep( this.t, 0, LEFT_S ) );
+		const far = hung ? 0 : this.state === 'flying' ? this.lineTip.distanceTo( shown ) : this.lineOut;
+		lm.lineB.value.copy( shown );
 		const taut = this.state === 'fighting' ? Math.min( 1, ( fight ? fight.tension : 0 ) * 1.5 ) : this.state === 'retrieving' ? 0.6 : 0;
-		const sag = this.lineOut * ( this.state === 'flying' ? 0.03 : 0.07 ) * ( 1 - taut ) + 0.02;
-		lm.lineCtl.value.copy( this.lineTip ).lerp( this.bobber, 0.5 ).y -= sag;
+		const sag = far * ( this.state === 'flying' ? 0.03 : 0.07 ) * ( 1 - taut ) + ( hung ? 0 : Math.min( 0.02, far * 0.1 ) );
+		lm.lineCtl.value.copy( this.lineTip ).lerp( shown, 0.5 ).y -= sag;
 		// ((M19) a fly line on the water lies on it: down from the tip and along the surface to the fly, not sagging under it)
 		if ( this.rig === 'fly' && ( this.state === 'floating' || this.state === 'retrieving' ) ) lm.lineCtl.value.copy( this.lineTip ).lerp( this.bobber, 0.15 ).setY( this.waterY + 0.02 );
-		// the line near the rod follows the rod's motion a little (whips on the flick)
-		if ( this.state === 'flying' ) lm.lineCtl.value.addScaledVector( _v.copy( this.lineTip ).sub( tipOld ), - 2 );
+		// the line near the rod follows the rod's motion a little: a thirtieth of a second behind it ((M22) by the clock, not two
+		// frames, and never so far it's thrown into a loop as the float leaves)
+		if ( this.state === 'flying' && flown > 0 ) lm.lineCtl.value.addScaledVector( _v.copy( this.lineTip ).sub( tipOld ).multiplyScalar( - 0.033 / flown ).clampLength( 0, 0.1 * far ), 1 );
 		lm.lineShow.value = this.rig === 'fly' ? 1.8 : 1; // ((M19) a fly line's 1.1 to 1.5 mm, mono's a third of it: rigs/FlyLine.js)
 		if ( this.rig === 'fly' ) this.lineMat.emissive.setHex( FLY_LINE_COLOR ).multiplyScalar( FLY_LINE_GLOW * ( 1 - Math.min( 1, G.night.value ) ) ); // (and its glow, by day)
-		this.lineMesh.visible = visible && out && this.state !== 'shoot'; // ((M19) shot, it's drawn as it unrolls: FlyLine
-		this.bobberMesh.visible = visible && out && this.state !== 'landing' && this.rig === 'float' && ! this.floatOff;
-		this.bobberMesh.position.copy( this.bobber );
+		const hangs = hung && this.rig !== 'fly';
+		this.lineMesh.visible = visible && ( ( out && this.state !== 'shoot' ) || hangs ); // ((M19) shot, it's drawn as it unrolls: FlyLine
+		this.bobberMesh.visible = visible && ( out || hangs ) && this.state !== 'landing' && this.rig === 'float' && ! this.floatOff;
+		this.bobberMesh.position.copy( shown );
 		// ((M20) the landing net: in the water beside a netted fish once it's alongside, and under it as it's lifted out)
 		const netOn = visible && this.netting && ( this.state === 'landing' || ( this.state === 'fighting' && fight && fight.distance < NET_SHOWN ) );
 		if ( netOn && ! this.netMesh ) {
@@ -926,11 +883,83 @@ export class FishingRod {
 		if ( netOn ) placeNet( this.netMesh, this.bobber, cam.position, this.state === 'landing' ? this.bobber.y : this.waterY );
 		if ( this.state !== 'fighting' && this.state !== 'landing' ) this.netting = false;
 		// a real float is a few pixels at casting range: grow it with distance so it stays readable
-		const camD = this.bobber.distanceTo( cam.position );
+		const camD = shown.distanceTo( cam.position );
 		this.bobberMesh.scale.setScalar( Math.max( 1, camD / 7 ) );
 		// bobber tilts toward the pull
 		this.bobberMesh.rotation.set( this.dip * 0.4, 0, 0 );
 		this._drift( dt, visible );
+
+	}
+
+	// (M22) the rod where it's held now (and swayed by so much more), its blank bent, its tip
+	_place( elev, side ) {
+
+		const M = this.motion, p = M.p, b = M.b, fit = this.fit;
+		this.pose.elev = p.e;
+		this.pose.side = p.s;
+		this.pose.hand.set( p.x, p.y, p.z );
+		elev += p.e + Math.sin( this.swayT * 1.3 ) * 0.012 + ( this.crankSway || 0 );
+		side += p.s + Math.sin( this.swayT * 0.9 + 1.7 ) * 0.01;
+		// rod basis in camera space: +Y along the rod, +Z roughly up (the reel hangs below the rod);
+		// the hand holds the reel seat, the butt runs back under the forearm
+		_y.set( 0, 0, - 1 ).applyAxisAngle( _x.set( 1, 0, 0 ), elev );
+		_z.set( 0, 1, 0 ).applyAxisAngle( _x, elev );
+		_y.applyAxisAngle( _up, side );
+		_z.applyAxisAngle( _up, side );
+		_x.crossVectors( _y, _z );
+		// ((M16) a conventional rod's reel and guides ride on top of it)
+		if ( this.big ) {
+
+			_x.negate();
+			_z.negate();
+
+		}
+
+		// ((M21) held where the model says: a spinning rod's reel seat, a big rod's fore-grip at its reel, a fly rod's cork. Each at
+		// its real length: M19's fly rod was drawn the spinning rod's length and stretched back by the hand's matrix)
+		_m.makeBasis( _x, _y, _z ).setPosition( _h.copy( this.pose.hand ).addScaledVector( _y, - fit.hold ) );
+		this.camera.updateMatrixWorld();
+		this.rodMesh.matrix.multiplyMatrices( this.camera.matrixWorld, _m );
+		this.rodMesh.matrixWorldNeedsUpdate = true;
+		this.bend = Math.hypot( b.x, b.z );
+		if ( this.bend > 1e-5 ) this.bendDir.set( b.x / this.bend, 0, b.z / this.bend );
+		const P = curveOf( this.gear.rod, this.bend );
+		// tip in world space (same curve as the shader): ((M21) the drawn rod's, the line's drawn from it)
+		bowRod( this.rodMat, fit, this.bendDir, this.bend, P, this.lineTip ).applyMatrix4( this.rodMesh.matrix );
+		// ((M21) and the one the fishing goes by, as it was before M21: OLD_TIP)
+		bendAt( OLD_TIP.L, this.bend, P, _b, OLD_TIP );
+		const along = this.flyRod ? FLY_K0 * ( OLD_TIP.L - _b.drop ) - FLY_HOLD0 : OLD_TIP.L - _b.drop - OLD_TIP.hold;
+		this.tip.set( this.bendDir.x * _b.lat, fit.hold + along, this.bendDir.z * _b.lat ).applyMatrix4( this.rodMesh.matrix );
+
+	}
+
+	// (M22) what's on the line, hanging from the tip as it's drawn back and thrown: on by dt, the tip having come from `was`
+	_hang( dt, was ) {
+
+		hangLure( this.lure, was, this.lineTip, this.state === 'windup' ? 0.08 + this.t / HANG_S : 1, dt );
+
+	}
+
+	// the float leaves, at the stroke's stop
+	_letGo() {
+
+		const cam = this.camera, from = CAST_FROM( this.power ).applyMatrix4( cam.matrixWorld );
+		const v0 = 7 + 13 * this.power * ( this.castM / 22 ) ** 0.5;
+		// toward where you aim: the heading runs from the tip (off to the side of the view) to the
+		// point on the water straight ahead at the cast's reach, so the line leaves along the rod
+		// toward the crosshair instead of parallel to the view from the tip
+		const d = cam.getWorldDirection( _v );
+		const hl = Math.max( Math.hypot( d.x, d.z ), 1e-3 );
+		const reach = this.castM * ( 0.35 + 0.65 * this.power );
+		const tx = cam.position.x + d.x / hl * reach - from.x, tz = cam.position.z + d.z / hl * reach - from.z;
+		const tl = Math.max( Math.hypot( tx, tz ), 1e-3 );
+		d.set( tx / tl * hl, Math.max( d.y, - 0.2 ) + 0.35, tz / tl * hl ).normalize();
+		this.bobber.copy( from );
+		this._left.copy( this.lure.on ? this.lure.at : this.lineTip ).sub( from );
+		this.bobberVel.copy( d ).multiplyScalar( v0 );
+		this.setState( 'flying' );
+		if ( this.audio && this.audio.whoosh ) this.audio.whoosh( this.power );
+		if ( this.audio && this.audio.lineOut ) this.audio.lineOut( this.power );
 
 	}
 
