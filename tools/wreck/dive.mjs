@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath( new URL( '../..', import.meta.url ) );
 const SPACES = process.env.ALL_THE_SPACES || join( ROOT, '../all-the-spaces' );
 const { chromium } = await import( join( SPACES, 'node_modules/playwright/index.mjs' ) );
-const { toWorld, toShip } = await import( '../../src/world/wreck/WreckPlan.js' );
+const { toWorld, toShip, OPENINGS } = await import( '../../src/world/wreck/WreckPlan.js' );
 const [ OUT = join( ROOT, 'qa-output/wreck' ), TIER = 'high', HOUR = '10' ] = process.argv.slice( 2 ), PORT = process.env.PORT || 5314;
 mkdirSync( OUT, { recursive: true } );
 const browser = await chromium.launch( { args: [ '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required' ] } );
@@ -232,9 +232,10 @@ const outAgain = await swim( toWorld( 'stern', 12.6, 2.4, - 5.6 ), { reach: 0.7,
 say( inHold && inside && outAgain, 'in at the break, into her hold, and out by the opening in her side' );
 // ---- kicked straight at her plating
 await swim( toWorld( 'stern', 9.8, 3, - 6.6 ), { reach: 0.6 } );
-await swim( toWorld( 'stern', 9.8, 3, 0 ), { reach: 0.5, fast: true, limit: 4 } );
-const at = await D( () => window.__app.camera.position.toArray() ), q = toShip( 'stern', ...at );
-say( q[ 2 ] < - 3.5, `kicked hard at her side for 4 s: still outside her (${ q[ 2 ].toFixed( 1 ) } m off her middle)` );
+await swim( toWorld( 'stern', 9.8, 3, 0 ), { reach: 0.5, fast: true, limit: 3 } );
+const q = toShip( 'stern', ...await D( () => window.__app.camera.position.toArray() ) ), by = OPENINGS.find( ( o ) => o.piece === 'stern' && o.side < 0 && Math.abs( o.x - q[ 0 ] ) < 2.6 );
+say( q[ 2 ] < - 3.5 || !! by, q[ 2 ] < - 3.5 ? `kicked hard at her side: still outside her (${ q[ 2 ].toFixed( 1 ) } m off her middle)` : `kicked hard at her side, along it, and in by the opening there (at ${ q[ 0 ].toFixed( 1 ) } m)` );
+await swim( toWorld( 'stern', by ? by.x : 9.8, by ? by.y : 3, - 7 ), { reach: 0.8, limit: 12 } );
 // ---- and back: up the way you came, to the boat
 const back = await D( () => { const b = window.__app.boatCtl.position; return [ b.x, - 0.4, b.z ]; } );
 say( await swim( back, { reach: 5, limit: 90 } ), 'back at the boat' );

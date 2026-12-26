@@ -3,10 +3,12 @@
 // still turns it on and off, and one you've turned off stays off till you turn it on. Nothing new to draw: it's LocalLights'
 // flashlight, one of the four lights low has.
 //   const d = new DiveLight( flashlight )          LocalLights.flashlight ({ on, intensity, color, cosInner, cosOuter, … })
-//   d.update( dt, { under, night } ) -> 'on' | 'off' | null       what it did just now, for the player to be told
+//   d.update( dt, { under, night, ahead } ) -> 'on' | 'off' | null       what it did just now, for the player to be told; ahead:
+//     m to what it falls on: turned down close to, as a diver holds it off a wall, or the wall's white
 
 const DARK = 0.4; // of full night: dusk's last light under water
 const DIVE = { color: [ 1, 0.9, 0.78 ], intensity: 62, inner: Math.cos( 13 * Math.PI / 180 ), outer: Math.cos( 42 * Math.PI / 180 ) };
+const NEAR = [ 0.6, 4, 0.22 ]; // m: from full down to this share of it, right up to something
 const UP = 6; // s out of the water before it's put out (a breath at the surface isn't getting out)
 
 export class DiveLight {
@@ -19,10 +21,11 @@ export class DiveLight {
 		this.mine = false; // it's on because of this
 		this.kept = false; // you've turned it off under water: left off
 		this.out = 0;
+		this.down = 1; // how far it's turned down for what's near
 
 	}
 
-	update( dt, { under, night } ) {
+	update( dt, { under, night, ahead = Infinity } ) {
 
 		const L = this.light, dark = night > DARK;
 		let did = null;
@@ -52,15 +55,16 @@ export class DiveLight {
 
 		}
 
-		const to = under ? 1 : 0;
-		if ( this.k !== to ) {
+		const to = under ? 1 : 0, t = Math.min( 1, Math.max( 0, ( ahead - NEAR[ 0 ] ) / ( NEAR[ 1 ] - NEAR[ 0 ] ) ) ), dim = under ? NEAR[ 2 ] + ( 1 - NEAR[ 2 ] ) * t : 1;
+		if ( this.k !== to || this.down !== dim ) {
 
 			this.k = Math.abs( to - this.k ) < 0.01 ? to : this.k + ( to - this.k ) * ( 1 - Math.exp( - dt * 4 ) );
+			this.down = Math.abs( dim - this.down ) < 0.005 ? dim : this.down + ( dim - this.down ) * ( 1 - Math.exp( - dt * 7 ) );
 			const mix = ( a, b ) => a + ( b - a ) * this.k, A = this.ashore;
 			L.color.r = mix( A.color[ 0 ], DIVE.color[ 0 ] );
 			L.color.g = mix( A.color[ 1 ], DIVE.color[ 1 ] );
 			L.color.b = mix( A.color[ 2 ], DIVE.color[ 2 ] );
-			L.intensity = mix( A.intensity, DIVE.intensity );
+			L.intensity = mix( A.intensity, DIVE.intensity ) * this.down;
 			L.cosInner = mix( A.inner, DIVE.inner );
 			L.cosOuter = mix( A.outer, DIVE.outer );
 

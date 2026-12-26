@@ -227,7 +227,11 @@ const run = ( gun, s, env = {} ) => {
 	const day = go( 5, { under: true, night: 0 } ), dive = go( 5, { under: true, night: 1 } ), white = L.color.b;
 	check( day === '' && dive === 'on' && L.on && white > 0.7 && L.intensity > 60, 'a dive by day needs no light; one after dark has it on, whiter' );
 	check( go( 3, { under: false, night: 1 } ) === '' && L.on && go( 5, { under: false, night: 1 } ) === 'off' && ! L.on && Math.abs( L.intensity - 55 ) < 0.5, 'a breath at the surface leaves it on, out of the water puts it out, a flashlight again' );
-	go( 1, { under: true, night: 1 } );
+	go( 2, { under: true, night: 1 } );
+	const far = L.intensity;
+	go( 2, { under: true, night: 1, ahead: 0.8 } );
+	check( L.intensity < far * 0.35, 'turned down close to a wall, so it isn\'t white' );
+	go( 2, { under: true, night: 1 } );
 	L.on = false;
 	check( go( 20, { under: true, night: 1 } ) === '' && ! L.on && go( 8, { under: false, night: 1 } ) === '' && go( 3, { under: true, night: 1 } ) === '' && ! L.on, 'turned off under water, it stays off, the next dive too' );
 	L.on = true;

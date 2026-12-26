@@ -2659,7 +2659,18 @@ export class Game {
 		const app = this.app, p = app.player, L = app.localLights;
 		if ( ! L ) return;
 		if ( ! this.diveLight ) this.diveLight = new DiveLight( L.flashlight );
-		const under = p.mode === 'swim' && p.under, did = this.diveLight.update( dt, { under, night: G.night.value } );
+		const under = p.mode === 'swim' && p.under;
+		let ahead = Infinity;
+		if ( under && L.flashlight.on ) {
+
+			// (what it falls on, in front of you)
+			const c = app.camera;
+			_b.set( 0, 0, - 4.5 ).applyQuaternion( c.quaternion ).add( c.position );
+			ahead = 4.5 * Math.min( groundHit( c.position, _b, ( x, z ) => p.groundAt( x, z, c.position.y + 0.3 ) ), app.steel ? app.steel.hit( c.position, _b ) : Infinity );
+
+		}
+
+		const did = this.diveLight.update( dt, { under, night: G.night.value, ahead } );
 		if ( did === 'on' ) this.toast( app.input && app.input.touchActive ? 'Dive light on' : `Dive light on · ${ this.keyName( 'L' ) } turns it off`, 2600 );
 		if ( ! this._sticksTold && under && G.night.value > 0.5 && app.steel && app.steel.nearest( p.position.x, p.position.y, p.position.z, 14, {} ) ) {
 
