@@ -139,7 +139,7 @@ const LOW_BOAT = [ 'boat-hull', 'boat-gelcoat', 'boat-wood', 'boat-glass' ]; // 
 const EYE = 1.62;
 
 const CSS = /* css */`
-.sl-tags { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.sl-tags { position: absolute; inset: 0; overflow: hidden; pointer-events: none; clip-path: inset(var(--portal-safe-top, 0px) 0 0 0); } /* (no names behind an iPhone's clock) */
 .sl-tag { position: absolute; left: 0; top: 0; padding: 2px 8px 2px 6px; border-radius: 10px; white-space: nowrap;
 	font: 600 12px var(--tw-font); color: var(--tw-ink, #e8f2f6); background: rgba(12, 18, 26, 0.55);
 	text-shadow: 0 1px 2px rgba(0,0,0,0.6); will-change: transform; display: none; }

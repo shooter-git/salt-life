@@ -91,7 +91,7 @@ const CSS = /* css */`
 /* (a phone's purse has no room to spare: the toast goes beside it. Only when they want seeing to; the rest's in the cooler's tab.
    (v2.4.1) The ice is the box's now, in its own row (GameHUD), on a phone too: how long it keeps the catch) */
 html.is-touch .gm-stores:not(.is-low) { display: none; }
-html.is-touch .do-screen { right: auto; bottom: auto; left: var(--tw-edge); top: calc(var(--tw-edge) + 64px + 48 * var(--tw-u)); width: calc(132 * var(--tw-u)); height: calc(66 * var(--tw-u)); }
+html.is-touch .do-screen { right: auto; bottom: auto; left: var(--gm-l); top: calc(var(--tw-edge) + 64px + 48 * var(--tw-u) + var(--portal-safe-top, 0px)); width: calc(132 * var(--tw-u)); height: calc(66 * var(--tw-u)); }
 @media (orientation: portrait) { html.is-touch .do-screen { top: auto; bottom: 30vh; } }
 html.is-touch .tw-root:has(.gm-panel.is-open, .gm-coach.is-on) .do-screen { display: none; }
 `;

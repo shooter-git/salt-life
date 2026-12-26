@@ -10,6 +10,8 @@ import './style.css';
 const alone = window.parent === window;
 let veil = alone ? new LoadingVeil() : null;
 veil?.show( 0.02, 'Fetching the game' );
+// (the strip under Safari's status bar is for a page of its own: inside the app the picture goes up there. style.css)
+if ( ! alone ) document.querySelector( '.status-band' ).remove();
 // ((M15) ?readout on its own: what the game's using as you play, its watches set before anything's drawn
 // or heard: ui/Readout.js)
 const readout = alone && new URLSearchParams( location.search ).has( 'readout' ) ? await import( './ui/Readout.js' ) : null;
@@ -24,6 +26,9 @@ try {
 			standaloneAfterMs: 10000,
 			// version 1: Tidewater's progress shape (GameState) and the guide's seen tips
 			save: { version: 1 },
+			// the app's page on an iPhone's home screen: the whole screen, behind the clock too. The picture alone goes up
+			// there; what's read or tapped starts at --portal-safe-top (style.css)
+			underStatusBar: true,
 		} ),
 		import( './App.js' ),
 	] );

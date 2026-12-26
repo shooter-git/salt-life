@@ -6,13 +6,15 @@
 //
 //   pnpm dev, then   node tools/ui-fit.mjs <dir for the pictures> [port, 5189] [screens, comma separated]
 //   CARDS=plain node tools/ui-fit.mjs ...     (the plain card alone: the others are record and noroom)
+//   EDGES=1 node tools/ui-fit.mjs ...         (the touch screens with an iPhone's clock, notch and home indicator, as All the
+//                                              Spaces' home-screen app gives them: nothing read or tapped may be under them)
 
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 
 const ROOT = join( dirname( fileURLToPath( import.meta.url ) ), '..' );
-const { chromium } = await import( join( ROOT, '../all-the-spaces/node_modules/playwright/index.mjs' ) );
+const { chromium } = await import( join( process.env.ALL_THE_SPACES || join( ROOT, '../all-the-spaces' ), 'node_modules/playwright/index.mjs' ) );
 const [ out, PORT = '5189', only = '' ] = process.argv.slice( 2 );
 fs.mkdirSync( out, { recursive: true } );
 const SCREENS = [ [ 'laptop-1366', 1366, 768, false ], [ 'desktop-1920', 1920, 1080, false ], [ 'small-1024', 1024, 640, false ], [ 'phone-390', 390, 844, true ], [ 'phone-360', 360, 640, true ], [ 'phone-320', 320, 568, true ], [ 'side-844', 844, 390, true ], [ 'side-667', 667, 375, true ], [ 'tablet-768', 768, 1024, true ], [ 'tablet-1024', 1024, 768, true ] ].filter( ( s ) => ! only || only.split( ',' ).includes( s[ 0 ] ) );
@@ -21,7 +23,7 @@ const MEASURE = ( rootSel ) => {
 
 	const root = document.querySelector( rootSel );
 	if ( ! root ) return { missing: true };
-	const R = root.getBoundingClientRect(), W = innerWidth, H = innerHeight, bad = [];
+	const R = root.getBoundingClientRect(), W = innerWidth, H = innerHeight, bad = [], E = window.__edges;
 	const label = ( e ) => `${ e.tagName.toLowerCase() }.${ String( e.className ).split( ' ' )[ 0 ] }:"${ ( e.textContent || '' ).trim().replace( /\s+/g, ' ' ).slice( 0, 34 ) }"`;
 	if ( R.left < - 1 || R.top < - 1 || R.right > W + 1 || R.bottom > H + 1 ) bad.push( `the panel off the screen: ${ [ R.left, R.top, R.right, R.bottom ].map( Math.round ) } of ${ W }x${ H }` );
 	const scrollers = new Set();
@@ -36,6 +38,7 @@ const MEASURE = ( rootSel ) => {
 		if ( ! scrollers.has( e ) && e.scrollWidth > e.clientWidth + 2 && cs.display !== 'inline' && /hidden|clip/.test( cs.overflowX ) ) bad.push( `cut off (${ e.scrollWidth } in ${ e.clientWidth }): ${ label( e ) }` );
 		if ( ! sc && ( r.right > R.right + 1 || r.left < R.left - 1 || r.bottom > R.bottom + 1 || r.top < R.top - 1 ) ) bad.push( `out of its panel: ${ label( e ) }` );
 		if ( sc ) { const q = [ ...scrollers ].find( ( q ) => q.contains( e ) && q !== e ), Q = q.getBoundingClientRect(); if ( r.right > Q.right + 1 || r.left < Q.left - 1 ) bad.push( `wider than its list: ${ label( e ) }` ); }
+		if ( E && ! sc && ( e.tagName === 'BUTTON' || ( e.children.length === 0 && e.textContent.trim() ) ) && ( r.top < E.top - 1 || r.left < E.left - 1 || r.right > W - E.right + 1 || r.bottom > H - E.bottom + 1 ) ) bad.push( `under the screen's edges: ${ label( e ) }` );
 		// (squashed: a button or a line of text less wide than one short word, or flex items narrower than their words)
 		if ( e.children.length === 0 && e.textContent.trim().length > 2 && cs.display !== 'inline' ) {
 
@@ -71,12 +74,12 @@ const HUD = () => {
 	const parts = { purse: q( '.gm-purse' ), map: q( '.gm-map' ), compass: q( '.kw-compass.is-on' ), tip: q( '.gm-coach.is-on' ), hint: q( '.hud-hint:not([hidden])' ), gold: q( '.touch.is-on .touch-action:not([hidden])' ) };
 	const thumb = [ ...document.querySelectorAll( '.touch.is-on .touch-btn:not([hidden]):not(.touch-action)' ) ].map( box ).filter( Boolean );
 	if ( thumb.length ) parts.thumb = thumb.reduce( ( a, r ) => [ Math.min( a[ 0 ], r[ 0 ] ), Math.min( a[ 1 ], r[ 1 ] ), Math.max( a[ 2 ], r[ 2 ] ), Math.max( a[ 3 ], r[ 3 ] ) ] );
-	const W = innerWidth, H = innerHeight, bad = [];
+	const W = innerWidth, H = innerHeight, bad = [], E = window.__edges || { top: 0, right: 0, bottom: 0, left: 0 };
 	const over = ( a, b ) => a && b && a[ 0 ] < b[ 2 ] - 1 && b[ 0 ] < a[ 2 ] - 1 && a[ 1 ] < b[ 3 ] - 1 && b[ 1 ] < a[ 3 ] - 1;
 	for ( const [ k, v ] of Object.entries( parts ) ) {
 
-		if ( over( v, [ 0, 0, 56, 56 ] ) ) bad.push( `${ k } in the corner menu's 56 px` );
-		if ( v && ( v[ 0 ] < 0 || v[ 1 ] < 0 || v[ 2 ] > W || v[ 3 ] > H ) ) bad.push( `${ k } off the screen: ${ v }` );
+		if ( over( v, [ E.left, E.top, E.left + 56, E.top + 56 ] ) ) bad.push( `${ k } in the corner menu's 56 px` );
+		if ( v && ( v[ 0 ] < E.left || v[ 1 ] < E.top || v[ 2 ] > W - E.right || v[ 3 ] > H - E.bottom ) ) bad.push( `${ k } off the screen, or under its edges: ${ v }` );
 
 	}
 
@@ -101,6 +104,14 @@ for ( const [ name, w, h, touch ] of SCREENS ) {
 		s.money = 12345;
 		const kinds = [ 'yellowtail_snapper', 'great_barracuda', 'pompano', 'permit', 'snook', 'mahi', 'yellowfin_tuna', 'nassau_grouper', 'lobster', 'mullet', 'parrotfish', 'hogfish', 'silk_snapper', 'wahoo' ];
 		window.__kinds = [];
+
+	} );
+	if ( process.env.EDGES && touch ) await page.evaluate( () => {
+
+		// (set as the SDK does, on <html>; the resize has it tell the game)
+		const E = window.__edges = innerHeight > innerWidth ? { top: 59, right: 0, bottom: 34, left: 0 } : { top: 0, right: 59, bottom: 21, left: 59 };
+		for ( const [ side, px ] of Object.entries( E ) ) document.documentElement.style.setProperty( `--portal-safe-${ side }`, `${ px }px` );
+		dispatchEvent( new Event( 'resize' ) );
 
 	} );
 	const species = await page.evaluate( async () => Object.keys( ( await import( '/src/game/FishTable.js' ) ).FISH ) );

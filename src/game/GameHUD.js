@@ -65,7 +65,7 @@ const sizeOf = ( species, cm ) => species === 'lobster' ? `${ carapaceIn( cm ).t
 //   catch card    full screen: the world dims and blurs, the fish lies side-on in its own studio light
 //                 (FishPortrait) with the species above and length, weight, value, record below
 const CSS = /* css */`
-.gm-purse { position: absolute; top: var(--tw-edge); right: var(--tw-edge); display: flex; flex-direction: column; align-items: stretch;
+.gm-purse { position: absolute; top: calc(var(--tw-edge) + var(--portal-safe-top, 0px)); right: var(--tw-edge); display: flex; flex-direction: column; align-items: stretch;
 	padding: var(--tw-2) var(--tw-4); border-radius: var(--tw-r-lg); font: 500 var(--tw-fs-lg) var(--tw-font); color: var(--tw-ink); pointer-events: none;
 	transition: transform var(--tw-med) var(--tw-ease), right var(--tw-slow) var(--tw-ease), opacity 300ms var(--tw-ease); }
 /* (M16) one panel: the time and your money; ((v2.4.1) under them the box: its room for fish and how long its ice keeps
@@ -267,7 +267,7 @@ html:has(.gm-panel.is-open) .hud-hint { visibility: hidden; }
 	transition: opacity 420ms var(--tw-ease), visibility 0s linear 420ms; }
 .gm-catch-scrim.is-on { opacity: 1; visibility: visible; transition: opacity 420ms var(--tw-ease), visibility 0s; }
 .gm-catch { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(6px, 1.4vh, 18px);
-	padding: var(--tw-6) var(--tw-edge); color: #f4ead6; font: 500 var(--tw-fs-md) var(--tw-font); text-align: center;
+	padding: calc(var(--tw-6) + var(--portal-safe-top, 0px)) calc(var(--tw-edge) + var(--portal-safe-right, 0px)) calc(var(--tw-6) + var(--portal-safe-bottom, 0px)) calc(var(--tw-edge) + var(--portal-safe-left, 0px)); color: #f4ead6; font: 500 var(--tw-fs-md) var(--tw-font); text-align: center;
 	pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 300ms var(--tw-ease), visibility 0s linear 300ms; }
 .gm-catch.is-on { opacity: 1; visibility: visible; transition: opacity 300ms var(--tw-ease), visibility 0s; }
 /* ((M22) what's in the corners makes way for the card: on a boat with everything fitted the purse and her sounders' screens lay over
@@ -334,7 +334,7 @@ html:has(.gm-panel.is-open) .hud-hint { visibility: hidden; }
 @keyframes gm-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 /* (M15) no room for it: the cooler's fish, cheapest first, each to let go to make room, and the room it
    needs; the card waits */
-.gm-room { width: min(94vw, 760px); margin-top: var(--tw-3); }
+.gm-room { width: min(calc(94vw - var(--portal-safe-left, 0px) - var(--portal-safe-right, 0px)), 760px); margin-top: var(--tw-3); }
 .gm-room-head { display: flex; align-items: center; gap: var(--tw-3); font-size: var(--tw-fs-sm); color: rgba(244, 234, 214, 0.78); }
 .gm-room-head b { color: #ff9a8a; font-weight: 700; white-space: nowrap; }
 .gm-room-head b.is-ok { color: #6fd6c6; }
@@ -411,20 +411,20 @@ body:has(.gm-catch.is-on, .gm-panel.is-open) .hud-hint { visibility: hidden; }
 .gm-catch.is-gl.tw-glass { background: none; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .gm-catch.is-gl .gm-catch-stage canvas { display: none; }
 @media (max-height: 500px) {
-	.gm-catch.is-gl { gap: 2px; padding: var(--tw-3) var(--tw-edge); }
-	.gm-catch.is-gl .gm-catch-stage { width: min(94vw, calc(34vh * 2.4)); }
+	.gm-catch.is-gl { gap: 2px; padding-top: calc(var(--tw-3) + var(--portal-safe-top, 0px)); padding-bottom: calc(var(--tw-3) + var(--portal-safe-bottom, 0px)); }
+	.gm-catch.is-gl .gm-catch-stage { width: min(94vw, calc((34vh - var(--portal-safe-bottom, 0px)) * 2.4)); }
 	.gm-catch.is-gl .gm-catch-sci, .gm-catch.is-gl .gm-catch-note { display: none; }
 }
 /* (Salt Life) the card without its studio portrait: the name at the top and the numbers at the bottom,
    and between them the real fish, hanging on the line in the world, which is neither dimmed nor blurred */
 .gm-catch.is-on { pointer-events: auto; }
-.gm-catch.is-flat { justify-content: space-between; padding-top: calc(64px + env(safe-area-inset-top)); padding-bottom: calc(var(--tw-4) + env(safe-area-inset-bottom)); }
+.gm-catch.is-flat { justify-content: space-between; padding-top: calc(64px + var(--portal-safe-top, 0px)); padding-bottom: calc(var(--tw-4) + var(--portal-safe-bottom, 0px)); }
 .gm-catch.is-flat .gm-catch-stage { flex: 1 1 0; min-height: 0; aspect-ratio: auto; }
 .gm-catch.is-flat.tw-glass { background: none; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .gm-catch-scrim.is-flat { -webkit-backdrop-filter: none; backdrop-filter: none;
 	background: linear-gradient(180deg, rgba(4, 9, 15, 0.72) 0%, rgba(4, 9, 15, 0.12) 30%, rgba(4, 9, 15, 0.12) 52%, rgba(4, 9, 15, 0.8) 100%); }
 @media (max-height: 500px) {
-	.gm-catch.is-flat { padding-top: var(--tw-3); }
+	.gm-catch.is-flat { padding-top: calc(var(--tw-3) + var(--portal-safe-top, 0px)); }
 	.gm-catch.is-flat .gm-catch-sci, .gm-catch.is-flat .gm-catch-note { display: none; }
 	.gm-catch h2 { font-size: clamp(30px, 5vw, 56px); }
 }
@@ -542,6 +542,9 @@ export class GameHUD {
 			ro.observe( this.purse );
 			ro.observe( this.fight );
 			window.addEventListener( 'resize', measure );
+			// (the app says where the screen's edges are after the phone has turned: that moves the purse without changing its size)
+			const portal = game.app && game.app.portal;
+			if ( portal ) portal.onViewport( measure );
 
 		}
 

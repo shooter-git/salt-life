@@ -28,7 +28,7 @@ import { iconSvg } from '../ui/ActionIcons.js';
 const KEY = 'tidewater.guide';
 
 const CSS = /* css */`
-.gm-guide { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; pointer-events: none; opacity: 0; visibility: hidden;
+.gm-guide { position: absolute; inset: 0; padding: var(--portal-safe-top, 0px) var(--portal-safe-right, 0px) var(--portal-safe-bottom, 0px) var(--portal-safe-left, 0px); display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; pointer-events: none; opacity: 0; visibility: hidden;
 	background: radial-gradient(70% 70% at 50% 50%, rgba(4, 10, 16, 0.2), rgba(4, 10, 16, 0.55));
 	transition: opacity 420ms var(--tw-ease), visibility 0s linear 420ms; }
 .gm-guide.is-on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 420ms var(--tw-ease), visibility 0s; }
@@ -90,9 +90,10 @@ const CSS = /* css */`
 .tw-help-guide b { color: var(--tw-ink); }
 .tw-help-guide .gm-btn { flex: none; }
 @media (max-width: 640px) { .tw-help-guide { flex-direction: column; align-items: flex-start; } .gm-coach { bottom: calc(var(--tw-edge) + 128 * var(--tw-u) + var(--tw-3)); } .gm-guide-row { grid-template-columns: calc(78 * var(--tw-u)) 1fr; } }
-/* (Salt Life) phones on their side: the cards wider and a little tighter, so there's less to scroll */
+/* (Salt Life) phones on their side: the cards wider and a little tighter, so there's less to scroll (beside a notch,
+   where they'd reach the app's corner menu, clear of its 56 px) */
 @media (max-height: 500px) {
-	.gm-guide-card { width: min(calc(640 * var(--tw-u)), calc(100vw - 2 * var(--tw-edge))); padding: var(--tw-4) var(--tw-5) var(--tw-3); }
+	.gm-guide-card { width: min(calc(640 * var(--tw-u)), calc(100% - 2 * max(var(--tw-edge), min(56px, var(--portal-safe-left, 0px))))); padding: var(--tw-4) var(--tw-5) var(--tw-3); }
 	.gm-guide-card h2 { margin: var(--tw-1) 0 var(--tw-2); font-size: calc(20 * var(--tw-u)); }
 	.gm-guide-body { line-height: 1.4; }
 	.gm-guide-list { gap: calc(3 * var(--tw-u)); margin-bottom: var(--tw-2); }
@@ -445,6 +446,7 @@ export class Guide {
 		// (where the tip ends: on a touch screen a toast or the first hint goes under it, style.css)
 		this._markCoach = () => document.documentElement.style.setProperty( '--gm-coach-b', `${ Math.ceil( this.coach.offsetTop + this.coach.offsetHeight ) }px` );
 		if ( typeof ResizeObserver !== 'undefined' ) new ResizeObserver( this._markCoach ).observe( this.coach );
+		if ( game.app && game.app.portal ) game.app.portal.onViewport( this._markCoach ); // (the screen's edges moved: GameHUD)
 
 		this.open = false;
 		this.step = 0;

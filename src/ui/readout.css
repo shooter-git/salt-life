@@ -1,8 +1,8 @@
 /* (M15) ?readout: what the game's using, over the game's top-left corner (ui/Readout.js) */
 .readout {
 	position: fixed;
-	top: max( 6px, env( safe-area-inset-top ) );
-	left: max( 6px, env( safe-area-inset-left ) );
+	top: max( 6px, var( --portal-safe-top, 0px ) );
+	left: max( 6px, var( --portal-safe-left, 0px ) );
 	z-index: 2000;
 	max-width: min( 560px, calc( 100vw - 12px ) );
 	padding: 6px 8px;

@@ -62,7 +62,7 @@ const CSS = /* css */`
 	opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity var(--tw-med) var(--tw-ease), transform var(--tw-med) var(--tw-ease); }
 .gm-time.is-open { opacity: 1; transform: none; pointer-events: auto; }
 /* (on a phone on its side it scrolls rather than run off the screen) */
-.gm-time { max-height: calc(100vh - var(--gm-band, 56px) - 3 * var(--tw-2)); max-height: calc(100dvh - var(--gm-band, 56px) - 3 * var(--tw-2)); overflow-y: auto; overscroll-behavior: contain; }
+.gm-time { max-height: calc(100vh - var(--gm-band, 56px) - 3 * var(--tw-2) - var(--portal-safe-bottom, 0px)); max-height: calc(100dvh - var(--gm-band, 56px) - 3 * var(--tw-2) - var(--portal-safe-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; }
 .gm-time-wx { color: var(--tw-ink-2); }
 .gm-time-wx b { color: var(--tw-ink); font-weight: 600; }
 .gm-time-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--tw-2); }
