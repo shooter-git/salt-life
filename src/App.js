@@ -540,6 +540,7 @@ export class App {
 		// (VegMaterials' coverage), as they do on a phone whose browser wouldn't anti-alias the canvas)
 		const smoothed = ( samples ) => vegUniforms.vegCoverMin.value = samples > 1 ? 0.1 : 0.5;
 		smoothed( this.post ? this.post.samples : renderer.getContext().getContextAttributes()?.antialias ? 4 : 0 );
+		if ( this.post && ! this.cpuGL ) this.post.ask(); // ((M22) their programs, made meanwhile)
 		this.smoothing = this.post && ! this.cpuGL ? new Smoothing( ( n ) => smoothed( this.post.samples = n ) ) : null;
 		this.player = new Player( { camera, input: this.input, terrain: this.terrainData, colliders: this.colliders, query: this.query, boat: this.boatCtl } );
 		this.player.rocks = this.rocks; // ((M15) the sea caves' roofs to walk on)
@@ -628,6 +629,7 @@ export class App {
 			this.askForShaders();
 			await this.plantsGrow();
 			this.askForShaders();
+			this.askForShadows();
 			await this.lifeAndDebris();
 
 		}
@@ -644,6 +646,7 @@ export class App {
 		// ---------------------------------------------------------------- shaders
 		await progress( 0.8, 'Preparing the shaders' );
 		this.lightUp( scene );
+		if ( ! this.cpuGL ) this.askForShadows(); // ((M22) and those of what's come since)
 		// the CPU copies of the big static data go once it's on the GPU (phones' script memory)
 		releaseGeometries( this.village.group );
 		// ((M16) and of what else is only drawn: not the boat's, nor what moves)
@@ -740,7 +743,6 @@ export class App {
 		// (with the near detail it hid: compiled now, not the first time it shows)
 		const near = ( this.nearDetail || [] ).filter( ( d ) => ! d.o.visible );
 		for ( const d of near ) d.o.visible = true;
-		if ( ! this.cpuGL ) this.askForShadows();
 		await renderer.compileAsync( scene, camera );
 		for ( const d of near ) d.o.visible = false;
 		await this.sky.compiled;
@@ -1403,30 +1405,31 @@ export class App {
 	}
 
 	// (M22) and the shadows', which three otherwise makes, and waits for, as the first are drawn: what's drawn into the map
-	// in a material of its own (the plants), and three's own for the rest, by a material like it (three finds the program
-	// made already by what it's made of)
+	// in a material of its own (the plants), and three's own for the rest, by materials like it (three finds the program made
+	// already by what it's made of)
 	askForShadows() {
 
 		if ( ! this.sky.sun.castShadow ) return;
-		const plain = this._plainDepth || ( this._plainDepth = new THREE.MeshDepthMaterial( { side: THREE.DoubleSide } ) );
-		const r = this.renderer, was = r.getRenderTarget();
-		const stand = new THREE.Group(), seen = new Set();
-		stand.add( new THREE.Mesh( new THREE.BoxGeometry(), plain ) );
+		const plain = this._plainDepth || ( this._plainDepth = {} ), asked = new Set(), casts = [];
 		this.scene.traverse( ( o ) => {
 
-			const m = o.isMesh && o.castShadow && o.customDepthMaterial;
-			if ( ! m || seen.has( m ) ) return;
-			seen.add( m );
+			if ( ! o.isMesh || ! o.castShadow || Array.isArray( o.material ) ) return;
 			// (as three sets it to draw with)
-			m.side = o.material.shadowSide ?? { [ THREE.FrontSide ]: THREE.BackSide, [ THREE.BackSide ]: THREE.FrontSide }[ o.material.side ] ?? THREE.DoubleSide;
-			m.alphaTest = o.material.alphaToCoverage ? 0.5 : o.material.alphaTest;
-			const mesh = o.clone( false );
-			mesh.material = m;
-			stand.add( mesh );
+			const M = o.material, side = M.shadowSide ?? [ THREE.BackSide, THREE.FrontSide, THREE.DoubleSide ][ M.side ];
+			const own = o.customDepthMaterial, key = own || `${ side } ${ !! o.isInstancedMesh } ${ !! o.isSkinnedMesh } ${ ! o.geometry.attributes.normal }`;
+			if ( asked.has( key ) ) return;
+			asked.add( key );
+			const m = own || ( plain[ key ] ||= new THREE.MeshDepthMaterial() );
+			m.side = side;
+			if ( own ) m.alphaTest = M.alphaToCoverage ? 0.5 : M.alphaTest;
+			casts.push( Object.create( o, { material: { value: m } } ) ); // (it, in its shadow's material)
 
 		} );
+		const r = this.renderer, was = r.getRenderTarget(), fog = this.scene.fog;
 		r.setRenderTarget( this._shadowLike || ( this._shadowLike = new THREE.WebGLRenderTarget( 1, 1 ) ) );
-		r.compile( stand, this.camera, this.scene );
+		this.scene.fog = null; // (there's none in a shadow)
+		r.compile( { traverse: ( f ) => casts.forEach( f ), traverseVisible() {} }, this.camera, this.scene );
+		this.scene.fog = fog;
 		r.setRenderTarget( was );
 
 	}
@@ -1725,6 +1728,9 @@ export class App {
 		const boat = this.boat ? this.boat.group : null;
 		// ((M14) the village's materials are never under a rock: Wet's rocks)
 		const village = new Set( Object.values( this.village.materials || {} ) );
+		// ((M22) what the beach's debris are made of too is lit as they are: with a graphics card they always came to be lit
+		// first, by them, before the village was)
+		const shared = this.cpuGL ? [] : [ 'wood', 'hard', 'net' ].map( ( k ) => this.village.materials[ k ] );
 		const visit = ( o, cheap ) => {
 
 			if ( cheapRoots.includes( o ) ) cheap = true;
@@ -1734,7 +1740,7 @@ export class App {
 				if ( ! m || lit.has( m ) || ! ( m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial ) ) continue;
 				if ( m.name === 'Water' || m.name === 'fishingLine' ) continue;
 				lit.add( m );
-				useLocalLights( m, { cheap } );
+				useLocalLights( m, { cheap: cheap || shared.includes( m ) } );
 				if ( this.cloudShadows ) useCloudShadows( m );
 				useWet( m, { rocks: ! village.has( m ) } ); // (M9: darker and glossier in the rain)
 
