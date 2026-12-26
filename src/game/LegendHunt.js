@@ -23,6 +23,7 @@ const LOOK = 0.5; // s between looks at what's about
 const SIGN = 14, SIGN_SWIM = 7; // s in its water before what's to be found there is; swimming
 const SWIRL = [ 24, 46 ]; // s between its swirls at the top, with it about and you in its water
 const SWIRLS = new Set( [ 'float', 'troll', 'kite', 'fly', 'net' ] ); // (one that's had near the top)
+const POT_S = 60; // and a crab pot's day down, three at the most: each of a string's five
 const NIGHT_S = 260; // s of fishing a night of a baited trap's worth, set where it lives
 const RIDING = 90; // s of fishing it right that a strike on someone else's lines is worth
 const FROM = 95; // m: this near its circle's edge, one that swims there is put in the water
@@ -525,6 +526,20 @@ export class LegendHunt {
 			if ( ! L.ways.includes( 'trap' ) || ! inWater( id, trap.x, trap.z ) || trap.bait === false || ! ( q >= 0.7 ) || soak.nights < 0.9 || ! this.about( id ) ) continue;
 			if ( ! meets( this.H, id, soak.nights * NIGHT_S ) ) continue;
 			return { lobster: id === 'lobster', species: id, label: L.name, cm: legendCm( id ), kg: L.kg, berried: false, legend: true };
+
+		}
+
+		return null;
+
+	}
+
+	// (a crab pot, off the line where one lives: CrabWork) -> the crab, for the table, or null. pot: { x, z, q, bait }; soak: Crab.soakOf's
+	potted( pot, soak ) {
+
+		for ( const id of LEGEND_IDS ) {
+
+			if ( ! LEGENDS[ id ].ways.includes( 'pot' ) || ! inWater( id, pot.x, pot.z ) || pot.bait === false || ! ( pot.q >= 0.25 ) || soak.days < 0.9 || ! this.about( id ) ) continue;
+			if ( meets( this.H, id, Math.min( 3, soak.days ) * POT_S ) ) return id;
 
 		}
 

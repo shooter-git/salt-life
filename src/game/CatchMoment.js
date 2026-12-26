@@ -71,7 +71,7 @@ export class CatchMoment {
 
 		// (a new best counts once you've had a few of them: of the first handful every other one's your best yet)
 		const had = info && this.game.state.log[ info.species ], best = info && info.record && had && had.count >= BEST_FROM;
-		return !! info && ( info.newSpecies || best || info.islandRecord || !! info.placeRecord || ( info.slams && info.slams.length > 0 ) || isTrophy( info.species, info.kg ) );
+		return !! info && ( info.legend && ! info.legendView || info.newSpecies || best || info.islandRecord || !! info.placeRecord || ( info.slams && info.slams.length > 0 ) || isTrophy( info.species, info.kg ) );
 
 	}
 
@@ -119,12 +119,12 @@ export class CatchMoment {
 		const way = this.way();
 		if ( ! way ) return false;
 		const hold = info.released ? null : holdOf( info.species, info.kg );
-		const M = this.on = { t: 0, hold, gesture: hold ? null : info.released && ! info.record ? 'wave_01' : gestureFor( 'big', info.kg * 1000, this.last ), fish: null, L: FISH[ info.species ] ? fishLengthCm( info.species, info.kg ) / 100 : 0 };
+		const M = this.on = { t: 0, hold, gesture: hold ? null : info.released && ! info.record && ! info.legend ? 'wave_01' : gestureFor( 'big', info.kg * 1000, this.last ), fish: null, L: FISH[ info.species ] ? fishLengthCm( info.species, info.kg ) / 100 : 0 };
 		if ( M.gesture ) this.last = M.gesture;
 		M.f = way;
 		if ( hold ) {
 
-			M.fish = this.game.display.hangingFish( info.species );
+			M.fish = this.game.display.hangingFish( info.species, !! info.legend ); // ((M22) a legend as it looks: Legends.js)
 			M.fish.scale.setScalar( M.L );
 			app.scene.add( M.fish );
 

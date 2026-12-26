@@ -23,6 +23,7 @@ import { Rigs } from '../src/game/rigs/Rigs.js';
 import { CatchMinigame } from '../src/game/CatchMinigame.js';
 import { spearTerms } from '../src/game/Speargun.js';
 import { bottomAt } from '../src/game/Traps.js';
+import { groundAt } from '../src/game/Crab.js';
 import { RUNS, seasonWeight, seasonAt, closedOn, yearDay } from '../src/game/Season.js';
 import { weatherAt } from '../src/game/Weather.js';
 import {
@@ -115,8 +116,15 @@ const inCircle = ( k ) => {
 
 	}
 
+	if ( L.goldenCrab ) {
+
+		const q = inCircle( 'goldenCrab' ).map( ( [ x, z ] ) => groundAt( depthAt, x, z ) ), good = q.filter( ( g ) => g.q >= 0.25 );
+		ok( good.length > q.length * 0.4 && depthAt( L.goldenCrab.at.x, L.goldenCrab.at.z ) > 300, `and mud for a crab pot in the golden crab's (${ good.length } of ${ q.length } spots, ${ depthAt( L.goldenCrab.at.x, L.goldenCrab.at.z ).toFixed( 0 ) } m down)` );
+
+	}
+
 	// how far it is, for the least boat
-	const FAR = { foot: 1100, kayak: 1000, console: 2700, lobster: 5200, sportfisher: 7200 }, home = [ 57, 0 ];
+	const FAR = { foot: 1100, kayak: 1000, console: 2700, lobster: 5200, sportfisher: 7200, crabber: 9000 }, home = [ 57, 0 ];
 	none( ids.filter( ( k ) => FAR[ L[ k ].boat ] && Math.hypot( L[ k ].at.x - home[ 0 ], L[ k ].at.z - home[ 1 ] ) > FAR[ L[ k ].boat ] ), 'none further than its boat goes' );
 	// (on foot: a cast from the pier, the beach, or a wade)
 	const pier = ( x, z ) => Math.hypot( x - WORLD.pier.x, Math.max( 0, z - WORLD.pier.zEnd ) );
@@ -131,7 +139,7 @@ const inCircle = ( k ) => {
 	for ( const k of ids ) {
 
 		const W = L[ k ].when;
-		if ( W.hours && ! L[ k ].ways.some( ( w ) => [ 'net', 'spear', 'hand', 'trap' ].includes( w ) ) ) {
+		if ( W.hours && ! L[ k ].ways.some( ( w ) => [ 'net', 'spear', 'hand', 'trap', 'pot' ].includes( w ) ) ) {
 
 			let a = 0, n = 0;
 			for ( let h = 0; h < 24; h += 0.5 ) if ( hoursIn( W.hours, h ) ) a += activity( FISH[ k ].time, h ), n ++;
@@ -232,7 +240,7 @@ const inCircle = ( k ) => {
 	for ( const k of ids ) {
 
 		const R = L[ k ], w = R.ways[ 0 ];
-		if ( [ 'net', 'hand', 'trap' ].includes( w ) ) continue;
+		if ( [ 'net', 'hand', 'trap', 'pot' ].includes( w ) ) continue;
 		const st = gearStats( { ...defaultUpgrades(), ...R.gear }, R.boat === 'foot' ? 'kayak' : R.boat ), n = 24;
 		let won = 0, t = 0;
 		for ( let i = 0; i < n; i ++ ) {
@@ -391,6 +399,18 @@ const WHO = [ 'toby', 'inez', 'ezra', 'cleve', 'joe', 'marta', 'pearl' ];
 
 	}
 
+	// gear that's kept for a boat you haven't got's no use; each boat's own are told with her, and only with her
+	const w = new GameState( store() );
+	for ( const [ k, t ] of Object.entries( UPGRADES ) ) w.upgrades[ k ] = t.levels.length - 1;
+	const by = {};
+	for ( const b of Object.keys( BOATS ) ) {
+
+		w.fleet = { [ b ]: { fuel: null, hull: 0 } };
+		by[ b ] = ids.filter( ( k ) => canReach( k, w ) );
+
+	}
+
+	ok( by.kayak.every( ( k ) => by.console.includes( k ) ) && by.lobster.includes( 'lobster' ) && ! by.sportfisher.includes( 'lobster' ) && ! by.crabber.includes( 'bluefin' ) && ( ! L.goldenCrab || by.crabber.includes( 'goldenCrab' ) && ! by.sportfisher.includes( 'goldenCrab' ) && ! by.lobster.includes( 'goldenCrab' ) ), `with all the gear, by the boat: ${ Object.entries( by ).map( ( [ b, l ] ) => `${ b } ${ l.length }` ).join( ', ' ) }` );
 	ok( openOnes( st.legends ).length === Math.min( OPEN, can.length ), `no more than ${ OPEN } on the go at once` );
 
 }

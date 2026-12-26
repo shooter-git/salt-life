@@ -1,5 +1,6 @@
 import { FISH, FISH_IDS, fishLengthCm } from './FishTable.js';
 import { BAITS, onHand } from './Bait.js';
+import { UPGRADES } from './Gear.js';
 import { PLACES } from './Places.js';
 import { SEASONS, yearDay, seasonAt, closedOn } from './Season.js';
 import { moonAt, tideState, timeText } from './IslandClock.js';
@@ -17,9 +18,9 @@ import { NORTH } from './Weather.js';
 //   at       { x, z, r, say }: a circle (m) in water its kind lives in, and how it's told
 //   when     what it wants, and it's only about then: season [ ids ], hours [ from, to ] (over midnight if from > to), tide 'flood' |
 //            'ebb', moon 'dark' | 'full', weather 'calm' | 'breeze' | 'front' | 'surf'. Two of the last three at most
-//   ways     how it's taken: a rig (rigs/Presentation.js: float, bottom, troll, kite, drop, fly), 'net', 'spear', 'hand' or 'trap'
+//   ways     how it's taken: a rig (rigs/Presentation.js: float, bottom, troll, kite, drop, fly), 'net', 'spear', 'hand', 'trap' or 'pot' (the crab boat's)
 //   baits    what it'll take, any of these ('shrimp': the frozen shrimp); null: whatever's on
-//   boat     the least boat that gets you there: 'foot', 'kayak', 'console', 'lobster', 'sportfisher'
+//   boat     the least boat that gets you there: 'foot', 'kayak', 'console', 'lobster', 'sportfisher', 'crabber'
 //   gear     the least of your own gear that'll land it: { an upgrade's track: its level } (Gear.js)
 //   fight    how it fights beside an ordinary one of its weight: { stamina, runs: times; fight, sounds: its own }
 //   shy      a swimming one takes fright this many times further off
@@ -236,11 +237,11 @@ export const LEGENDS = {
 		clue: { who: 'cleve', say: 'They come through {season}, {hours}, {weather}: they like it lumpy. {Bait}, {way}. The hundred-and-thirty, a chair, and a mate to back her down on it. It\'ll run. Then it\'ll run again. Let it. Joe\'s uncle didn\'t.' } },
 };
 // the golden crab's, for a game that has one (stream CRAB: docs/m22/crab.md)
-if ( FISH.goldenCrab ) LEGENDS.goldenCrab = { name: 'The Lighthouse Keeper', kg: 2.6, set: 'offshore', boat: 'crab', gear: {}, pays: 600,
+if ( FISH.goldenCrab ) LEGENDS.goldenCrab = { name: 'The Lighthouse Keeper', kg: 2.5, set: 'offshore', boat: 'crabber', gear: { crabPots: 1 }, pays: 700,
 	line: 'Pale as a candle, a third of a mile down in the dark, and in all that time not one visitor.',
-	at: { x: 0, z: - 3150, r: 420, say: 'down the slope north of the ledge, on the mud' }, when: {}, ways: [ 'trap' ], baits: null, fight: null,
-	who: 'cleve', tale: 'Crab. White one. {At}. Came up on the outside of the pot, had a look at the daylight, and let go. The Lighthouse Keeper.',
-	clue: { who: 'joe', say: 'Any time of the year, any hour: it\'s all the same down there. {Way}, on the mud, and leave it a night or two. I\'d put it in the window.' } };
+	at: { x: 100, z: 2700, r: 260, say: 'on the mud down the canyon, due south of the bay' }, when: {}, ways: [ 'pot' ], baits: null, fight: null,
+	who: 'cleve', tale: 'Crab. White one. {At}. Came up on the outside of a pot, had a look at the daylight, and let go. The Lighthouse Keeper.',
+	clue: { who: 'joe', say: 'Any time of the year, any hour: it\'s all the same down there. It\'ll be {way}, on the mud and not the rock, and baited, and a day down at the least. I\'d put it in the window.' } };
 
 // (in the fish table's order; `species` is a row's kind, and what everything's kept by)
 export const LEGEND_IDS = FISH_IDS.filter( ( k ) => LEGENDS[ k ] );
@@ -307,7 +308,7 @@ const upper = ( t ) => t.charAt( 0 ).toUpperCase() + t.slice( 1 );
 export const nameIn = ( id ) => LEGENDS[ id ].name.replace( /^The /, 'the ' );
 const BAIT_SAID = { shrimp: 'shrimp', silverside: 'a live silverside', sergeant: 'a live sergeant major', grunt: 'a live grunt', mullet: 'a live mullet', cutMullet: 'cut mullet', ballyhoo: 'ballyhoo', squid: 'squid', jig: 'a jig', plug: 'a plug', skirt: 'a trolling skirt',
 	liveShrimp: 'live shrimp', sardine: 'a sardine', conch: 'cut conch', hermitCrab: 'a live hermit crab', flyShrimp: 'a shrimp fly', flyCrab: 'a crab fly', flyTarpon: 'a tarpon fly' };
-const WAY_SAID = { float: 'under a float', bottom: 'on a sinker, right on the bottom', troll: 'towed behind the boat', kite: 'hung from a kite', drop: 'down on the electric reel', fly: 'on the fly rod', net: 'with the cast net', spear: 'the speargun', hand: 'by hand', trap: 'a baited trap' };
+const WAY_SAID = { float: 'under a float', bottom: 'on a sinker, right on the bottom', troll: 'towed behind the boat', kite: 'hung from a kite', drop: 'down on the electric reel', fly: 'on the fly rod', net: 'with the cast net', spear: 'the speargun', hand: 'by hand', trap: 'a baited trap', pot: 'in a crab pot' };
 const TIDE_SAID = { flood: 'on the flood', ebb: 'on the ebb' };
 const MOON_SAID = { dark: 'with the moon dark or near it', full: 'with the moon full or near it' };
 const WEATHER_SAID = { calm: 'on a still day', breeze: 'in a stiff breeze', front: 'with a blow on its way', surf: 'with a sea running on the north shore' };
@@ -342,13 +343,14 @@ export const factsOf = ( id, locale ) => FACTS.filter( ( [ k ] ) => ( k === 'bai
 
 // ---- who can be told of it
 // can you get there, and have you what'd land it? state: GameState (upgrades, fleet)
-const REACH = { foot: 0, kayak: 1, console: 2, lobster: 3, sportfisher: 4 };
+// ((M22) the crab boat goes as far as any; what's hers alone is by her pots: the gear)
+const REACH = { foot: 0, kayak: 1, console: 2, lobster: 3, sportfisher: 4, crabber: 4 };
 export function canReach( id, state ) {
 
-	const R = LEGENDS[ id ], fleet = Object.keys( state.fleet || {} ), need = REACH[ R.boat ];
-	// (a boat past the table's, the crab boat: itself or nothing. Her traps go off the lobster boat alone)
-	if ( need === undefined || R.gear.traps ? ! fleet.includes( R.boat ) : Math.max( 0, ...fleet.map( ( b ) => REACH[ b ] || 0 ) ) < need ) return false;
-	return Object.entries( R.gear ).every( ( [ k, lv ] ) => ( state.upgrades[ k ] | 0 ) >= lv );
+	const R = LEGENDS[ id ], fleet = Object.keys( state.fleet || {} );
+	if ( Math.max( 0, ...fleet.map( ( b ) => REACH[ b ] || 0 ) ) < REACH[ R.boat ] ) return false;
+	// (gear that's fitted to a boat, traps, pots, a chair, wants that boat in your fleet)
+	return Object.entries( R.gear ).every( ( [ k, lv ] ) => ( state.upgrades[ k ] | 0 ) >= lv && ( ! UPGRADES[ k ].on || fleet.includes( UPGRADES[ k ].on ) ) );
 
 }
 

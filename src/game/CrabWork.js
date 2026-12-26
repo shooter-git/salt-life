@@ -1,3 +1,4 @@
+import { LEGENDS, legendCm } from './Legends.js';
 import { ELLIPSIS } from '../core/Glyphs.js';
 import { Matrix4, Quaternion, Vector2, Vector3 } from '../engine/index.js';
 import { G } from '../core/Globals.js';
@@ -605,6 +606,8 @@ export class CrabWork {
 
 		const s = j.string, i = s.pots.length - 1, p = s.pots[ i ], st = this.game.state;
 		j.pot = potOf( s, i, this._T() );
+		// ((M22) and the one with a name, if it's down where that lives: Legends.js. Yours, not a guest's at the hauler)
+		j.pot.own = ! j.by && this.game.legends ? this.game.legends.potted( p, j.pot.soak ) : null;
 		j.at = { x: p.x, z: p.z };
 		j.hung = true;
 		s.pots.pop();
@@ -636,6 +639,7 @@ export class CrabWork {
 		const back = [ females ? plural( females, 'female' ) : '', shorts ? plural( shorts, 'short' ) : '' ].filter( Boolean ).join( ' and ' );
 		game.toast( [ `Pot ${ T.pots } of ${ T.of }`, P.crabs.length ? `${ kept } kept, ${ pounds( info ? info.lotKg : 0 ) } lb` : 'empty', back ? `${ back } back` : '', over ? `no room for ${ over }` : '', P.others.length ? `a ${ P.others[ 0 ].toLowerCase() }, let go` : '' ].filter( Boolean ).join( ' · ' ), 3200 );
 		if ( P.back || P.others.length ) this._sound( 'plop' );
+		if ( P.own ) this._ownSorted( P.own, j );
 		if ( ! info ) return;
 		game.charted( 'goldenCrab', info.place, _a.set( j.at.x, 0, j.at.z ) );
 		if ( this.app.together ) {
@@ -650,10 +654,34 @@ export class CrabWork {
 		// (the first you've had, or the best: its card)
 		if ( game.hud && kept && ( info.newSpecies || info.record ) && ! j.by ) {
 
+			if ( this.card ) return; // ((M22) a legend's card's up)
 			this.card = { info, t: 0 };
 			game.hud.showCatch( info, 9000 );
 
 		}
+
+	}
+
+	// (M22) the one with a name, out of the pot and held up by itself (Legends.js)
+	_ownSorted( id, j ) {
+
+		const game = this.game, st = game.state, L = LEGENDS[ id ];
+		const entry = st.addFish( id, L.kg, game.hour, { method: 'pot', cm: legendCm( id ), day: game.tradeDay, place: game.placeAt( j.at.x, j.at.z ), legend: game.legends.spot( j.at ) } );
+		const info = st.lastCatch;
+		game.legends.landed( info );
+		info.wanted = entry ? game.wantedFor( entry ) : null;
+		if ( this.app.together ) {
+
+			const isle = this.app.together.caught( id, info.kg, info.cm, 'pot', info.place, true );
+			info.islandRecord = isle.island;
+			info.islandHeld = isle.held || null;
+			info.placeRecord = isle.place ? info.place : null;
+
+		}
+
+		if ( ! game.hud ) return;
+		this.card = { info, t: 0 };
+		game.hud.showCatch( info, 9000 );
 
 	}
 
