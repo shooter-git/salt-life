@@ -32,7 +32,7 @@ const item = ( name, meta, ...right ) => `<div class="gm-item"><span class="gm-i
 const leftItem = ( name, meta ) => `<div class="gm-item is-left"><span class="gm-item-main"><span class="gm-item-name">${ name }</span><span class="gm-item-meta">${ meta }</span></span></div>`;
 // (Salt Life) price: what it fetches here (a wanted fish: the order's price); wanted: on today's list
 const fishItem = ( f, button, price = f.value, wanted = false ) => item( `${ FISH[ f.species ].name }${ f.record ? '<small>record</small>' : '' }${ wanted ? '<small class="is-wanted">wanted</small>' : '' }`,
-	`${ sizeOf( f.species, f.cm ?? fishLengthCm( f.species, f.kg ) ) } · ${ lb( f.kg ) }${ { spear: ' · speared', net: ' · netted', hand: ' · by hand' }[ f.method ] || '' }${ f.w > FRESH_H ? ' · <span class="is-going">going soft</span>' : '' }`, `<span class="gm-item-val">${ cash( price ) }</span>`, button );
+	`${ sizeOf( f.species, f.cm ?? fishLengthCm( f.species, f.kg ) ) } · ${ lb( f.kg ) }${ { spear: ' · speared', net: ' · netted', hand: ' · by hand', pot: ' · potted' }[ f.method ] || '' }${ f.w > FRESH_H ? ' · <span class="is-going">going soft</span>' : '' }`, `<span class="gm-item-val">${ cash( price ) }</span>`, button );
 // ((M22) in thousands, as your purse has it, now one fish can be worth five figures: '$29,508')
 const cash = ( n ) => `$${ n.toLocaleString( 'en-US' ) }`;
 // (Salt Life) why the net's catch went back (GameState.addHaul)
@@ -57,7 +57,7 @@ const barW = ( f ) => `${ ( Math.max( 0, Math.min( 1, f ) ) * 100 ).toFixed( 1 )
 // (Salt Life) a spiny lobster's carapace (the gauge's measure), of its total length (cm), in inches;
 // a catch's size as it's told (a lobster by its carapace)
 const carapaceIn = ( cm ) => cm * CARAPACE / IN;
-const sizeOf = ( species, cm ) => species === 'lobster' ? `${ carapaceIn( cm ).toFixed( 1 ) } in carapace` : inches( cm );
+const sizeOf = ( species, cm ) => species === 'lobster' ? `${ carapaceIn( cm ).toFixed( 1 ) } in carapace` : FISH[ species ].pot ? `${ inches( cm ) } across` : inches( cm ); // ((M22) a crab by its shell's width)
 
 // DOM for the fishing game, in the look of the rest of the HUD (ui/game-ui.css tokens, .tw-glass):
 //   top right     purse and cooler / hold load
@@ -827,7 +827,7 @@ export class GameHUD {
 		const badge = slams ? `<span class="gm-badge is-record">${ STAR } ${ SLAMS[ slams[ 0 ] ].name }</span>` : info.trophyView ? `<span class="gm-badge is-record">${ STAR } Trophy</span>` : info.islandRecord ? `<span class="gm-badge is-record">${ STAR } Island record</span>`
 			: info.record ? `<span class="gm-badge is-record">${ STAR } New record</span>`
 			: info.clsRecord ? `<span class="gm-badge is-record">${ STAR } Line-class record</span>` // ((M19))
-			: info.newSpecies ? '<span class="gm-badge is-new">New species</span>' : `<span class="gm-badge is-plain">${ { spear: 'Speared', hand: 'By hand' }[ info.method ] || 'Catch' }</span>`;
+			: info.newSpecies ? '<span class="gm-badge is-new">New species</span>' : `<span class="gm-badge is-plain">${ { spear: 'Speared', hand: 'By hand', pot: 'Potted' }[ info.method ] || 'Catch' }</span>`;
 		let note;
 		// (Salt Life: a protected fish is measured and let go, as is a catch-and-release one and a short or
 		// berried lobster; one over the day's bag goes back; the lionfish's bounty)
@@ -878,7 +878,7 @@ export class GameHUD {
 			<div class="gm-catch-stage"><canvas></canvas><div class="gm-splash">${ drops }</div></div>
 			<div class="gm-catch-bottom">
 				<div class="gm-catch-stats">
-					${ info.species === 'lobster' ? `<div class="gm-stat"><span>Carapace</span><b>${ carapaceIn( info.cm ).toFixed( 2 ) }<small>in</small></b><i>${ inches( info.cm ) } long</i></div>` : `<div class="gm-stat"><span>Length</span><b>${ inch.toFixed( 1 ) }<small>in</small></b><i>${ feetInches( info.cm ) || '&nbsp;' }</i></div>` }
+					${ info.species === 'lobster' ? `<div class="gm-stat"><span>Carapace</span><b>${ carapaceIn( info.cm ).toFixed( 2 ) }<small>in</small></b><i>${ inches( info.cm ) } long</i></div>` : `<div class="gm-stat"><span>${ f.pot ? 'Across' : 'Length' }</span><b>${ inch.toFixed( 1 ) }<small>in</small></b><i>${ feetInches( info.cm ) || '&nbsp;' }</i></div>` }
 					<div class="gm-stat"><span>Weight</span>${ lbs * 16 < 15.5 ? `<b>${ Math.max( 1, Math.round( lbs * 16 ) ) }<small>oz</small></b><i>&nbsp;</i>` : `<b>${ lbs.toFixed( 1 ) }<small>lb</small></b><i>${ lbOz( info.kg ) }</i>` }</div>
 					<div class="gm-stat is-value"><span>Value</span><b>${ info.bonus ? `+$${ info.bonus + ( info.tagged || 0 ) }` : info.released ? EM_DASH : cash( info.value ) }</b><i>${ info.released ? 'released' : room ? 'no room yet' : ! info.kept ? 'let go' : info.wanted ? info.wanted.text : info.bag ? `${ info.bag.n } of ${ info.bag.max } today` : 'in the cooler' }</i></div>
 				</div>
@@ -1229,7 +1229,7 @@ export class GameHUD {
 
 		} else if ( tab === 'records' ) {
 
-			body = isle.map( ( [ k, r ] ) => item( FISH[ k ].name, ( r.id === me ? '<b>You</b>' : escape( r.who || '?' ) ) + ( { s: ' · speared', n: ' · netted', h: ' · by hand' }[ r.m ] || '' ), `<span class="gm-item-num">${ lb( r.kg ) }${ r.cm ? ` · ${ sizeOf( k, r.cm ) }` : '' }</span>` ) ).join( '' )
+			body = isle.map( ( [ k, r ] ) => item( FISH[ k ].name, ( r.id === me ? '<b>You</b>' : escape( r.who || '?' ) ) + ( { s: ' · speared', n: ' · netted', h: ' · by hand', p: ' · potted' }[ r.m ] || '' ), `<span class="gm-item-num">${ lb( r.kg ) }${ r.cm ? ` · ${ sizeOf( k, r.cm ) }` : '' }</span>` ) ).join( '' )
 				|| empty( 'None yet: the first of each kind anyone lands here sets one.' );
 			// ((M15) and each place's: the heaviest fish anyone's had there; a far place named once you've found it)
 			const at = Object.entries( together.records ).filter( ( [ k, r ] ) => k[ 0 ] === '@' && PLACES[ k.slice( 1 ) ] && FISH[ r.s ] ).sort( ( a, b ) => b[ 1 ].kg - a[ 1 ].kg );

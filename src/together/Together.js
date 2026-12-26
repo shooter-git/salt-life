@@ -1022,7 +1022,7 @@ export class Together {
 		const island = ! held || kg > held.kg;
 		const pk = place && PLACES[ place ] ? '@' + place : null, placeHeld = pk ? this.records[ pk ] || null : null;
 		const atPlace = !! pk && ( ! placeHeld || kg > placeHeld.kg );
-		const m = { spear: 's', net: 'n', hand: 'h' }[ method ] || null;
+		const m = { spear: 's', net: 'n', hand: 'h', pot: 'p' }[ method ] || null;
 		const tell = ( record ) => {
 
 			if ( this.others.size ) this.session.send( 'catch', m ? { s: species, kg: r3( kg ), cm, rec: record, m } : { s: species, kg: r3( kg ), cm, rec: record } );

@@ -34,6 +34,7 @@ fp.build( { lod, skinned: true, lite } );
 const mesh = fp.fishMesh;
 scene.add( mesh );
 if ( q.has( 'yaw' ) ) mesh.rotation.y = + q.get( 'yaw' );
+if ( q.has( 'tilt' ) ) mesh.rotation.set( + q.get( 'tilt' ), + q.get( 'yaw' ) || 0, 0, 'XYZ' ); // ((M22) a crab: its back, tipped to be seen)
 const cam = new PerspectiveCamera( 16, W / H, 0.05, 50 );
 const fill = + q.get( 'fill' ) || 0.96;
 const dist = ( 1 / fill ) / 2 / ( Math.tan( 8 * Math.PI / 180 ) * W / H );
@@ -41,7 +42,7 @@ cam.position.set( 0, dist * 0.06, dist );
 cam.lookAt( 0, 0, 0 );
 r.render( scene, cam );
 // triangles at each level of detail, for the budgets
-window.tris = [ 0, 1, 2, 3 ].map( ( l ) => {
+window.tris = SPECIES[ species ].creature ? [ mesh.geometry.index.count / 3 ] : [ 0, 1, 2, 3 ].map( ( l ) => {
 
 	const g = fishGeometry( SPECIES[ species ], { lod: l, pose: 'swim' } );
 	return g.index.count / 3;

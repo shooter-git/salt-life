@@ -42,7 +42,7 @@ const fresh = () => {
 // ---- the count of kinds, and a line for each
 {
 
-	ok( KINDS === FISH_IDS.length && KINDS === 40, `the life list counts the table's kinds: ${ KINDS }` );
+	ok( KINDS === FISH_IDS.length && KINDS === 41, `the life list counts the table's kinds: ${ KINDS }` );
 	const none = FISH_IDS.filter( ( k ) => ! FISH[ k ].hint || FISH[ k ].hint.length < 15 );
 	ok( ! none.length, `every kind has Joe's line of where to look${ none.length ? `: not ${ none.join( ', ' ) }` : '' }` );
 	// (Joe's slate draws his hint for the day's two asks: Orders' TWILIGHT and MORE, at the slate's chalk size)
@@ -51,7 +51,7 @@ const fresh = () => {
 	ok( ! long.length && SLATE.every( ( k ) => biteHint( k ) === FISH[ k ].hint ), `the slate's kinds' lines are his hints, each 41 characters or fewer${ long.length ? `: not ${ long.join( ', ' ) }` : '' }` );
 	ok( FISH.swordfish.hint.includes( 'deep-dropped' ) && FISH.trout.hint.includes( 'grass' ), 'the two hints in the table\'s rows kept as they were' );
 	const s = fresh(), L = lifeList( s );
-	ok( L.n === 0 && L.of === 40 && L.left.length === 40 && L.left.every( ( e ) => e.hint ), 'a new game: 0 of 40, all 40 still to catch, each with its line' );
+	ok( L.n === 0 && L.of === 41 && L.left.length === 41 && L.left.every( ( e ) => e.hint ), 'a new game: 0 of 41, all 41 still to catch, each with its line' );
 
 }
 
@@ -72,7 +72,7 @@ const fresh = () => {
 	s.addFish( 'sailfish', 30, 11, { day: 8, place: 'dropoff' } );
 	s.trophies.sailfish = { n: 1, kg: 30, cm: 220, day: 8, place: 'dropoff', tagged: false };
 	const L = lifeList( s );
-	ok( L.n === 4 && L.left.length === 36 && L.caught.map( ( e ) => e.species ).join() === FISH_IDS.filter( ( k ) => s.log[ k ] ).join(), 'four of 40, in the table\'s order' );
+	ok( L.n === 4 && L.left.length === 37 && L.caught.map( ( e ) => e.species ).join() === FISH_IDS.filter( ( k ) => s.log[ k ] ).join(), 'four of 41, in the table\'s order' );
 	const e = L.caught.find( ( q ) => q.species === 'yellowtail' );
 	ok( whenWhere( e.first ) === 'day 3, the bay' && whenWhere( e.best ) === 'day 6, the windward reef', `told as "first ${ whenWhere( e.first ) } · best ${ whenWhere( e.best ) }"` );
 	const back = fresh();
@@ -189,8 +189,8 @@ const fish = ( species, kg, place = 'coast' ) => ( { species, kg, place, release
 	ok( lifeLines( {} ).length === 0 && lifeLines( { yellowtail: { kg: 1, who: 'Sam' } } ).length === 0, 'no line until someone\'s list is there' );
 	const two = { '#robin-1': { who: 'Robin', k: 23, sl: [ 'billfish' ] }, '#sam-1': { who: 'Sam', k: 17, sl: [ 'grand', 'superGrand' ] } };
 	const L = lifeLines( two );
-	ok( L[ 0 ] === 'Most kinds: Robin, 23 of 40' && L[ 1 ] === 'Slams: Sam\'s super grand · Robin\'s billfish', `two players: "${ L.join( '" / "' ) }"` );
-	ok( lifeLines( { '#a': { who: 'Ann', k: 5, sl: [] }, '#b': { who: 'Ben', k: 5, sl: [] } } ).join() === 'Most kinds: Ann and Ben, 5 of 40', 'a tie, and no slams: one line' );
+	ok( L[ 0 ] === 'Most kinds: Robin, 23 of 41' && L[ 1 ] === 'Slams: Sam\'s super grand · Robin\'s billfish', `two players: "${ L.join( '" / "' ) }"` );
+	ok( lifeLines( { '#a': { who: 'Ann', k: 5, sl: [] }, '#b': { who: 'Ben', k: 5, sl: [] } } ).join() === 'Most kinds: Ann and Ben, 5 of 41', 'a tie, and no slams: one line' );
 
 }
 

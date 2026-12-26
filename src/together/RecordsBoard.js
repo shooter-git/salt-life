@@ -125,7 +125,7 @@ export class RecordsBoard {
 			g.textAlign = 'left';
 			g.font = `28px ${ font }`;
 			g.fillStyle = 'rgba(242, 239, 228, 0.7)';
-			g.fillText( `${ r.who || '' }${ { s: ' · speared', n: ' · netted', h: ' · by hand' }[ r.m ] || '' }`, 46, y + 30, 320 );
+			g.fillText( `${ r.who || '' }${ { s: ' · speared', n: ' · netted', h: ' · by hand', p: ' · potted' }[ r.m ] || '' }`, 46, y + 30, 320 );
 			y += 70;
 
 		}

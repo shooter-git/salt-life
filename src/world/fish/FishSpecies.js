@@ -48,6 +48,8 @@ export const PATTERN = {
 	lemonShark: 46,
 	// (M22) the giants': the bluefin (one of the big pelagics, though it's not beside the others here: FishMaterial's PELAGIC)
 	bluefin: 47,
+	// (M22) and the crab boat's golden crab, only ever seen out of the water
+	goldenCrab: 48,
 };
 
 const spiny = ( from, to, rays, h, rake, notch = 0.16 ) => ( { from, to, rays, spiny: true, h, rake, notch } );
@@ -843,6 +845,8 @@ export const SPECIES = {
 
 	// (Salt Life) the spiny lobster (creature: its geometry is CreatureGeometry.lobsterGeometry)
 	lobster: { pattern: PATTERN.lobster, creature: 'lobster', body: 1, eye: { u: 0.03, y: 0.05, r: 0.012 }, opercle: 0.2, mouth: { corner: 0.05, y: 0.0, tip: 0.0 }, lateral: 0, arch: 0, scales: 0, scaleVis: - 1, iris: 0x101010, irid: 0, metal: 0 },
+	// (M22) the golden crab (CreatureGeometry.crabGeometry: 1 its shell's width)
+	goldenCrab: { pattern: PATTERN.goldenCrab, creature: 'crab', body: 1, eye: { u: 0.03, y: 0.05, r: 0.012 }, opercle: 0.2, mouth: { corner: 0.05, y: 0.0, tip: 0.0 }, lateral: 0, arch: 0, scales: 0, scaleVis: - 1, iris: 0x101010, irid: 0, metal: 0 },
 
 };
 
@@ -885,6 +889,7 @@ export const SKIN = {
 	nurseShark: { back: 0x8a6a3a, flank: 0x9a7a48, belly: 0xc4a87a, fin: 0x86663a, edge: 0x6a5030, rough: 0.6 },
 	lemonShark: { back: 0x7a6c46, flank: 0x9a8c5e, belly: 0xe2dbbd, fin: 0x786a44, edge: 0x5e5236, rough: 0.55 },
 	lobster: { back: 0x8a4a2a, flank: 0xb8784a, belly: 0xd8c09a, fin: 0x6a4a5a, edge: 0xe0c070, rough: 0.4 },
+	goldenCrab: { back: 0x9a5224, flank: 0xc98644, belly: 0xe2c698, fin: 0xb4703a, edge: 0xd29a5c, rough: 0.45 },
 	pompano: { back: 0x56707e, flank: 0xd2d6d4, belly: 0xe6d488, fin: 0xb8a04a, edge: 0x5e6458, rough: 0.27 },
 	permit: { back: 0x36424c, flank: 0xc6cac8, belly: 0xe2e0d6, fin: 0x2a2e32, edge: 0x101214, rough: 0.27 },
 	snook: { back: 0x6a6a48, flank: 0xc4c4b2, belly: 0xe8e8e0, fin: 0xcfb452, edge: 0x4c4a36, rough: 0.32 },

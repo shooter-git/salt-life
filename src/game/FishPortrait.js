@@ -38,6 +38,8 @@ const FADE_IN = 0.42; // s: the world dims and blurs as the card comes up
 // (Salt Life) a spiny lobster: turned to show its back, framed for its antennae (they reach most of a
 // body length ahead of it: its share of the stage, and moved this far toward its tail, of its length)
 const LOBSTER_VIEW = { roll: 0.8, fill: 0.42, x: 0.42 };
+// (M22) a golden crab: facing away over the top of the card, its back tipped to be seen; its legs reach well past its shell's width
+const CRAB_VIEW = { roll: 0, fill: 0.42, x: 0, turn: new Quaternion().setFromAxisAngle( new Vector3( 1, 0, 0 ), 0.95 ).multiply( new Quaternion().setFromAxisAngle( new Vector3( 0, 1, 0 ), - Math.PI / 2 ) ) };
 
 const _q = new Quaternion(), _q2 = new Quaternion(), _a = new Vector3(), _size = new Vector2(), _clear = new Color();
 
@@ -338,7 +340,7 @@ export class FishPortrait {
 			const p = this._pose( this.t );
 			const pick = Math.round( ( Math.max( - 0.8, Math.min( 0.8, p.curl ) ) + 0.8 ) / 0.4 );
 			const L = fishLengthCm( this.species, this.kg ) / 100;
-			const lob = FISH[ this.species ].model === 'lobster' ? LOBSTER_VIEW : null;
+			const lob = { lobster: LOBSTER_VIEW, goldenCrab: CRAB_VIEW }[ FISH[ this.species ].model ];
 			list.forEach( ( m, i ) => {
 
 				m.visible = i === pick;
@@ -346,6 +348,7 @@ export class FishPortrait {
 				_q.setFromAxisAngle( _a.set( 0, 1, 0 ), p.yaw );
 				_q.multiply( _q2.setFromAxisAngle( _a.set( 0, 0, 1 ), p.pitch ) );
 				_q.multiply( _q2.setFromAxisAngle( _a.set( 1, 0, 0 ), p.roll + ( lob ? lob.roll : 0 ) ) );
+				if ( lob && lob.turn ) _q.multiply( lob.turn );
 				m.quaternion.copy( _q );
 				m.position.set( ( p.x + ( lob ? lob.x : 0 ) ) * L, p.y * L, 0 );
 				m.scale.setScalar( L );
