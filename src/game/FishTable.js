@@ -38,6 +38,7 @@
 //              the law protects from the table (the card says so)
 //   hand       taken by hand only, never speared or hooked (the spiny lobster: tickled out of its den
 //              and netted; its minCm is the gauge's carapace as a total length: CARAPACE)
+//   pot        (M22) taken in a pot only (the golden crab's: Crab.js); its length is its shell's width
 //   bag        the most one person may keep in a day ((M19) none on the pelagics: the Bahamas' 18 a vessel is a visitor's
 //              limit, and she's a resident; the snook let go, as the Bahamas' 2017 flats rules have it: docs/M19.md)
 //   aboardKg   (M19) the most of it she may have aboard, kg (the crawfish: a Bahamian resident's 250 lb)
@@ -152,6 +153,10 @@ export const FISH = {
 	trout: { name: 'Spotted seatrout', sci: 'Cynoscion nebulosus', lw: [ 0.00832, 3.05 ], model: 'trout', habitat: { bay: 0.22, shallows: 0.35, creek: 0.25, pier: 0.08 }, kg: [ 0.3, 3.6 ], price: 11, fight: 0.4, stamina: 5, time: 'dawnDusk', rarity: 0.5, bag: 4, flood: 1.5, lights: 1.5, hint: 'over the bay\'s grass, at dawn and dusk', ways: { troll: 0.6 }, eats: { shrimp: 1.6, silverside: 1.8, jig: 1.3, plug: 1.2, mullet: 1 } },
 	// (it never takes a bait or a spear: tickled out of its den in the reef and netted, after dark)
 	lobster: { name: 'Spiny lobster', sci: 'Panulirus argus', lw: [ 0.0575, 2.9 ], model: 'lobster', habitat: {}, kg: [ 0.25, 3 ], price: 24, fight: 0, stamina: 1, time: 'night', rarity: 0, hand: true, minCm: 24.3, aboardKg: 113.4 },
+	// (M22) the crab boat's, only ever potted, 200 to 900 m down (game/Crab.js, docs/m22/crab.md). Its cm is its shell's width: 193 mm and
+	// 2.09 kg the biggest of Wenner et al.'s 3,217 (1987). $1.76 a pound at the dock in 2006 to 2010 and well over $2 by 2012 (SAFMC,
+	// Amendment 6), about $3 now
+	goldenCrab: { name: 'Golden crab', sci: 'Chaceon fenneri', lw: [ 0.2163, 3.1 ], model: 'goldenCrab', habitat: {}, kg: [ 0.57, 2.1 ], price: 6.6, fight: 0, stamina: 1, time: 'any', rarity: 0, pot: true },
 };
 
 // (M17) The flats' fish, seen before they're cast to (game/Sight.js, Bites.seenTake; docs/m17/sight.md), each kind's
@@ -230,6 +235,7 @@ export const HINTS = {
 	snook: 'in the mangrove creek and the surf, at dawn and dusk',
 	redfish: 'tailing in the shallows at dawn and dusk',
 	lobster: 'in the reef\'s ledges, by hand, after dark',
+	goldenCrab: 'in the crab boat\'s pots, on the soft mud 1,200 to 1,900 ft down',
 };
 for ( const k in HINTS ) FISH[ k ].hint ??= HINTS[ k ];
 
@@ -297,7 +303,7 @@ export function spearRule( id, cm ) {
 
 	const f = FISH[ id ];
 	if ( ! f ) return 'notTarget';
-	if ( f.hand ) return 'byHand';
+	if ( f.hand || f.pot ) return 'byHand';
 	if ( f.protected ) return 'protected';
 	if ( ! f.spear ) return 'notTarget';
 	if ( f.minCm && cm < f.minCm ) return 'small';

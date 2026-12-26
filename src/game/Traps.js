@@ -144,7 +144,7 @@ export function buyBait( traps, money ) {
 }
 
 // a number 0..1, and on, from a seed
-function randoms( seed ) {
+export function randoms( seed ) {
 
 	let s = seed >>> 0;
 	return () => {
@@ -159,11 +159,11 @@ function randoms( seed ) {
 
 }
 
-function poisson( mean, r ) {
+export function poisson( mean, r, most = 12 ) {
 
 	const L = Math.exp( - mean );
 	let k = 0, p = r();
-	while ( p > L && k < 12 ) {
+	while ( p > L && k < most ) {
 
 		k ++;
 		p *= r();
@@ -241,6 +241,24 @@ export function touchedBy( cat, depth ) {
 
 }
 
+// the hurricanes whose eye has passed since something set at `t.T` was last reckoned (`t.seen`), the first first; and it's reckoned to T
+// ((M22) the crab pots' too: Crab.js)
+export function stormsSince( t, T, { pick = null, since = 0 } = {} ) {
+
+	const from = Number.isFinite( t.seen ) ? t.seen : t.T, storms = [];
+	t.seen = Math.max( from, T );
+	if ( ! ( T > from ) ) return storms;
+	for ( let at = T, h; ( h = lastHurricane( at, Math.max( 0, at - from ), pick, since ) ); at = h.onset - 1e-6 ) {
+
+		if ( h.tc > from && h.tc <= T ) storms.unshift( h );
+		if ( h.onset <= from || storms.length > 16 ) break;
+
+	}
+
+	return storms;
+
+}
+
 // Each trap on the sea, from when it was last reckoned to T, for every hurricane whose eye has passed: what it did, the same for
 // everyone (the trap's seed and the storm's). traps: the save's. env: { depth( x, z ) -> m, pick, since, now }.
 // -> [ { fate: 'buoy' (gone) | 'open' (only knocked open), trap, mark } ]. None's ever lost or moved ((M22))
@@ -249,17 +267,7 @@ export function settle( traps, T, env ) {
 	const { depth, pick = null, since = 0, now = Date.now() } = env, events = [];
 	for ( const t of traps.set ) {
 
-		const from = Number.isFinite( t.seen ) ? t.seen : t.T;
-		t.seen = Math.max( from, T );
-		if ( ! ( T > from ) ) continue;
-		const storms = [];
-		for ( let at = T, h; ( h = lastHurricane( at, Math.max( 0, at - from ), pick, since ) ); at = h.onset - 1e-6 ) {
-
-			if ( h.tc > from && h.tc <= T ) storms.unshift( h );
-			if ( h.onset <= from || storms.length > 16 ) break;
-
-		}
-
+		const storms = stormsSince( t, T, { pick, since } );
 		for ( const h of storms ) {
 
 			const r = randoms( t.seed ^ stringHash( String( h.key ) ) );
@@ -281,7 +289,7 @@ export function settle( traps, T, env ) {
 
 }
 
-const stringHash = ( s ) => {
+export const stringHash = ( s ) => {
 
 	let h = 0x811c9dc5;
 	for ( let i = 0; i < s.length; i ++ ) h = Math.imul( h ^ s.charCodeAt( i ), 0x01000193 );

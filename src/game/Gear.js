@@ -254,6 +254,23 @@ export const UPGRADES = {
 		{ cost: 0, label: 'None', deckhand: false, deckhandDay: 0 },
 		{ cost: 0, label: 'A deckhand, $160 a day out (hooks in your trap buoys, works the hauler, takes her where you say)', deckhand: true, deckhandDay: 160 },
 	] },
+	// (M22) the crab boat's (Crab.js): her pots, each with its place on a line, a buoy and its warp to a string of them. $143 a pot, what a
+	// real one was reckoned at in 2010 (SAFMC, Amendment 6: docs/m22/crab.md)
+	crabPots: { name: 'Crab pots', on: 'crabber', note: 'Joe sells the bait for them', levels: [
+		{ cost: 0, label: 'None', crabPots: 0 },
+		{ cost: 700, label: '5 crab pots: a string, its line and buoy', crabPots: 5 },
+		{ cost: 700, label: '10 crab pots: two strings', crabPots: 10 },
+		{ cost: 700, label: '15 crab pots: three strings', crabPots: 15 },
+		{ cost: 700, label: '20 crab pots: four strings', crabPots: 20 },
+	] },
+	crabHauler: { name: 'Pot hauler', on: 'crabber', levels: [
+		{ cost: 0, label: 'Hydraulic crab hauler', crabMs: 7.5 },
+		{ cost: 1400, label: 'Bigger hauler head and pump: half as fast again', crabMs: 11.5 },
+	] },
+	crabHold: { name: 'Crab hold', on: 'crabber', levels: [
+		{ cost: 0, label: 'Chilled seawater tank, 1,300 lb', holdKg: 600 },
+		{ cost: 1800, label: 'A second tank: 2,600 lb', holdKg: 1200 },
+	] },
 	// (M15) a chart of the island and its waters out to the drop-off, for those who'd rather not chart it
 	// themselves (Chart.js: the island's sheet and its names, the far sheet within SOLD.r); a waterproof one,
 	// as a chandlery sells them, at what one costs
