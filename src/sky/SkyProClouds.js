@@ -1031,14 +1031,12 @@ bool scCellIsEmpty( float t, float end, vec3 dir, float originHeight, float maxi
 	float required = ( 1.0 - smoothstep( scsBase.w, max( scsErosion.w, scsBase.w + 0.001 ), maxHeight ) ) * ( scsEye.w > 0.0 ? min( scsBase.x, scsBand0.y ) : scsBase.x );
 	return maximumTop < minHeight - edge || maximumWeather <= required - 0.1;
 }
-float scLightOpticalDepth( vec3 p, float coverage, vec2 lods, bool cheap ) {
-	float opticalDepth = 0.0, density = scDensityOf( coverage );
-	for ( int i = 1; i < 8; i ++ ) {
-		if ( i >= int( scfMarch.z ) ) { break; }
-		vec4 tap = scfLightOffsets[ i ];
-		opticalDepth += scLightDensity( p + tap.xyz, coverage, max( lods, scfLightLods[ i ].xy ), cheap ) * tap.w * density;
-		if ( opticalDepth >= 32.0 ) { break; }
-	}
+// How much cloud there is between p and the light (x), and over it (y: the sky's light).
+// ((M22) Every place it's looked for in one loop, whose length the compiler isn't told: in loops of a known length, and two more
+// after, it wrote the density out thirteen times over inside the march's, and Direct3D's took 17 s over each of the two shaders
+// there are of it, on a laptop, and as long again at their first draw)
+vec2 scLightDepths( vec3 p, float coverage, vec2 lods, bool cheap, bool direct ) {
+	float opticalDepth = 0.0, above = 0.0, density = scDensityOf( coverage );
 	// ((M14) and on through a tower, kilometres toward the light (CB.shade): the taps reach a few hundred m.
 	// Under the anvil: it's lit as the rest are, white, as photographs have it (shaded through its own
 	// depth, it came out a grey lid on the tower). (M14) And through a hurricane's rain, its bands and its
@@ -1046,14 +1044,32 @@ float scLightOpticalDepth( vec3 p, float coverage, vec2 lods, bool cheap ) {
 	// white from its eye, as photographs from inside eyes show it (shaded through it, it heaped up again)
 	float sh = scShellHeight( p );
 	bool rain = scGreyOf( coverage ) > 0.5 && scEyeR( p.xz, max( sh, 0.0 ) * scsShell.y ) > ${ f( EYE.wall[ 3 ] ) } * scsEye.z;
-	if ( opticalDepth < 32.0 && ( rain || scsStorm.w > 0.0 && sh < scsCeil.z - scsCeil.w && scStormAt( p.xz, sh ).a > 0.5 ) ) {
-		for ( int i = 0; i < ${ CB.shade[ 1 ] }; i ++ ) {
-			float d = ${ f( CB.shade[ 0 ] ) } * exp2( float( i ) );
-			opticalDepth += scLightDensity( p + scKeyDir * d, coverage, lods + vec2( 1.0 + float( i ) ), true ) * d * 0.7 * density;
-			if ( opticalDepth >= 32.0 ) { break; }
+	bool deep = rain || scsStorm.w > 0.0 && sh < scsCeil.z - scsCeil.w && scStormAt( p.xz, sh ).a > 0.5;
+	int taps = int( scfMarch.z ), stage = direct && taps > 1 ? 0 : direct && deep ? 1 : 2, i = stage == 0 ? 1 : 0;
+	for ( int k = 0; k < taps + 13; k ++ ) {
+		vec3 at; vec2 l; float d = 0.0; bool plain = true;
+		if ( stage == 0 ) {
+			at = p + scfLightOffsets[ i ].xyz; l = max( lods, scfLightLods[ i ].xy ); plain = cheap;
+		} else if ( stage == 1 ) {
+			d = ${ f( CB.shade[ 0 ] ) } * exp2( float( i ) );
+			at = p + scKeyDir * d; l = lods + vec2( 1.0 + float( i ) );
+		} else {
+			at = p + vec3( 0.0, i == 0 ? 125.0 : 600.0, 0.0 ); l = lods + vec2( 1.0 );
+		}
+		float found = scLightDensity( at, coverage, l, plain );
+		i ++;
+		if ( stage == 0 ) {
+			opticalDepth += found * scfLightOffsets[ i - 1 ].w * density;
+			if ( i >= min( taps, 8 ) || opticalDepth >= 32.0 ) { stage = deep && opticalDepth < 32.0 ? 1 : 2; i = 0; }
+		} else if ( stage == 1 ) {
+			opticalDepth += found * d * 0.7 * density;
+			if ( i >= ${ CB.shade[ 1 ] } || opticalDepth >= 32.0 ) { stage = 2; i = 0; }
+		} else {
+			above += found * ( i == 1 ? 250.0 : 700.0 );
+			if ( i >= 2 ) { break; }
 		}
 	}
-	return opticalDepth;
+	return vec2( opticalDepth, above );
 }
 float scLightEnergy( float opticalDepth, vec3 phase ) {
 	float quarter = exp( - opticalDepth * 0.25 );
@@ -1126,20 +1142,19 @@ ScMarch scMarch( vec3 origin, vec3 dir, float dither, float pixelConeAngle, floa
 			float baseLod = scConeLod( footprint, scsShape.y );
 			ScCandidate c = scCandidate( p, coverage, baseLod );
 			float erosionLod = scConeLod( footprint, scsShape.y * scsShape.w );
+			// ((M22) worked out in one place for both: none where there's none to erode)
+			float density = scErodedDensity( c, erosionLod );
 			if ( coarse ) {
-				if ( c.conservative > 0.0 ) {
-					if ( scErodedDensity( c, erosionLod ) > 0.0 ) {
-						refineEnd = t;
-						t = max( interval.x, t - fineStep * 4.0 ) + fineStep;
-						t = min( t, refineEnd );
-						coarse = false; emptyRun = 0;
-						continue;
-					}
+				if ( density > 0.0 ) {
+					refineEnd = t;
+					t = max( interval.x, t - fineStep * 4.0 ) + fineStep;
+					t = min( t, refineEnd );
+					coarse = false; emptyRun = 0;
+					continue;
 				}
 				t += fineStep * 4.0;
 				continue;
 			}
-			float density = scErodedDensity( c, erosionLod );
 			if ( density <= 0.0 ) {
 				shadowAt = - SC_FAR;
 				emptyRun ++;
@@ -1162,11 +1177,9 @@ ScMarch scMarch( vec3 origin, vec3 dir, float dither, float pixelConeAngle, floa
 			bool cheap = ( 1.0 - transmission ) >= scfMarch.w;
 			float reuseDistance = min( fineStep * scfDisplay.y, max( 20.0, scsShape.y * scsShape.w * 0.03 ) );
 			if ( abs( t - shadowAt ) >= reuseDistance || abs( density - shadowDensity ) > 0.08 || cheap != shadowCheap ) {
-				vec2 lods = vec2( baseLod, erosionLod );
-				if ( hasDirectLight ) { shadowTau = scLightOpticalDepth( p, coverage, lods, cheap ); }
-				vec2 skyLods = lods + vec2( 1.0 );
-				skyTau = ( scLightDensity( p + vec3( 0.0, 125.0, 0.0 ), coverage, skyLods, true ) * 250.0
-					+ scLightDensity( p + vec3( 0.0, 600.0, 0.0 ), coverage, skyLods, true ) * 700.0 ) * dense;
+				vec2 tau = scLightDepths( p, coverage, vec2( baseLod, erosionLod ), cheap, hasDirectLight );
+				if ( hasDirectLight ) { shadowTau = tau.x; }
+				skyTau = tau.y * dense;
 				shadowAt = t; shadowDensity = density; shadowCheap = cheap;
 			}
 			if ( hasDirectLight ) {
@@ -1682,27 +1695,27 @@ export class SkyProClouds {
 		const U = this.uniforms, A = this.atmosphere.uniforms;
 		const marchUniforms = { ...A, ...U, ...this.cirrus.uniforms };
 		const cirrus = this.cirrus.glsl;
-		this.noisePass = new Pass( NOISE_PASS, { nzLayer: { value: 0 } } );
-		this.weatherPass = new Pass( WEATHER_PASS, { scsWeatherMass: U.scsWeatherMass, scsWeatherDetail: U.scsWeatherDetail, scsWeather: U.scsWeather, scWeatherSize: { value: this.quality.weather } } );
-		this.boundsPass = new Pass( BOUNDS_PASS, { scWeatherMap: U.scWeatherMap } );
-		this.panoPass = new Pass( PANO_PASS( cirrus ), { ...marchUniforms, scPanoSize: { value: new THREE.Vector2( ...this.quality.pano ) }, scPanoSteps: { value: this.quality.panoSteps } } );
-		this.panoScatterPass = new Pass( PANO_SCATTER_PASS, { scfPano: U.scfPano, scPanoSlot: { value: this.panoSlot.texture } } );
+		this.noisePass = new Pass( NOISE_PASS, { nzLayer: { value: 0 } }, {}, 'SkyCloudsNoise' );
+		this.weatherPass = new Pass( WEATHER_PASS, { scsWeatherMass: U.scsWeatherMass, scsWeatherDetail: U.scsWeatherDetail, scsWeather: U.scsWeather, scWeatherSize: { value: this.quality.weather } }, {}, 'SkyCloudsWeather' );
+		this.boundsPass = new Pass( BOUNDS_PASS, { scWeatherMap: U.scWeatherMap }, {}, 'SkyCloudsBounds' );
+		this.panoPass = new Pass( PANO_PASS( cirrus ), { ...marchUniforms, scPanoSize: { value: new THREE.Vector2( ...this.quality.pano ) }, scPanoSteps: { value: this.quality.panoSteps } }, {}, 'SkyCloudsPano' );
+		this.panoScatterPass = new Pass( PANO_SCATTER_PASS, { scfPano: U.scfPano, scPanoSlot: { value: this.panoSlot.texture } }, {}, 'SkyCloudsPanoScatter' );
 		this.passList = [ this.noisePass, this.weatherPass, this.boundsPass, this.panoPass, this.panoScatterPass, ...this.cirrus.passList ];
 		if ( this.quality.view ) {
 
-			this.tracePass = new Pass( TRACE_PASS( cirrus ), marchUniforms );
+			this.tracePass = new Pass( TRACE_PASS( cirrus ), marchUniforms, {}, 'SkyCloudsTrace' );
 			this.resolvePass = new Pass( RESOLVE_PASS, {
 				...U,
 				scCurrentColor: { value: this.source.textures[ 0 ] }, scCurrentMeta: { value: this.source.textures[ 1 ] },
 				scPreviousColor: { value: null }, scPreviousMeta: { value: null },
-			} );
+			}, {}, 'SkyCloudsResolve' );
 			this.passList.push( this.tracePass, this.resolvePass );
 
 		}
 
 		if ( this.shadowMap ) {
 
-			this.shadowPass = new Pass( SHADOW_PASS, { ...U, scShadowArea: this.shadowArea } );
+			this.shadowPass = new Pass( SHADOW_PASS, { ...U, scShadowArea: this.shadowArea }, {}, 'SkyCloudsShadow' );
 			this.passList.push( this.shadowPass );
 
 		}
