@@ -636,9 +636,19 @@ export const PLANT_LEAF = {
 		float ivN = vegHash12( vec2( seed * 37.1, 1.7 ) );
 		float e = 0.004;
 		float ea = 0.0015; // around the trunk (a: 0..1 over a ~1.1 m circumference)
-		float h0 = vegPalmBark( y, a, H, seed, ivN ).hd;
-		float slope = ( vegPalmBark( y + e, a, H, seed, ivN ).hd - h0 ) / e;
-		float slopeA = ( vegPalmBark( y, a + ea, H, seed, ivN ).hd - h0 ) / ( ea * 1.1 );
+		// ((M22) in a loop whose length the compiler isn't told, so the bark's written out once here, not three times: it was half
+		// of all there is in the leaves' shader, which Direct3D's took 13 s over)
+		float h0 = 0.0, slope = 0.0, slopeA = 0.0;
+		int many = 3 + int( min( vIDat.z, 0.0 ) ); // (a height: never under 0)
+		for ( int i = 0; i < many; i ++ ) {
+
+			float hd = vegPalmBark( y + ( i == 1 ? e : 0.0 ), a + ( i == 2 ? ea : 0.0 ), H, seed, ivN ).hd;
+			if ( i == 0 ) h0 = hd;
+			else if ( i == 1 ) slope = ( hd - h0 ) / e;
+			else slopeA = ( hd - h0 ) / ( ea * 1.1 );
+
+		}
+
 		d = slope * fadeB * ( 1.0 - age );
 		dA = slopeA * fadeB * ( 1.0 - age );
 	}

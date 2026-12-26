@@ -6,7 +6,7 @@ import { WHALE_WATER_GLSL, whaleMarkUniforms } from './WhaleWater.js';
 import { SeaDetail } from './SeaDetail.js';
 import { Whitecaps, WHITECAP_CREST } from './Whitecaps.js';
 import { LEE } from './Waves.js';
-import { useLocalLights, LOCAL_LIGHTS_MAX } from '../materials/LocalLights.js';
+import { useLocalLights } from '../materials/LocalLights.js';
 import { SEA_CAVE_GLSL, SEA_CAVE_CALM_GLSL, seaCaveUniforms } from '../world/terrain/CaveLight.js';
 import { SEEN } from '../materials/SeenInWater.js';
 
@@ -770,9 +770,9 @@ ${ lean ? '' : /* glsl */`
 		vec3 llP = - vViewPosition;
 		float llPY = dot( llWorldY.xyz, llP ) + llWorldY.w;
 		vec3 llN = normalize( ( viewMatrix * vec4( normalize( vWaterN ), 0.0 ) ).xyz ); // (the wave's face)
-		for ( int i = 0; i < ${ LOCAL_LIGHTS_MAX }; i ++ ) {
+		int llMany = int( llInfo.x ); // ((M22) as LocalLights' loop: not told the most there can be)
+		for ( int i = 0; i < llMany; i ++ ) {
 
-			if ( float( i ) >= llInfo.x ) break;
 			vec3 L;
 			// (a beam makes a pool; a lamp's light on the water is mostly its glints)
 			vec3 lc = llIncident( i, llP, llPY, L ) * ( llDir[ i ].w > - 1.0 ? 1.0 : 0.3 );

@@ -1491,7 +1491,8 @@ void main() {
 	float t0 = scsShell.x / ly, t1 = scsCeil.x / ly;
 	float dt = ( t1 - t0 ) / 16.0;
 	float tau = 0.0;
-	for ( int i = 0; i < 16; i ++ ) {
+	int steps = 16 + int( min( scsShape.x, 0.0 ) ); // ((M22) 16: scLightDepths, why it's not said)
+	for ( int i = 0; i < steps; i ++ ) {
 		float t = t0 + ( float( i ) + 0.5 ) * dt;
 		vec3 p = vec3( xz.x, 0.0, xz.y ) + vec3( L.x, ly, L.z ) * t;
 		float cover = scCoverOf( p.xz, p.y - scsShell.x );
