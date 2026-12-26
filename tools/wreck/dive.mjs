@@ -32,11 +32,10 @@ await page.evaluate( ( { at, hour } ) => {
 	a.together.setClock( hour, a.settings.day, 0.0001 );
 	g.state.upgrades.speargun = 1;
 	g.applyGear();
-	// (her boat anchored off the stern, and you in the water by her)
+	// (the boat left lying off the stern, not anchored: she drifts, and it's to where she's got to that you swim back)
 	b.moored = false;
 	b.position.set( at[ 0 ], b.position.y, at[ 2 ] );
 	b.velocity.set( 0, 0, 0 );
-	if ( ! b.anchor && b.dropAnchor ) b.dropAnchor();
 	p.mode = 'swim';
 	p.position.set( at[ 0 ] + 4, 0, at[ 2 ] + 3 );
 	p.velocity.set( 0, 0, 0 );
