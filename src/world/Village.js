@@ -85,41 +85,48 @@ function chunkRanges( geometry, { start, count } ) {
 
 	}
 
+	// (halved about its middle triangle, each half in the order it was in)
 	const pieces = [];
 	const halve = ( list ) => {
 
-		if ( list.length <= CHUNK ) return void pieces.push( list.sort() ); // (in the order they were in)
-		const lo = [ Infinity, Infinity ], hi = [ - Infinity, - Infinity ];
-		for ( const t of list ) for ( let a = 0; a < 2; a ++ ) {
+		const m = list.length;
+		if ( m <= CHUNK ) return void pieces.push( list );
+		const across = [ 0, 1 ].map( ( a ) => {
 
-			lo[ a ] = Math.min( lo[ a ], mid[ t * 2 + a ] );
-			hi[ a ] = Math.max( hi[ a ], mid[ t * 2 + a ] );
+			const at = new Float32Array( m );
+			for ( let i = 0; i < m; i ++ ) at[ i ] = mid[ list[ i ] * 2 + a ];
+			return at.sort();
 
-		}
-
-		const a = hi[ 0 ] - lo[ 0 ] > hi[ 1 ] - lo[ 1 ] ? 0 : 1;
-		list.sort( ( s, t ) => mid[ s * 2 + a ] - mid[ t * 2 + a ] );
-		const half = list.length >> 1;
-		halve( list.slice( 0, half ) );
-		halve( list.slice( half ) );
+		} );
+		const a = across[ 0 ][ m - 1 ] - across[ 0 ][ 0 ] > across[ 1 ][ m - 1 ] - across[ 1 ][ 0 ] ? 0 : 1, middle = across[ a ][ m >> 1 ];
+		const near = list.filter( ( t ) => mid[ t * 2 + a ] < middle );
+		if ( near.length === 0 || near.length === m ) return void pieces.push( list );
+		halve( near );
+		halve( list.filter( ( t ) => mid[ t * 2 + a ] >= middle ) );
 
 	};
 
 	halve( Uint32Array.from( { length: n }, ( _, t ) => t ) );
-	const was = I.slice( start, start + count ), v = new Vector3();
+	const was = I.slice( start, start + count );
 	let at = start;
 	return pieces.map( ( list ) => {
 
-		const box = new Box3(), from = at;
-		for ( const t of list ) for ( let k = 0; k < 3; k ++ ) {
+		const from = at;
+		let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = - Infinity, y1 = - Infinity, z1 = - Infinity;
+		for ( let n = 0; n < list.length * 3; n ++ ) {
 
-			const i = was[ t * 3 + k ];
+			const i = was[ list[ n / 3 | 0 ] * 3 + n % 3 ], x = P[ i * 3 ], y = P[ i * 3 + 1 ], z = P[ i * 3 + 2 ];
 			I[ at ++ ] = i;
-			box.expandByPoint( v.fromArray( P, i * 3 ) );
+			if ( x < x0 ) x0 = x;
+			if ( x > x1 ) x1 = x;
+			if ( y < y0 ) y0 = y;
+			if ( y > y1 ) y1 = y;
+			if ( z < z0 ) z0 = z;
+			if ( z > z1 ) z1 = z;
 
 		}
 
-		return { start: from, count: at - from, box };
+		return { start: from, count: at - from, box: new Box3( new Vector3( x0, y0, z0 ), new Vector3( x1, y1, z1 ) ) };
 
 	} );
 

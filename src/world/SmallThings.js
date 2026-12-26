@@ -13,59 +13,53 @@ const SEEN = 3 / 514; // of a pixel's angle on a 720-line screen at the game's f
 // face, a tube or a stone at a time, so each comes out by itself, and nothing need be looked up
 export function biggestFirst( index, position, start, count ) {
 
-	const n = count / 3, size = new Float32Array( n ), kinds = SIZES.length + 1, many = new Uint32Array( kinds );
-	const lo = [ 0, 0, 0 ], hi = [ 0, 0, 0 ];
+	const n = count / 3, size = new Uint8Array( n ), kinds = SIZES.length + 1, many = new Uint32Array( kinds );
 	let from = 0, first = Infinity, last = - 1; // (the run's: where it began, and its vertices')
-	const kindOf = ( s ) => {
+	let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = - Infinity, y1 = - Infinity, z1 = - Infinity;
+	for ( let t = 0; t <= n; t ++ ) {
 
-		let k = 0;
-		while ( k < SIZES.length && s < SIZES[ k ] ) k ++;
-		return k;
+		const q = start + t * 3, a = index[ q ], b = index[ q + 1 ], c = index[ q + 2 ], lo = a < b ? a < c ? a : c : b < c ? b : c, hi = a > b ? a > c ? a : c : b > c ? b : c;
+		if ( t && ( t === n || lo > last || hi < first ) ) {
 
-	};
-
-	const end = ( t ) => {
-
-		const k = kindOf( Math.hypot( hi[ 0 ] - lo[ 0 ], hi[ 1 ] - lo[ 1 ], hi[ 2 ] - lo[ 2 ] ) );
-		size.fill( k, from, t );
-		many[ k ] += t - from;
-		from = t;
-		lo.fill( Infinity );
-		hi.fill( - Infinity );
-
-	};
-
-	lo.fill( Infinity );
-	hi.fill( - Infinity );
-	for ( let t = 0; t < n; t ++ ) {
-
-		const q = start + t * 3, a = index[ q ], b = index[ q + 1 ], c = index[ q + 2 ];
-		if ( t && ( Math.min( a, b, c ) > last || Math.max( a, b, c ) < first ) ) {
-
-			end( t );
-			first = Infinity;
-			last = - 1;
+			const s = Math.hypot( x1 - x0, y1 - y0, z1 - z0 );
+			let k = 0;
+			while ( k < SIZES.length && s < SIZES[ k ] ) k ++;
+			size.fill( k, from, t );
+			many[ k ] += t - from;
+			from = t;
+			first = x0 = y0 = z0 = Infinity;
+			last = x1 = y1 = z1 = - Infinity;
+			if ( t === n ) break;
 
 		}
 
-		first = Math.min( first, a, b, c );
-		last = Math.max( last, a, b, c );
-		for ( const v of [ a, b, c ] ) for ( let x = 0; x < 3; x ++ ) {
+		if ( lo < first ) first = lo;
+		if ( hi > last ) last = hi;
+		for ( let k = 0; k < 3; k ++ ) {
 
-			const p = position[ v * 3 + x ];
-			if ( p < lo[ x ] ) lo[ x ] = p;
-			if ( p > hi[ x ] ) hi[ x ] = p;
+			const v = index[ q + k ] * 3, x = position[ v ], y = position[ v + 1 ], z = position[ v + 2 ];
+			if ( x < x0 ) x0 = x;
+			if ( x > x1 ) x1 = x;
+			if ( y < y0 ) y0 = y;
+			if ( y > y1 ) y1 = y;
+			if ( z < z0 ) z0 = z;
+			if ( z > z1 ) z1 = z;
 
 		}
 
 	}
 
-	end( n );
 	// (each kind in the order it was in)
 	const was = index.slice( start, start + count ), at = new Uint32Array( kinds );
 	for ( let k = 1; k < kinds; k ++ ) at[ k ] = at[ k - 1 ] + many[ k - 1 ];
 	const cuts = SIZES.map( ( s, k ) => [ s, ( at[ k ] + many[ k ] ) * 3 ] );
-	for ( let t = 0; t < n; t ++ ) index.set( was.subarray( t * 3, t * 3 + 3 ), start + 3 * at[ size[ t ] ] ++ );
+	for ( let t = 0; t < n; t ++ ) {
+
+		const to = start + 3 * at[ size[ t ] ] ++;
+		for ( let k = 0; k < 3; k ++ ) index[ to + k ] = was[ t * 3 + k ];
+
+	}
+
 	return cuts;
 
 }
