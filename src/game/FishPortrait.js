@@ -5,6 +5,7 @@ import {
 } from '../engine/index.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { FishProps } from '../world/village/FishProps.js';
+import { seedOf } from '../world/fish/LegendLooks.js';
 import { FISH, fishLengthCm } from './FishTable.js';
 import { holdLocalLights } from '../materials/LocalLights.js';
 import { holdCloudShadows } from '../materials/CloudShadows.js';
@@ -208,10 +209,12 @@ export class FishPortrait {
 
 	}
 
-	show( species, kg ) {
+	// ((M22) legend: as its kind's legend looks, world/fish/LegendLooks.js)
+	show( species, kg, legend = false ) {
 
 		if ( ! FISH[ species ] ) return;
 		this.species = species;
+		this.legend = legend;
 		this.kg = kg;
 		this.t = 0;
 		this._capture = true;
@@ -253,14 +256,15 @@ export class FishPortrait {
 	}
 
 	// the species' fish, baked at unit length in each curl, the first time it is caught
-	_meshes( species ) {
+	_meshes( species, legend = false ) {
 
-		let list = this.meshes[ species ];
+		const key = legend ? species + '*' : species;
+		let list = this.meshes[ key ];
 		if ( list ) return list;
-		list = this.meshes[ species ] = CURLS.map( ( curl ) => {
+		list = this.meshes[ key ] = CURLS.map( ( curl ) => {
 
 			const fp = new FishProps();
-			fp.add( 'whole', FISH[ species ].model, FRAME, 'side', 1, { curl, wet: 1, seed: 0.37 } );
+			fp.add( 'whole', FISH[ species ].model, FRAME, 'side', 1, { curl, wet: 1, seed: legend ? seedOf( species ) : 0.37, legend } );
 			fp.build( { lod: 0, skinned: true, lite: this.lite } );
 			const mesh = fp.fishMesh;
 			mesh.castShadow = mesh.receiveShadow = false;
@@ -338,7 +342,7 @@ export class FishPortrait {
 		const cv = renderer.domElement.getBoundingClientRect();
 		if ( box && box.width > 1 && box.height > 1 ) {
 
-			const list = this._meshes( this.species );
+			const list = this._meshes( this.species, this.legend );
 			const p = this._pose( this.t );
 			const pick = Math.round( ( Math.max( - 0.8, Math.min( 0.8, p.curl ) ) + 0.8 ) / 0.4 );
 			const L = fishLengthCm( this.species, this.kg ) / 100;

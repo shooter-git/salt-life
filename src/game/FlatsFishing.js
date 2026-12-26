@@ -1,3 +1,4 @@
+import { LEGENDS } from './Legends.js';
 import { G } from '../core/Globals.js';
 import { Vector3 } from '../engine/index.js';
 import { FLATS, flatsAt } from '../world/terrain/Flats.js';
@@ -540,9 +541,12 @@ export class FlatsFishing {
 		}
 
 		// the fish you saw, on: its weight from its length (its kind's relation), as the speargun's are
-		const f = FISH[ F.kind ], cm = F.L * 100, kg = Math.min( f.kg[ 1 ], Math.max( f.kg[ 0 ], f.lw[ 0 ] * cm ** f.lw[ 1 ] / 1000 ) );
+		// ((M22) or the one with a name, seen for what it is: LegendHunt)
+		const own = game.legends && game.legends.at( F.g.offset + F.k );
+		const f = FISH[ F.kind ], cm = F.L * 100, kg = own ? LEGENDS[ own ].kg : Math.min( f.kg[ 1 ], Math.max( f.kg[ 0 ], f.lw[ 0 ] * cm ** f.lw[ 1 ] / 1000 ) );
 		bite.species = F.kind;
 		bite.kg = kg;
+		bite.legend = !! own;
 		bite.place = game.placeAt( rod.bobber.x, rod.bobber.z );
 		bite.at = { x: rod.bobber.x, z: rod.bobber.z };
 		bite.phase = 'take';

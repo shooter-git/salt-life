@@ -255,7 +255,10 @@ export function fishValue( id, kg ) {
 
 	const f = FISH[ id ];
 	if ( f.protected ) return 0;
-	const t = ( kg - f.kg[ 0 ] ) / Math.max( f.kg[ 1 ] - f.kg[ 0 ], 1e-6 );
+	// ((M22) a legend's past its kind's biggest (Legends.js): it's paid for as the biggest is, no better a kilo; and a giant past the
+	// biggest fetches what that does, no more)
+	const t = Math.min( 1, ( kg - f.kg[ 0 ] ) / Math.max( f.kg[ 1 ] - f.kg[ 0 ], 1e-6 ) );
+	if ( f.grade ) kg = Math.min( kg, f.kg[ 1 ] );
 	if ( f.grade ) return Math.max( 1, Math.round( kg * ( f.price + ( f.grade.top - f.price ) * Math.pow( Math.min( 1, Math.max( 0, t ) ), f.grade.pow ) ) ) );
 	return Math.max( 1, Math.round( f.price * kg * ( 1 + 0.25 * Math.max( 0, t - 0.7 ) / 0.3 ) ) + ( f.bounty || 0 ) );
 

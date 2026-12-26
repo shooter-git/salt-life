@@ -17,6 +17,7 @@ import { BOATS, START_BOAT } from '../world/boat/Boats.js';
 import { cleanDays, shortOf, holdWord } from './Seaworthy.js';
 import { newTraps, cleanTraps } from './Traps.js';
 import { newCrab, cleanCrab } from './Crab.js';
+import { newHunt, cleanHunt, land as landLegend, claim as claimLegend } from './Legends.js';
 
 const SAVE_KEY = 'tidewater.save.v1';
 const UPGRADE_KEYS = Object.keys( UPGRADES );
@@ -96,6 +97,7 @@ export class GameState {
 		// ((M19) Pearl's day's challenges, stream STALLS' (Challenges.js): the trading day they're for, which of the rod's, the
 		// speargun's and the cast net's are done, and what she owes you for them
 		this.challenges = { day: null, done: {}, owed: 0 };
+		this.legends = newHunt(); // ((M22) the legends you've heard of, lost and had: Legends.js, LegendHunt.js)
 		this._catchFns = []; // ((M19) onCatch's listeners)
 		this._nextId = 1;
 		this.listeners = new Set();
@@ -403,7 +405,7 @@ export class GameState {
 	// day: the island's day, for a kind with a bag limit (one over it is let go: lastCatch.bag); release:
 	// why one that may be kept is let go all the same ('short', 'berried': lastCatch.why)
 	// (M15) place: where it was caught (Places.js), or null; the first fish there is noted (firstAt)
-	addFish( species, kg, timeOfDay = 12, { method = 'rod', cm = null, day = null, release = null, place = null, rig = null, cls = null } = {} ) {
+	addFish( species, kg, timeOfDay = 12, { method = 'rod', cm = null, day = null, release = null, place = null, rig = null, cls = null, legend = null } = {} ) {
 
 		kg = Math.round( kg * 100 ) / 100;
 		cm = Math.round( cm ?? fishLengthCm( species, kg ) );
@@ -420,7 +422,10 @@ export class GameState {
 		const bag = max ? { n: this.bagged( species, day ), max, full } : null;
 		const why = release || ( FISH[ species ].protected ? 'protected' : null );
 		const aboard = laden ? { max: most } : null;
-		this.lastCatch = { species, kg, cm, value, newSpecies, record, prevBestKg, prevBestCm, kept, released, why, method, bag, aboard, at: timeOfDay, day, place, firstAt, cls, clsRecord };
+		// ((M22) legend: { x, z, day }, where a legend was had, and the clock's own day: it's in the hunt's book in this same save, kept
+		// or let go)
+		if ( legend ) landLegend( this.legends, species, { kg, cm, day: legend.day ?? day, place, x: legend.x, z: legend.z, method, kept } );
+		this.lastCatch = { species, legend: !! legend, kg, cm, value, newSpecies, record, prevBestKg, prevBestCm, kept, released, why, method, bag, aboard, at: timeOfDay, day, place, firstAt, cls, clsRecord };
 		// ((M19) told to whoever's listening: Pearl's challenges, the line-class records. rig: the rig it took ('fly'...);
 		// cls: its line's IGFA class)
 		this._caught( { species, kg, cm, method, rig, cls, kept, released, day, place, at: timeOfDay } );
@@ -434,6 +439,7 @@ export class GameState {
 
 		const f = { id: this._nextId ++, species, kg, cm, value, caughtAt: timeOfDay, record, method };
 		if ( place ) f.place = place;
+		if ( legend ) f.legend = true;
 
 		this.lastCatch.id = f.id;
 		this.inventory.push( f );
@@ -500,6 +506,7 @@ export class GameState {
 		info.kept = false;
 		info.released = true;
 		info.why = 'freed';
+		if ( info.legend && this.legends.done[ info.species ] ) this.legends.done[ info.species ].kept = false; // ((M22) had all the same)
 		info.bag = max ? { n: this.bagged( info.species, info.day ), max, full: false } : null;
 		this.save();
 		this.emit();
@@ -554,6 +561,13 @@ export class GameState {
 
 		info.kept = true;
 		const f = { id: this._nextId ++, species: info.species, kg: info.kg, cm: info.cm, value: info.value, caughtAt: info.at, record: info.record, method: info.method };
+		if ( info.legend ) {
+
+			f.legend = true; // ((M22) kept after all)
+			if ( this.legends.done[ info.species ] ) this.legends.done[ info.species ].kept = true;
+
+		}
+
 		info.id = f.id;
 		if ( info.place ) f.place = info.place;
 		this.inventory.push( f );
@@ -1163,7 +1177,7 @@ export class GameState {
 	toJSON() {
 
 		this._boatAway();
-		return { v: 2, boat: this.boat, fleet: this.fleet, earned: this.earned, dues: this.dues, money: this.money, inventory: this.inventory, log: this.log, places: this.places, trophies: this.trophies, found: this.found, upgrades: this.upgrades, fuel: this.fuel, hull: this.hull, hauled: this.hauled, look: this.look, orders: this.orders, weekPaid: this.weekPaid, bait: this.bait, baitPick: this.baitPick, leaderPick: this.leaderPick, bag: this.bag, finds: this.finds, picked: this.picked, shells: this.shells, chart: this.chart.toJSON(), days: this.days, traps: this.traps, crab: this.crab, challenges: this.challenges, nextId: this._nextId };
+		return { v: 2, boat: this.boat, fleet: this.fleet, earned: this.earned, dues: this.dues, money: this.money, inventory: this.inventory, log: this.log, places: this.places, trophies: this.trophies, found: this.found, upgrades: this.upgrades, fuel: this.fuel, hull: this.hull, hauled: this.hauled, look: this.look, orders: this.orders, weekPaid: this.weekPaid, bait: this.bait, baitPick: this.baitPick, leaderPick: this.leaderPick, bag: this.bag, finds: this.finds, picked: this.picked, shells: this.shells, chart: this.chart.toJSON(), days: this.days, traps: this.traps, crab: this.crab, challenges: this.challenges, legends: this.legends, nextId: this._nextId };
 
 	}
 
@@ -1223,6 +1237,7 @@ export class GameState {
 		this.traps = cleanTraps( d.traps );
 		this.crab = cleanCrab( d.crab ); // ((M22) saves from before had none)
 		this.challenges = cleanChallenges( d.challenges ); // ((M19) saves from before had none)
+		this.legends = cleanHunt( d.legends ); // ((M22) the same: none heard of, whatever's in the log)
 		this._nextId = Math.max( d.nextId | 0, ...this.inventory.map( ( f ) => f.id + 1 ), 1 );
 		return true;
 
@@ -1286,8 +1301,47 @@ export class GameState {
 		this.traps = newTraps();
 		this.crab = newCrab();
 		this.challenges = { day: null, done: {}, owed: 0 };
+		this.legends = newHunt();
 		this.save();
 		this.emit();
+
+	}
+
+	// (M22) a legend paid for, once: its money and its mark in the one write. What's in the browser's store is looked at first, so another
+	// tab or a second game with an older copy of it can't be paid again for one that's been -> Legends.claim's { pays, sets }, or null
+	payLegend( id ) {
+
+		const kept = this._stored(), was = kept && kept.legends && kept.legends.done && kept.legends.done[ id ];
+		if ( was && was.paid === true ) {
+
+			if ( this.legends.done[ id ] ) this.legends.done[ id ].paid = true;
+			return null;
+
+		}
+
+		for ( const s in kept && kept.legends && kept.legends.sets || {} ) if ( kept.legends.sets[ s ] === true ) this.legends.sets[ s ] = true;
+		const r = claimLegend( this.legends, id );
+		if ( ! r ) return null;
+		this.money += r.pays;
+		this.save();
+		this.emit();
+		return r;
+
+	}
+
+	// what the browser's store has now, as it is, or null
+	_stored() {
+
+		try {
+
+			const raw = this.storage && this.storage.getItem( SAVE_KEY );
+			return raw ? JSON.parse( raw ) : null;
+
+		} catch ( e ) {
+
+			return null;
+
+		}
 
 	}
 

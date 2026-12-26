@@ -16,6 +16,7 @@ import { SharedBox } from './SharedBox.js';
 import { Specks } from './Specks.js';
 import { RADAR_RPM, PROP_DISPLAY_RPS } from '../world/BoatModel.js';
 import { FISH, fishLengthCm, isTrophy } from '../game/FishTable.js';
+import { LEGENDS } from '../game/Legends.js';
 import { PLACES } from '../game/Places.js';
 import { KINDS, lifeOf } from '../game/LifeList.js';
 import { SLAMS, slamTold } from '../game/Trophies.js';
@@ -1018,7 +1019,8 @@ export class Together {
 	// record says so (m: 's' | 'n' | 'h')
 	// (M15) place: where (Places.js): the heaviest fish anyone's had there is the place's record, under '@'
 	// and its id in the same shared save (-> place: true when this one is, and placeHeld: the one it beat)
-	caught( species, kg, cm, method = 'rod', place = null ) {
+	// ((M22) legend: the one of its kind with a name (game/Legends.js): the others are told it; an older game leaves `lg` be)
+	caught( species, kg, cm, method = 'rod', place = null, legend = false ) {
 
 		const held = this.records[ species ];
 		const island = ! held || kg > held.kg;
@@ -1027,7 +1029,7 @@ export class Together {
 		const m = { spear: 's', net: 'n', hand: 'h', pot: 'p' }[ method ] || null;
 		const tell = ( record ) => {
 
-			if ( this.others.size ) this.session.send( 'catch', m ? { s: species, kg: r3( kg ), cm, rec: record, m } : { s: species, kg: r3( kg ), cm, rec: record } );
+			if ( this.others.size ) this.session.send( 'catch', { s: species, kg: r3( kg ), cm, rec: record, ...( m ? { m } : null ), ...( legend ? { lg: 1 } : null ) } );
 
 		};
 		if ( ! island && ! atPlace ) {
@@ -1159,7 +1161,9 @@ export class Together {
 
 		const o = this.others.get( from );
 		if ( ! o || ! b || ! FISH[ b.s ] || typeof b.kg !== 'number' ) return;
-		if ( b.rec || isTrophy( b.s, b.kg ) ) this.app.game.toast( `${ o.person.name } ${ { s: 'speared', n: 'netted', h: 'caught by hand' }[ b.m ] || 'caught' } a ${ lb( b.kg, 1 ) } ${ FISH[ b.s ].name.toLowerCase() }${ b.rec ? ': a new island record!' : '' }`, 4200 );
+		const L = b.lg === 1 ? LEGENDS[ b.s ] : null;
+		if ( L ) this.app.game.toast( `${ o.person.name } ${ { s: 'speared', n: 'netted', h: 'took' }[ b.m ] || 'landed' } ${ L.name.replace( /^The /, 'the ' ) }, a ${ lb( b.kg, 1 ) } ${ FISH[ b.s ].name.toLowerCase() }!`, 5200 );
+		else if ( b.rec || isTrophy( b.s, b.kg ) ) this.app.game.toast( `${ o.person.name } ${ { s: 'speared', n: 'netted', h: 'caught by hand' }[ b.m ] || 'caught' } a ${ lb( b.kg, 1 ) } ${ FISH[ b.s ].name.toLowerCase() }${ b.rec ? ': a new island record!' : '' }`, 4200 );
 		theyCaught( o, b, this.others ); // ((M22) a cheer, a laugh, a wave as it's let go, by the catch: Cheers.js)
 		if ( b.m === 'n' ) {
 
@@ -1175,7 +1179,7 @@ export class Together {
 
 		}
 
-		o.fish = this.app.game.display.hangingFish( b.s );
+		o.fish = this.app.game.display.hangingFish( b.s, !! L );
 		o.fish.scale.setScalar( fishLengthCm( b.s, b.kg ) / 100 );
 		o.fish.visible = false;
 		this.app.scene.add( o.fish );

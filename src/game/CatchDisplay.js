@@ -2,6 +2,7 @@ import { Matrix4 } from '../engine/index.js';
 import { FishProps } from '../world/village/FishProps.js';
 import { createPropMaterial } from '../world/fish/FishMaterial.js';
 import { SPECIES } from '../world/fish/FishSpecies.js';
+import { seedOf } from '../world/fish/LegendLooks.js';
 import { FISH, fishLengthCm } from './FishTable.js';
 
 // Real fish (the world's fish models with the swimming fish's skin, baked like the village's:
@@ -13,6 +14,8 @@ import { FISH, fishLengthCm } from './FishTable.js';
 // both through one instanced batch with the curl in its vertex shader, on its WebGPU engine.)
 const CURLS = [ - 0.7, 0, 0.7 ];
 const ORIGIN = new Matrix4();
+
+const keyOf = ( species, legend ) => ( legend ? species + '*' : species );
 
 // body length (m) for a weight: the species' length-weight relation (FishTable.fishLengthCm), so the
 // fish on the line is the size the catch card reports
@@ -69,15 +72,17 @@ export class CatchDisplay {
 
 	}
 
-	meshesOf( species ) {
+	// ((M22) legend: the kind's legend's look, world/fish/LegendLooks.js; one's kept beside its kind's)
+	meshesOf( species, legend = false ) {
 
-		let list = this.hanging[ species ];
+		const key = keyOf( species, legend );
+		let list = this.hanging[ key ];
 		if ( list ) return list;
 		const model = FISH[ species ].model;
-		list = this.hanging[ species ] = CURLS.map( ( curl ) => {
+		list = this.hanging[ key ] = CURLS.map( ( curl ) => {
 
 			const fp = new FishProps();
-			fp.add( 'whole', model, ORIGIN, 'gill', 1, { anchor: FishProps.gillAnchor( model ), curl, wet: 1 } );
+			fp.add( 'whole', model, ORIGIN, 'gill', 1, { anchor: FishProps.gillAnchor( model ), curl, wet: 1, ...( legend ? { legend, seed: seedOf( species ) } : null ) } );
 			const mesh = this.bake( fp, 0 );
 			mesh.name = 'CaughtFish';
 			mesh.visible = false;
@@ -92,11 +97,11 @@ export class CatchDisplay {
 
 	// (Salt Life) a fish of `species` at unit length, hanging by the gills from its origin, still: what
 	// another player landed (together/Together.js). Not in the scene; the caller places and disposes it
-	hangingFish( species ) {
+	hangingFish( species, legend = false ) {
 
 		const model = FISH[ species ].model;
 		const fp = new FishProps();
-		fp.add( 'whole', model, ORIGIN, 'gill', 1, { anchor: FishProps.gillAnchor( model ), curl: 0.2, wet: 1 } );
+		fp.add( 'whole', model, ORIGIN, 'gill', 1, { anchor: FishProps.gillAnchor( model ), curl: 0.2, wet: 1, ...( legend ? { legend, seed: seedOf( species ) } : null ) } );
 		const mesh = this.bake( fp, 1 );
 		mesh.name = 'TheirCatch';
 		mesh.frustumCulled = false;
@@ -105,18 +110,19 @@ export class CatchDisplay {
 	}
 
 	// hang `species` from `mouth` (world point: the end of the line), facing the camera
-	show( species, kg, mouth, faceYaw, dt ) {
+	show( species, kg, mouth, faceYaw, dt, legend = false ) {
 
 		if ( ! FISH[ species ] ) return;
-		if ( this.shown !== species ) this.hide();
-		this.shown = species;
+		const key = keyOf( species, legend );
+		if ( this.shown !== key ) this.hide();
+		this.shown = key;
 		this.t += dt;
 		const L = fishLength( species, kg );
 		// struggling: the body curls side to side and the whole fish swings on the line, tiring
 		const flap = Math.sin( this.t * 11 ) * 0.9 * Math.exp( - this.t * 0.5 );
 		const swing = Math.sin( this.t * 2.6 ) * 0.25 * Math.exp( - this.t * 0.4 );
 		const pick = flap < - 0.3 ? 0 : flap > 0.3 ? 2 : 1;
-		this.meshesOf( species ).forEach( ( mesh, i ) => {
+		this.meshesOf( species, legend ).forEach( ( mesh, i ) => {
 
 			mesh.visible = i === pick;
 			if ( i !== pick ) return;

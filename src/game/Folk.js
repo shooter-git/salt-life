@@ -321,14 +321,24 @@ export class Folk {
 		const keys = { gamepad: '<kbd>\u2190</kbd> <kbd>\u2192</kbd> to choose, <kbd>A</kbd> to ask', keyboard: '<kbd>1</kbd> to <kbd>' + asks.length + '</kbd> to ask' }[ hud.device ] || '';
 		hud.drawStand( p, `
 			<div class="gm-head"><h2>${ p.name }</h2></div>
-			<div class="gm-list"><p class="gm-say" aria-live="polite">${ line }</p>${ act ? `<button class="gm-btn gm-say-act" data-act>${ act.label }</button>` : '' }
+			<div class="gm-list"><p class="gm-say" aria-live="polite">${ line }</p>${ act ? `<button class="gm-btn gm-say-act" data-act>${ hud.keyed( act.label, 'R', 'X' ) }</button>` : '' }
 			<div class="gm-asks">${ asks.map( ( a, i ) => `<button class="gm-btn is-ghost${ a.id === p.said ? ' is-asked' : '' }" data-ask="${ a.id }">${ hud.device === 'keyboard' ? `<kbd>${ i + 1 }</kbd> ` : '' }${ a.ask }</button>` ).join( '' ) }</div></div>
 			<div class="gm-foot"><span class="gm-sub">${ keys }</span><button class="gm-btn is-ghost" data-close>${ hud.keyed( 'Leave', 'E', 'B' ) }</button></div>` );
 		const S = hud.stand;
 		S.querySelector( '[data-close]' ).onclick = () => hud.closeStand();
 		for ( const b of S.querySelectorAll( '[data-ask]' ) ) b.onclick = () => this.ask( p, b.dataset.ask );
 		const A = S.querySelector( '[data-act]' );
-		if ( A ) A.onclick = () => act.run( this.game, p.id );
+		if ( A ) A.onclick = () => this.act( p );
+
+	}
+
+	// what's to do about what they've just said, done (its button, R or X)
+	act( p ) {
+
+		const a = p.said && this.asksOf( p ).find( ( x ) => x.id === p.said )?.act;
+		if ( ! a ) return;
+		a.run( this.game, p.id );
+		if ( this.game.hud && this.game.hud.standOpen ) this.game.hud.renderTrader();
 
 	}
 
@@ -339,7 +349,8 @@ export class Folk {
 		for ( const code of inp.enabled ? inp.presses : [] ) {
 
 			const n = /^(Digit|Numpad)([1-9])$/.exec( code ), d = code === 'ArrowLeft' || code === 'ArrowUp' ? - 1 : code === 'ArrowRight' || code === 'ArrowDown' ? 1 : 0;
-			if ( n && asks[ n[ 2 ] - 1 ] ) this.ask( p, asks[ n[ 2 ] - 1 ].id );
+			if ( code === 'KeyR' ) this.act( p );
+			else if ( n && asks[ n[ 2 ] - 1 ] ) this.ask( p, asks[ n[ 2 ] - 1 ].id );
 			else if ( d ) {
 
 				// (from none lit: the first)

@@ -18,7 +18,7 @@ import { hash } from './Weather.js';
 //   env: { T (now), weather( T ), habitat( spot ) (Game.habitatAtPoint's, with side, big and far), boats: [ ids ], state (GameState:
 //          the baits and lures on hand), drop (an electric reel), leader (the leader track's level) }
 
-const REACH = { foot: 0, kayak: 1, console: 2, lobster: 3, sportfisher: 4 };
+const REACH = { foot: 0, kayak: 1, console: 2, lobster: 3, sportfisher: 4, crabber: 4 };
 
 // where they'd send you: (x, z) in the world, what you need to get there, the ways to fish it (hookOf's: the depth down, 'floor' on
 // the bottom), and how it's said. `find`: something afloat to look for there, as near as you'd fish it (Game.findsNear's, 0..1)

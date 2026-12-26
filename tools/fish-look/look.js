@@ -1,11 +1,12 @@
 // (M16) Each fish as the catch card's studio draws it, side-on, on its own: for judging a model and its skin against
-// photographs (tools/fish-look/compare.mjs) without loading the game. ?fish=blueMarlin&lod=0&w=1000&h=430&lite=1&pose=swim
+// photographs (tools/fish-look/compare.mjs) without loading the game. ?fish=blueMarlin&lod=0&w=1000&h=430&lite=1&pose=swim ((M22) legend=<the kind's id in FishTable>: its legend's look)
 import { Scene, PerspectiveCamera, WebGLRenderer, Matrix4, Vector3, DirectionalLight, HemisphereLight, PMREMGenerator, ACESFilmicToneMapping, Color, Mesh } from '../../src/engine/index.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { FishProps } from '../../src/world/village/FishProps.js';
 import { createPropMaterial } from '../../src/world/fish/FishMaterial.js';
 import { fishGeometry } from '../../src/world/fish/FishGeometry.js';
 import { SPECIES } from '../../src/world/fish/FishSpecies.js';
+import { seedOf } from '../../src/world/fish/LegendLooks.js';
 
 const q = new URLSearchParams( location.search );
 const species = q.get( 'fish' ) || 'blueMarlin', W = + q.get( 'w' ) || 1000, H = + q.get( 'h' ) || 430, lod = + q.get( 'lod' ) || 0, lite = q.has( 'lite' );
@@ -29,7 +30,7 @@ const PORTRAIT = new Matrix4().makeBasis( new Vector3( 0, 0, 1 ), new Vector3( 0
 const SIDE = new Matrix4().makeBasis( new Vector3( 0, 1, 0 ), new Vector3( 0, 0, 1 ), new Vector3( 1, 0, 0 ) );
 const FRAME = PORTRAIT.clone().multiply( SIDE.clone().invert() );
 const fp = new FishProps();
-fp.add( 'whole', species, FRAME, 'side', 1, { curl: + q.get( 'curl' ) || 0, wet: 1, seed: + q.get( 'seed' ) || 0.37 } );
+fp.add( 'whole', species, FRAME, 'side', 1, { curl: + q.get( 'curl' ) || 0, wet: 1, legend: q.has( 'legend' ), seed: q.has( 'legend' ) ? seedOf( q.get( 'legend' ) ) : + q.get( 'seed' ) || 0.37 } );
 fp.build( { lod, skinned: true, lite } );
 const mesh = fp.fishMesh;
 scene.add( mesh );

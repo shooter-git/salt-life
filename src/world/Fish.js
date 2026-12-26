@@ -6,6 +6,7 @@ import { offHull } from './wreck/WreckPlan.js';
 import { startRoute, stepRoute } from './wreck/WreckLife.js';
 import { tideState } from '../game/IslandClock.js';
 import { SPECIES } from './fish/FishSpecies.js';
+import { seedOf } from './fish/LegendLooks.js';
 import { createSwimMaterial } from './fish/FishMaterial.js';
 import { bandFade } from '../materials/LODFade.js';
 import { CONDITIONS, SURF_MAX, hash } from '../game/Weather.js';
@@ -266,6 +267,7 @@ class Group {
 		this.pathDir = 1;
 		this.route = null; // ((M22) the wreck's own: which of its ways (wreck/WreckLife.js); way: where they are on it)
 		this.way = null;
+		this.shy = 1; // ((M22) with a legend among them they take fright this many times further off (asLegend)
 		this.byWreck = false; // ((M22) the windward reef's: kept out of the wreck's hull)
 
 	}
@@ -343,6 +345,7 @@ export class FishSchools {
 		this.seed = new Float32Array( n );
 		this.kind = new Uint16Array( n );
 		this.pattern = new Uint8Array( n );
+		this.legend = new Float32Array( n ); // ((M22) a legend's seed (LegendLooks.seedOf), 0 for every other: asLegend)
 		this.slot = new Float32Array( n * 4 ); // bait: formation slot (unit direction, radius); pile: pile index
 		this.jump = new Float32Array( n ); // mullet: 0 swimming, 1 rising to the surface, 2 in the air
 		this.floorC = new Float32Array( n ).fill( - 1000 ); // cached bottom under / ahead of each fish
@@ -1238,6 +1241,7 @@ export class FishSchools {
 		g.goal.copy( g.home );
 		g.center.copy( g.home );
 		const kind0 = this.modelKind[ sp.model ];
+		g.shy = 1;
 		const pattern = SPECIES[ sp.model ].pattern;
 		for ( let k = 0; k < g.count; k ++ ) {
 
@@ -1260,6 +1264,7 @@ export class FishSchools {
 			const y = this.clampY( sp, x, z, g.home.y + ( rng() - 0.5 ) * spread * 0.5 );
 			const L = ( sp.length[ 0 ] + ( sp.length[ 1 ] - sp.length[ 0 ] ) * rng() ) * ( g.zone.big || 1 );
 			this.size[ i ] = L;
+			this.legend[ i ] = 0;
 			this.pos.set( [ x, y, z ], i * 3 );
 			this.prev.set( [ x, y, z ], i * 3 );
 			const s = sp.cruise * L;
@@ -1679,7 +1684,7 @@ export class FishSchools {
 
 			}
 
-			return stepRoute( this, g, dt, player, { flee: sp.flee * this.wary * ( 1 + 0.8 * g.spooked / SPOOKED ), flood: this._flood, fright: SPOOKED } );
+			return stepRoute( this, g, dt, player, { flee: sp.flee * g.shy * this.wary * ( 1 + 0.8 * g.spooked / SPOOKED ), flood: this._flood, fright: SPOOKED } );
 
 		}
 
@@ -1745,7 +1750,7 @@ export class FishSchools {
 		// the diver. (Salt Life: noticed farther off the faster they come, and farther still by a fish
 		// that's had a fright; a lurker tucks in at its coral head rather than leaving it)
 		let px = 0, py = 0, pz = 0, near = false;
-		const fleeR = sp.flee * this.wary * ( 1 + 0.8 * g.spooked / SPOOKED );
+		const fleeR = sp.flee * g.shy * this.wary * ( 1 + 0.8 * g.spooked / SPOOKED );
 		if ( player ) {
 
 			px = player.x;
@@ -2837,7 +2842,7 @@ export class FishSchools {
 				D[ o + 8 ] = this.phase[ i ];
 				D[ o + 9 ] = amp;
 				D[ o + 10 ] = bend;
-				D[ o + 11 ] = this.pattern[ i ] + this.seed[ i ] * 0.9;
+				D[ o + 11 ] = this.pattern[ i ] + ( this.legend[ i ] || this.seed[ i ] * 0.9 );
 				D[ o + 12 ] = x - R[ i3 ];
 				D[ o + 13 ] = y - R[ i3 + 1 ];
 				D[ o + 14 ] = z - R[ i3 + 2 ];
@@ -3081,6 +3086,34 @@ export class FishSchools {
 			}
 
 		}
+
+	}
+
+	// ---- (M22) a legend (game/LegendHunt.js): one of the fish that live there is it, for as long as it's about, with its own length and
+	// look, and its school the warier for it (shy). No fish more, and nothing new drawn. asLegend( i, species, L m, shy ), then
+	// noLegend( i ) puts back the one it was. unseenBy: whether fish i is far enough off, or behind, for it to be changed
+	asLegend( i, species, L, shy = 1 ) {
+
+		if ( ! this.legend[ i ] ) this._was = { ...this._was, [ i ]: this.size[ i ] };
+		this.legend[ i ] = seedOf( species );
+		this.size[ i ] = L;
+		this.groupOf[ i ].shy = shy;
+
+	}
+
+	noLegend( i ) {
+
+		if ( ! this.legend[ i ] ) return;
+		this.legend[ i ] = 0;
+		if ( this._was && this._was[ i ] ) this.size[ i ] = this._was[ i ];
+		this.groupOf[ i ].shy = 1;
+
+	}
+
+	unseenBy( i, camera ) {
+
+		const i3 = i * 3, e = camera.matrixWorld.elements, x = this.pos[ i3 ] - e[ 12 ], y = this.pos[ i3 + 1 ] - e[ 13 ], z = this.pos[ i3 + 2 ] - e[ 14 ], d = Math.hypot( x, y, z );
+		return d > this.cfg.range + this.size[ i ] || d > 6 && ( x * e[ 8 ] + y * e[ 9 ] + z * e[ 10 ] ) / d > 0.25;
 
 	}
 

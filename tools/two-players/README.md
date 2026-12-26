@@ -47,3 +47,5 @@ For the real thing, see All the Spaces' `docs/development.md`.
 (M21) `gear.mjs [out] [port] [tier]`: the rod, reel and line in a player's hands drawn as themselves on the other's game (her surf rod with the conventional on top, its line moss green), her spread's rods in her holders as hers (stand-up rods and wide 80s, the lines smoke blue), and an older game's drawn as before: `docs/m21/gear.md`. In the sweep as `gear-low`, `gear-mid`, `gear-high`.
 
 (M22) `crew.mjs`' `orders` part: her hired deckhand told to fetch in a buoy and then to take her offshore, a guest aboard: seen on his game at her rail with the hook and at her wheel, what he's been told on his HUD, O refused him, and his taking her helm ending it.
+
+(M22) `legends.mjs [out] [port] [tier]`: one player lands a legend: the other's told of it by name and sees it on their line, and each one's hunt is their own (`docs/m22/legends.md`).

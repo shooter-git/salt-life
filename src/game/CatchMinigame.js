@@ -51,7 +51,7 @@ export const SOUND = { from: 0.06, by: 0.3, m: 140, s: 3.5, lap: 11, near: 130, 
 // hookM: how deep the fish was hooked (the rod draws the line down to it, shallower as it comes up). (M17) matchKg: the
 // fish that pulls it to the breaking point on a surge (a line's own class, LINE_MATCH; a speargun's shaft, half its hold).
 // (M19) tether: the most line it can take, towing what's on the end past that (a blue-water gun's float: Speargun.spearTerms).
-// (M22) floorM: the water under it, for one that sounds (SOUND). How it fights is its own: FishTable's fight, stamina, runs, sounds.
+// (M22) own: how this one fights, over its kind's figures (a legend: Legends.fightOf). floorM: the water under it, for one that sounds (SOUND). How it fights is its own: FishTable's fight, stamina, runs, sounds.
 //
 //   const g = new CatchMinigame( { species, kg, lineKg, reelSpeed, distance, rng, landAt, tired, wind, dragKg, holdKg, spoolM, ... } )
 //   g.update( dt, reeling, away ) -> 'fighting' | 'caught' | 'snapped' | 'escaped' | 'cut' | 'spooled'
@@ -60,9 +60,9 @@ export const SOUND = { from: 0.06, by: 0.3, m: 140, s: 3.5, lap: 11, near: 130, 
 //   g.band = [ lo, hi ] (the green band)
 export class CatchMinigame {
 
-	constructor( { species, kg, lineKg = 8 * 0.45359237 /* (the 8 lb line) */, reelSpeed = 1.1, distance = 15, rng = Math.random, landAt = 1.2, tired = 1, wind = 0, dragKg = null, holdKg = Infinity, spoolM = null, chair = false, electric = false, twoSpeed = false, cut = 0, wear = 0, hookM = 0, leaps = false, bow = 0, matchKg = lineKg * LINE_MATCH, tether = Infinity, floorM = Infinity } ) {
+	constructor( { species, kg, lineKg = 8 * 0.45359237 /* (the 8 lb line) */, reelSpeed = 1.1, distance = 15, rng = Math.random, landAt = 1.2, tired = 1, wind = 0, dragKg = null, holdKg = Infinity, spoolM = null, chair = false, electric = false, twoSpeed = false, cut = 0, wear = 0, hookM = 0, leaps = false, bow = 0, matchKg = lineKg * LINE_MATCH, tether = Infinity, floorM = Infinity, own = null } ) {
 
-		const f = FISH[ species ];
+		const f = own ? { ...FISH[ species ], ...own } : FISH[ species ];
 		this.species = species;
 		this.kg = kg;
 		this.rng = rng;

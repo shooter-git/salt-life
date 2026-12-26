@@ -63,6 +63,7 @@ export class Hud {
 		}
 
 		this.toastEl.textContent = text;
+		this.toastEl.classList.toggle( 'is-long', text.length > 110 ); // ((M22) more than a line of it: all of it read, on any screen)
 		this.toastEl.hidden = false;
 		this._toastTime = seconds;
 		this.placeToast();

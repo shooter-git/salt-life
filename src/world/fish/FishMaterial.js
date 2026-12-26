@@ -3,6 +3,7 @@ import { G } from '../../core/Globals.js';
 import { LOD_FADE_GLSL } from '../../materials/LODFade.js';
 import { UNDERWATER_GLSL, underwaterUniforms } from '../../materials/Underwater.js';
 import { SPECIES, SKIN, PATTERN } from './FishSpecies.js';
+import { lookRows, LOOKS, LEGEND_SEED, LEGEND_STEPS } from './LegendLooks.js';
 import { PART } from './FishGeometry.js';
 import { LOBSTER_HINGE } from './CreatureGeometry.js';
 
@@ -31,11 +32,12 @@ const ROWS = 8; // vec4 rows per species in the table
 const NAMES = Object.keys( PATTERN ).sort( ( a, b ) => PATTERN[ a ] - PATTERN[ b ] );
 
 let _table = null;
-// the species table: a ROWS x species RGBA float texture
+// the species table: a ROWS x species RGBA float texture, ((M22) and a row for each legend's look after them: LegendLooks.js)
 export function skinTable() {
 
 	if ( _table ) return _table;
-	const data = new Float32Array( NAMES.length * ROWS * 4 );
+	const legends = Object.keys( LOOKS ).length;
+	const data = new Float32Array( ( NAMES.length + legends ) * ROWS * 4 );
 	const lin = ( hex ) => new THREE.Color( hex );
 	NAMES.forEach( ( name, s ) => {
 
@@ -57,7 +59,8 @@ export function skinTable() {
 		rows.forEach( ( r, k ) => data.set( r, ( s * ROWS + k ) * 4 ) );
 
 	} );
-	const t = _table = new THREE.DataTexture( data, ROWS, NAMES.length, THREE.RGBAFormat, THREE.FloatType );
+	data.set( lookRows( lin, ROWS ), NAMES.length * ROWS * 4 );
+	const t = _table = new THREE.DataTexture( data, ROWS, NAMES.length + legends, THREE.RGBAFormat, THREE.FloatType );
 	t.minFilter = t.magFilter = THREE.NearestFilter;
 	t.generateMipmaps = false;
 	t.needsUpdate = true;
@@ -80,6 +83,9 @@ const FISH_GLSL = /* glsl */`
 uniform highp sampler2D fishSkin;
 vec3 fishRotateQ( vec4 q, vec3 v ) { return v + cross( q.xyz, cross( q.xyz, v ) + v * q.w ) * 2.0; }
 vec4 fishRow( float pattern, int k ) { return texelFetch( fishSkin, ivec2( k, clamp( int( pattern ), 0, ${ NAMES.length - 1 } ) ), 0 ); }
+// (M22) a legend's look (LegendLooks.js): which one a seed says it is (0: none), and its row k
+float fishLegendOf( float seed ) { return seed < ${ f( LEGEND_SEED ) } ? 0.0 : floor( ( seed - ${ f( LEGEND_SEED ) } ) * ${ f( LEGEND_STEPS ) } ); }
+vec4 fishLegendRow( float lg, int k ) { return texelFetch( fishSkin, ivec2( k, ${ NAMES.length - 1 } + int( lg ) ), 0 ); }
 float fishPartOf( vec4 d ) { return floor( d.y + 0.01 ); }
 float fishHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 // value noise 2D (cheap, for blotches and skin variation)
@@ -280,6 +286,9 @@ const SURFACE = /* glsl */`
 	float metal = 0.0;
 	float transl = 0.0;
 	float seed = I.y; float L = I.z;
+	// ((M22) a legend: its seed's only its look's number, so what its kind varies by is one of its own)
+	float lg = fishLegendOf( seed );
+	seed = lg > 0.5 ? fract( lg * 0.137 + 0.21 ) * 0.8 : seed;
 	float pat = pattern;
 	float P = part;
 	float u = D.x; float h = D.w; float sd = D.z;
@@ -809,6 +818,7 @@ const SURFACE = /* glsl */`
 	c *= 1.0 - nostril * 0.6;
 
 	// ---- painted eye (under the dome where there is one)
+	if ( lg > 0.5 ) flags.x = max( flags.x, fishLegendRow( lg, 5 ).z * step( 0.0, Lp.x ) ); // ((M22) a blind one's clouded eye)
 	float er = length( vec2( z - eye.x, y - eye.y ) ) / eye.z;
 	float painted = ( 1.0 - fishSs( 0.95, 1.1, er ) ) * bodyK;
 	c = mix( c, fishEyeCol( er, atan( y - eye.y, z - eye.x ), irisC, flags.x ), painted );
@@ -975,6 +985,68 @@ const SURFACE = /* glsl */`
 		c = antennule ? mix( finC, edgeC, ring ) : fe;
 		metal = 0.0;
 		rough = 0.4;
+	}
+
+	// ---- (M22) a legend's own look, over its kind's (LegendLooks.js)
+	if ( lg > 0.5 ) {
+		vec4 g0 = fishLegendRow( lg, 0 ); vec4 g1 = fishLegendRow( lg, 1 ); vec4 g2 = fishLegendRow( lg, 2 );
+		vec4 g3 = fishLegendRow( lg, 3 ); vec4 g4 = fishLegendRow( lg, 4 ); vec4 g5 = fishLegendRow( lg, 5 );
+		bool shell = P == ${ PA( 'CHITIN' ) };
+		float skin = ( 1.0 - painted ) * ( P == ${ PA( 'EYE' ) } || P == ${ PA( 'MOUTH' ) } ? 0.0 : 1.0 );
+		float hide = isBody || shell ? skin : 0.0;
+		// what's gone: a tail's upper lobe, ragged fins on the back, the end of a bill, a lobster's feeler
+		float rag = fishVnoise( vec2( w * 1.3, lg ) );
+		if ( P == ${ PA( 'CAUDAL' ) } && y > 0.0 && t > 1.0 - g3.x * ( 0.7 + 0.5 * fishVnoise( vec2( w * 2.0, lg ) ) ) ) discard;
+		if ( ( P == ${ PA( 'DORSAL1' ) } || P == ${ PA( 'DORSAL2' ) } ) && t > 1.0 - g3.y * rag * 1.5 ) discard;
+		if ( g3.z > 0.0 && isBody && z > g3.z ) discard;
+		if ( P == ${ PA( 'FEELER' ) } && w < 1.5 && Lp.x > 0.0 && t > 1.0 - g3.x ) discard;
+		// its colour: its kind's pattern kept as light and dark
+		float lum = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
+		c = mix( c, g0.rgb * clamp( 0.4 + 1.9 * lum, 0.3, 1.45 ), g0.a * skin );
+		c = mix( c, g4.rgb * mix( 0.75, 1.1, t ), g4.a * ( isFin ? 1.0 : 0.0 ) );
+		float pn = fishVnoise( vec2( z * 13.0, y * 15.0 + Lp.x * 5.0 ) + lg * 3.7 ) * 0.75 + n1 * 0.25;
+		c = mix( c, g1.rgb * ( 0.75 + 0.5 * n1 ), fishSs( 0.03, -0.03, pn - g1.a ) * step( 0.001, g1.a ) * hide * 0.9 );
+		c *= 1.0 - g3.w * 0.8 * fishSs( eye.w - 0.03, eye.w + 0.05, z + ( n2 - 0.5 ) * 0.06 ) * hide;
+		// dark round spots, a few to a flank
+		vec2 dq = vec2( z * 13.0, y * 13.0 ) + lg; vec2 dc = floor( dq );
+		float dot1 = length( fract( dq ) - 0.5 - ( vec2( fishHash( dc + 1.3 ), fishHash( dc + 4.1 ) ) - 0.5 ) * 0.4 );
+		c *= 1.0 - 0.9 * ( 1.0 - fishSs( 0.2, 0.27, dot1 ) ) * step( fishHash( dc + 7.0 ), g2.w * 0.75 ) * hide * fishSs( -0.7, -0.3, h );
+		// old cuts, healed pale with a dark lip
+		float cut = 0.0; float lip = 0.0;
+		for ( int i = 0; i < 4; i ++ ) {
+			float fi = float( i );
+			vec2 p0 = vec2( 0.2 - fi * 0.13 + ( fishHash( vec2( lg, fi ) ) - 0.5 ) * 0.1, ( fishHash( vec2( fi, lg ) ) - 0.4 ) * 0.08 );
+			vec2 dv = normalize( vec2( fishHash( vec2( lg + 2.0, fi ) ) * 1.6 - 0.5, -1.0 ) );
+			vec2 e = vec2( z, y ) - p0; float len = 0.03 + 0.045 * fishHash( vec2( fi + 5.0, lg ) );
+			float along = abs( dot( e, dv ) ) / len;
+			float acr = abs( e.x * dv.y - e.y * dv.x + sin( along * 5.0 + fi * 2.0 ) * 0.0016 + ( n1 - 0.5 ) * 0.003 ) + along * along * 0.0014;
+			float on = step( fi + 0.5, g2.x * 4.0 + 0.25 ) * ( 1.0 - fishSs( 0.75, 1.0, along ) );
+			cut = max( cut, on * ( 1.0 - fishSs( 0.0008, 0.0028, acr ) ) );
+			lip = max( lip, on * ( 1.0 - fishSs( 0.002, 0.008, acr ) ) );
+		}
+		c = mix( c * ( 1.0 - 0.45 * lip * hide ), c * 0.35 + vec3( 0.3, 0.24, 0.22 ), cut * 0.85 * hide );
+		// barnacles: pale cones with a dark mouth, thickest on the head and the back
+		vec2 bq = mat2( 0.83, 0.56, -0.56, 0.83 ) * vec2( z, shell ? t * 0.16 : y ) * 52.0; vec2 bc = floor( bq );
+		float br = length( fract( bq ) - 0.5 - ( vec2( fishHash( bc + 2.7 ), fishHash( bc + 8.9 ) ) - 0.5 ) * 0.62 );
+		float bs = 0.08 + 0.16 * fishHash( bc + 5.5 );
+		float where = shell ? 0.55 : fishSs( 0.05, 0.32, z ) * 0.5 + fishSs( 0.2, 0.7, h ) * 0.3;
+		// (in clumps)
+		float clump = fishSs( 0.45, 0.7, fishVnoise( vec2( z, shell ? t * 0.16 : y ) * 13.0 + lg * 1.9 ) ) + 0.06;
+		float bon = step( fishHash( bc + 3.3 ), g2.y * where * 1.7 * clump ) * hide;
+		float cone = ( 1.0 - fishSs( bs, bs + 0.1, br ) ) * bon;
+		c *= 1.0 - 0.4 * ( 1.0 - fishSs( bs + 0.05, bs + 0.2, br ) ) * bon;
+		c = mix( c, vec3( 0.46, 0.44, 0.38 ) * mix( 0.25, 1.0, fishSs( bs * 0.25, bs * 0.6, br ) ) * ( 0.8 + 0.4 * fishHash( bc + 1.1 ) ), cone );
+		// a hook rusted into the corner of the jaw, and an end of line
+		vec2 hk = vec2( z - lat.z, y - lat.w );
+		float bend = abs( length( hk - vec2( -0.012, -0.012 ) ) - 0.012 );
+		bend = hk.y < -0.008 || hk.x > -0.004 ? bend : 1.0;
+		float shank = abs( hk.y + 0.002 + ( hk.x + 0.02 ) * 0.25 ) + ( hk.x < -0.052 || hk.x > -0.016 ? 1.0 : 0.0 );
+		float line = abs( hk.y - 0.004 + ( hk.x + 0.05 ) * ( hk.x + 0.05 ) * 3.0 ) + ( hk.x < -0.16 || hk.x > -0.05 ? 1.0 : 0.0 );
+		float iron = ( 1.0 - fishSs( 0.002, 0.0034, min( bend, shank ) ) ) * g2.z * bodyK;
+		c = mix( c, vec3( 0.13, 0.055, 0.025 ), iron );
+		c = mix( c, vec3( 0.75, 0.8, 0.7 ), ( 1.0 - fishSs( 0.0007, 0.0016, line ) ) * g2.z * bodyK * 0.8 );
+		metal *= mix( 1.0, g5.y * ( 1.0 - 0.6 * g0.a * step( lum, 0.3 ) ), hide ) * ( 1.0 - max( max( cone, iron ), cut ) );
+		rough = mix( clamp( rough * g5.x, 0.05, 1.0 ), 0.75, max( cone, iron ) );
 	}
 
 #ifndef FISH_LITE
