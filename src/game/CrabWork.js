@@ -175,7 +175,7 @@ export class CrabWork {
 
 		const b = this._boat;
 		if ( this.on ) b.colliders = b.colliders.filter( ( c ) => c.tag !== 'trap' ).concat( potColliders( b, n ) );
-		if ( n > this._aboard && this._aboard >= 0 && ! this.job ) this.game.toast( `${ plural( n, 'crab pot' ) } aboard, stacked aft · bait them at the chest, set them off her stern past ${ feet( 200 ) }`, 5200 );
+		if ( n > this._aboard && this._aboard >= 0 && ! this.job ) this.game.toast( `${ plural( n, 'crab pot' ) } aboard, stacked aft · bait them at the chest, set them off her stern past the drop-off`, 5200 );
 		this._aboard = n;
 
 	}

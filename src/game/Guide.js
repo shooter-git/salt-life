@@ -8,6 +8,7 @@ import { LEFT, RIGHT, UP, DOWN } from '../core/Glyphs.js';
 import { fuelOf } from './Gear.js';
 import { FLEET } from './fleet/Fleet.js';
 import { BAIT, ownedTraps } from './Traps.js';
+import { BAIT as POT_BAIT, downPots, ownedPots } from './Crab.js';
 import { iconSvg } from '../ui/ActionIcons.js';
 
 // First-play guide:
@@ -318,6 +319,10 @@ const TIPS = {
 	full: 'Your cooler is <b>full</b>. Sell to Joe, or buy a bigger hold from Marta at the chandlery.',
 	// (M22) with traps and no bait for them
 	trapBait: 'Your <b>lobster traps</b> bring up about three times as many <b>baited</b>. <b>Joe</b> sells trap bait at his stand, $' + BAIT.price + ' for ' + BAIT.per + ' traps, and from his ice chest when he\'s shut. Load each one at her <b>hauler</b> before you set it.',
+	// (M22) the crab boat: where the crab are and what she wants for them, then as she's over them with pots
+	crabFirst: () => `She's for <b>golden crab</b>, a quarter of a mile down on the soft mud below the drop-off. Marta sells the <b>pots</b>, five to a string, and hires <b>deckhands</b>; Joe sells a tub of <b>bait</b> for five at $${ POT_BAIT.price }. The nearest ground's a mile and a quarter due south, down the canyon, and the best is out at the hump.`,
+	crabGround: 'You\'re over the <b>drop-off</b>. Crab like <b>soft mud</b>, about 1,400 to 1,900 ft down: the gullies and the canyon hold it, the spurs between are bare rock. Her <b>sounder</b>\'s bottom mode says which you\'re on. Run a string <b>along</b> the slope, at one depth, off her <b>stern</b>.',
+	crabHaul: 'The first pot of a string takes a minute or so to come up, and the rest hang under it. <b>Stay near the buoy</b> till it\'s in, and bait the pots on deck while you wait. Males of a pound and a quarter go in the chilled hold; the rest go back.',
 	worn: 'Your boat\'s <b>hull is worn</b> (the gauge by your money): she\'s slower, and she leaks. Marta <b>repairs</b> it at the chandlery, with the boat at her dock.',
 	// (M12) the surf
 	rip: 'You\'re in a <b>rip current</b>, carried out through a gap in the breakers (the milky water). Swim <b>along the beach</b> out of it, not against it.',
@@ -690,11 +695,21 @@ export class Guide {
 		if ( g.hands && g.hands.offer ) this.tip( 'orders' );
 		// ((M22) her sounder's bottom mode, the first time she's out with traps)
 		if ( g.bottom && g.bottom.offer && ! p.riding && p.mode === 'boat' && ! app.boatCtl.moored && ownedTraps( s.upgrades ) ) this.tip( 'bottomMode' );
+		// ((M22) aboard the crab boat: what she's for; over the crab's depths with pots; and the first string on the hauler)
+		if ( s.boat === 'crabber' && ! p.riding && ( p.mode === 'deck' || p.mode === 'boat' ) ) {
+
+			const U = g.crab.under();
+			if ( ! ownedPots( s.upgrades ) || ( ! s.crab.bait && ! downPots( s.crab ) && ! s.crab.baited ) ) this.tip( 'crabFirst' );
+			else if ( U && U.q > 0 && ! downPots( s.crab ) ) this.tip( 'crabGround' );
+			if ( g.crab.job && g.crab.job.kind === 'haul' ) this.tip( 'crabHaul' );
+
+		}
+
 		if ( s.holdKg >= s.stats.holdKg * 0.92 ) this.tip( 'full' );
 		if ( ! s.traps.bait && ! s.traps.baited && ownedTraps( s.upgrades ) ) this.tip( 'trapBait' );
 		// ((M16) what you could have next: Marta's list as your money and your gear come on. Those who started before it get it all at once)
 		// (a lobster boat with no price paid came with the game: someone who was playing before there was a list)
-		const mine = s.owns( 'console' ) || s.owns( 'lobster' ) || s.owns( 'sportfisher' ), kept = s.owns( 'lobster' ) && ! s.fleet.lobster.paid;
+		const mine = s.owns( 'console' ) || s.owns( 'lobster' ) || s.owns( 'crabber' ) || s.owns( 'sportfisher' ), kept = s.owns( 'lobster' ) && ! s.fleet.lobster.paid;
 		if ( kept && ! s.owns( 'console' ) && this.seen.intro ) this.tip( 'fleetNews' );
 		if ( ! mine && logged0( s ) >= 5 && p.mode === 'walk' ) this.tip( 'list' );
 		if ( ! mine && s.money >= FLEET.console.price ) this.tip( 'consoleReady' );

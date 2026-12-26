@@ -104,7 +104,7 @@ function ownRow( hud, id ) {
 export function martaSays( s ) {
 
 	if ( s.unlocked( 'sportfisher' ) && ! s.owns( 'sportfisher' ) ) return 'You\'ve earned her. The sportfisher\'s on my list, if you\'ve the money';
-	if ( s.owns( 'console' ) || s.owns( 'lobster' ) || s.owns( 'sportfisher' ) ) return null;
+	if ( s.owns( 'console' ) || s.owns( 'lobster' ) || s.owns( 'crabber' ) || s.owns( 'sportfisher' ) ) return null;
 	return s.money >= FLEET.console.price ? 'You could have the console now. She\'s on my list' : 'That kayak\'ll do for the flats. When you\'ve saved for an engine, the console\'s on my list';
 
 }

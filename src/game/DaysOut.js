@@ -638,6 +638,8 @@ export class DaysOut {
 	// (M19) ice for her box, by the 10 lb bag: Joe's, and out of hours from the chest by his night box, on trust (trust: true)
 	iceRow( trust = false ) {
 
+		// ((M22) a chilled hold wants none)
+		if ( this.state.stats.chilled ) return '<div class="gm-shop-row"><span>Ice<small>Her crab hold\'s chilled sea water: it wants none while she\'s fuel for the chiller</small></span></div>';
 		const st = this.state, box = this.box, s = st.stats, room = Math.max( 0, s.holdKg - st.holdKg - this.guestsKg - box.ice );
 		const melt = meltKgH( s.holdKg, s.insulated ), hrs = box.ice / melt;
 		return `<div class="gm-shop-row"><span>Ice · $${ ICE_BAG_PRICE } a 10 lb bag${ trust ? ' · from his ice chest, on trust' : '' }<small>${ box.ice > 0 ? `${ pounds( box.ice ) } lb in the box, about ${ Math.max( 1, Math.round( hrs ) ) } hours of it` : 'None in the box: the catch keeps about 12 hours without it' }</small></span><button class="gm-btn" data-ice ${ st.money < ICE_BAG_PRICE || room < ICE_BAG_KG ? 'disabled' : '' }>${ room < ICE_BAG_KG ? 'No room' : `Bag · $${ ICE_BAG_PRICE }` }</button></div>`;
