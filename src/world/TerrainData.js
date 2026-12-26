@@ -119,6 +119,7 @@ export class TerrainData {
 			for ( const [ a, K ] of this._flats.masks ) M.set( a, new KeptMask( M.get( a ), K, this.res ) );
 			// (and how much of the shore's waves is left over them, for its fields' solves: kept)
 			this.flatsCalm = this._flats.calm;
+			this._markChanged();
 
 		}
 		this.offshore = offshore;
@@ -949,12 +950,45 @@ export class TerrainData {
 
 			const h = T.heightAt( x, z );
 			const fx = ( x - o ) / t - 0.5, fz = ( z - o ) / t - 0.5, i = Math.floor( fx ), j = Math.floor( fz ), k = j * res + i;
+			if ( ! T.changedNear( i, j ) ) return h; // ((M22) most of it)
 			const a = was( k ), b = was( k + 1 ), c = was( k + res ), d = was( k + res + 1 );
 			if ( a === undefined && b === undefined && c === undefined && d === undefined ) return h;
 			const tx = fx - i, tz = fz - j;
 			return ( ( a ?? H[ k ] ) * ( 1 - tx ) + ( b ?? H[ k + 1 ] ) * tx ) * ( 1 - tz ) + ( ( c ?? H[ k + res ] ) * ( 1 - tx ) + ( d ?? H[ k + res + 1 ] ) * tx ) * tz;
 
 		} } } );
+
+	}
+
+	// (M22) where the ground or a mask isn't what it was, in blocks of 16 texels: uncut's looked up what each spot had been, four
+	// texels of it for a height and for each mask, over the whole island, as the plants were placed. A block's marked if a spot in it has a texel of its four that changed. Made once they've all been
+	// cut; what's let go later (letGoOfTheFlats) leaves marks that only cost a look
+	_markChanged() {
+
+		const res = this.res, n = this._blocks = ( res >> 4 ) + 1, C = this._changed = new Uint8Array( n * n );
+		const mark = ( k ) => {
+
+			const i = k % res, j = ( k - i ) / res, i0 = Math.max( 0, i - 1 ) >> 4, j0 = Math.max( 0, j - 1 ) >> 4;
+			C[ ( j >> 4 ) * n + ( i >> 4 ) ] = C[ ( j >> 4 ) * n + i0 ] = C[ j0 * n + ( i >> 4 ) ] = C[ j0 * n + i0 ] = 1;
+
+		};
+		for ( const k of this._uncut.keys() ) mark( k );
+		for ( const K of this._masksBefore.values() ) {
+
+			const M = K instanceof KeptMask ? K.before : K;
+			if ( M ) for ( const k of M.keys() ) mark( k );
+
+		}
+
+		const W = this._flats && this._flats.heights.W;
+		if ( W ) for ( let q = 0; q < W.changed.length; q ++ ) if ( W.changed[ q ] ) mark( ( W.j0 + Math.floor( q / W.w ) ) * res + W.i0 + q % W.w );
+
+	}
+
+	// (M22) whether any of the four texels from ( i, j ) on may have changed
+	changedNear( i, j ) {
+
+		return ! this._changed || i < 0 || j < 0 || i >= this.res || j >= this.res || this._changed[ ( j >> 4 ) * this._blocks + ( i >> 4 ) ] === 1;
 
 	}
 
