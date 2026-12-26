@@ -5,6 +5,7 @@ import { BAITS, BAIT_IDS, onHand } from '../Bait.js';
 import { FISH } from '../FishTable.js';
 import { realTackle, UPGRADES, FLY_RODS, flyRodFor, tackleOf } from '../Gear.js';
 import { pickSpecies, rollWeight } from '../Bites.js';
+import { LEGENDS } from '../Legends.js';
 import { placeOf } from '../Places.js';
 import { fishLength } from '../CatchDisplay.js';
 import { atHook, baitFits, hookOf, KNOTS, LEADER_IDS, leaderOn, leaderRisk, leapsOf, LEADERS, pickOnRig, RIG_IDS, RIGS, towTaste, waitOnRig } from './Presentation.js';
@@ -815,8 +816,9 @@ export class Rigs {
 		if ( this._trollT > 0 ) return;
 		this._trollT = null;
 		const live = this.lines.filter( ( L ) => L.bait && ! L.in && towTaste( BAITS[ L.bait ].tow, knots ) > 0 );
-		const L = live[ Math.floor( Math.random() * live.length ) ];
-		const h = this._trollWater( L, knots ), species = pickOnRig( h, g.hour, Math.random, L.bait );
+		const own = g.legends ? g.legends.strike( live ) : null; // ((M22) the one with a name: Legends.js)
+		const L = own ? own.L : live[ Math.floor( Math.random() * live.length ) ];
+		const h = this._trollWater( L, knots ), species = own ? own.id : pickOnRig( h, g.hour, Math.random, L.bait );
 		if ( ! species ) {
 
 			this._trollT = 12;
@@ -824,8 +826,8 @@ export class Rigs {
 
 		}
 
-		const kg = rollWeight( species, Math.random, L.bait, h.weather, h.big );
-		L.on = { species, kg, t: 0, place: placeOf( h, L.p.x, L.p.z ), at: { x: L.p.x, z: L.p.z }, leader: h.hook.leader };
+		const kg = own ? LEGENDS[ own.id ].kg : rollWeight( species, Math.random, L.bait, h.weather, h.big );
+		L.on = { species, legend: !! own, kg, t: 0, place: placeOf( h, L.p.x, L.p.z ), at: { x: L.p.x, z: L.p.z }, leader: h.hook.leader };
 		L.clip = null;
 		if ( this.app.audio && this.app.audio.fishSplash ) this.app.audio.fishSplash( L.p, 0.9 );
 		g.toast( `${ L.spot.name[ 0 ].toUpperCase() + L.spot.name.slice( 1 ) }! Fish on: get to the rod!`, 4200 );

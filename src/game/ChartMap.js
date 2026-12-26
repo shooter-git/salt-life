@@ -272,6 +272,29 @@ export class ChartMap {
 
 		const chart = this.game.state.chart;
 		this._names( g, chart, X, Y, v.r, cw, ch );
+		// ((M22) the waters of the legends you've heard of, pencilled rings with their names)
+		g.textAlign = 'center';
+		g.textBaseline = 'middle';
+		for ( const c of this.game.legends.circles() ) {
+
+			const x = X( c.x ), y = Y( c.z ), r = Math.max( 7, c.r * s );
+			if ( x + r < 0 || y + r < 0 || x - r > cw || y - r > ch ) continue;
+			g.fillStyle = 'rgba(176, 96, 16, 0.12)';
+			g.beginPath();
+			g.arc( x, y, r, 0, Math.PI * 2 );
+			g.fill();
+			g.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+			g.lineWidth = 3.4;
+			g.stroke();
+			g.setLineDash( [ 5, 3 ] );
+			g.strokeStyle = '#9a4a08';
+			g.lineWidth = 1.8;
+			g.stroke();
+			g.setLineDash( [] );
+			this._label( g, c.name, x, y - r - 9, '600 11px', true );
+
+		}
+
 		// your marks, red diamonds as the plotter's, numbered as its waypoints are
 		g.textAlign = 'left';
 		g.textBaseline = 'middle';

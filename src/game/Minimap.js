@@ -82,6 +82,9 @@ const CSS = /* css */`
 .gm-map-n { position: absolute; left: 0; top: 0; width: calc(14 * var(--tw-u)); height: calc(14 * var(--tw-u)); margin: calc(-7 * var(--tw-u)) 0 0 calc(-7 * var(--tw-u));
 	border-radius: 50%; display: grid; place-items: center; font: 700 calc(9 * var(--tw-u)) var(--tw-font); color: #0b1418; background: rgba(255,255,255,0.9);
 	box-shadow: 0 1px 2px rgba(0,0,0,0.5); }
+/* (M22) the water of a legend you've heard of: a pencilled ring */
+.gm-map-ring { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.gm-map-ring > i { position: absolute; border-radius: 50%; border: 1.5px dashed #9a4a08; background: rgba(176,96,16,0.14); box-shadow: 0 0 0 1px rgba(255,255,255,0.55); }
 .gm-map-fish { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; transition: opacity 600ms var(--tw-ease); }
 .gm-map-fish.is-on { opacity: 0.9; }
 .gm-map-fish > i { position: absolute; left: calc(-12 * var(--tw-u)); top: calc(-12 * var(--tw-u)); width: calc(24 * var(--tw-u)); height: calc(24 * var(--tw-u));
@@ -476,6 +479,35 @@ export class Minimap {
 				if ( on ) place( el, m.x - x, m.z - z, 0 );
 
 			}
+
+			// ((M22) the rings of the legends you've heard of: each on the rim while it's off the map)
+			this._ringT = ( this._ringT || 0 ) - dt;
+			if ( this._ringT <= 0 ) {
+
+				this._ringT = 1;
+				this._circles = this.game.legends ? this.game.legends.circles() : [];
+
+			}
+
+			const rings = this._rings || ( this._rings = [] );
+			while ( rings.length < this._circles.length ) {
+
+				const el = h( 'div', 'gm-map-ring', '<i></i>' );
+				this.marks.prepend( el );
+				rings.push( { el, i: el.firstChild } );
+
+			}
+
+			rings.forEach( ( q, k ) => {
+
+				const c = this._circles[ k ];
+				this._setStyle( q.el, 'display', c ? '' : 'none' );
+				if ( ! c ) return;
+				const px = Math.max( 5, Math.min( R * 1.6, c.r * kpm ) ), w = `${ ( px * 2 ).toFixed( 0 ) }px`;
+				if ( place( q.el, c.x - x, c.z - z, 6 ) ) this._setStyle( q.i, 'width', '9px' ), this._setStyle( q.i, 'height', '9px' ), this._setStyle( q.i, 'margin', '-5px 0 0 -5px' );
+				else this._setStyle( q.i, 'width', w ), this._setStyle( q.i, 'height', w ), this._setStyle( q.i, 'margin', `${ - px }px 0 0 ${ - px }px` );
+
+			} );
 
 			for ( const [ k, f ] of Object.entries( chart.firsts ) ) {
 

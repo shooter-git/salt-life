@@ -634,7 +634,7 @@ export class TrapWork {
 		if ( next ) {
 
 			const lob = H.q.filter( ( x ) => x.lobster ).length;
-			p.prompt = { key: 'E', text: next.lobster ? `Gauge the lobster   ·   ${ lob } in the trap${ this._shut() }` : `Take out the ${ next.label.toLowerCase() }` };
+			p.prompt = { key: 'E', text: next.legend ? 'Take out the big one, with both hands' : next.lobster ? `Gauge the lobster   ·   ${ lob } in the trap${ this._shut() }` : `Take out the ${ next.label.toLowerCase() }` };
 			if ( inp.hit( 'KeyE' ) ) {
 
 				const x = H.q.shift();
@@ -1087,7 +1087,9 @@ export class TrapWork {
 		j.soak = r.soak;
 		j.bag = false; // ((v2.8.0) what's left of the old bait shaken out over the side: B baits it again before it's stacked)
 		j.place = game.placeAt( t.x, t.z );
-		j.queue = [ ...r.lobsters.map( ( l ) => ( { ...l, lobster: true } ) ), ...r.others ];
+		// ((M22) and the one with a name, if it's set where that lives: Legends.js. In your own hands only, not a deckhand's)
+		const own = ! j.by && game.legends ? game.legends.trapped( t, q ) : null;
+		j.queue = [ ...( own ? [ own ] : [] ), ...r.lobsters.map( ( l ) => ( { ...l, lobster: true } ) ), ...r.others ];
 		j.total = j.queue.length;
 		const k = list.indexOf( t );
 		if ( k >= 0 ) list.splice( k, 1 );
@@ -1118,7 +1120,7 @@ export class TrapWork {
 		if ( next ) {
 
 			const lob = j.queue.filter( ( x ) => x.lobster ).length;
-			p.prompt = { key: 'E', text: next.lobster ? `Gauge the lobster   ·   ${ lob } in the trap${ this._shut() }` : `Take out the ${ next.label.toLowerCase() }` };
+			p.prompt = { key: 'E', text: next.legend ? 'Take out the big one, with both hands' : next.lobster ? `Gauge the lobster   ·   ${ lob } in the trap${ this._shut() }` : `Take out the ${ next.label.toLowerCase() }` };
 			if ( inp.hit( 'KeyE' ) ) this._takeOut( j, j.queue.shift() );
 			return;
 
@@ -1158,21 +1160,22 @@ export class TrapWork {
 		if ( x.lobster || x.species ) {
 
 			const species = x.lobster ? 'lobster' : x.species;
-			const release = x.lobster ? lobsterBack( x.cm, x.berried, game.yearDay, FISH.lobster.minCm ) : null; // ((M22) every one in the closed season)
-			const entry = st.addFish( species, x.kg, game.hour, { method: 'trap', cm: x.cm ?? null, day: game.tradeDay, release, place: j.place } );
+			const release = x.lobster && ! x.legend ? lobsterBack( x.cm, x.berried, game.yearDay, FISH.lobster.minCm ) : null; // ((M22) every one in the closed season)
+			const entry = st.addFish( species, x.kg, game.hour, { method: 'trap', cm: x.cm ?? null, day: game.tradeDay, release, place: j.place, legend: x.legend ? { x: j.trap.x, z: j.trap.z } : null } );
 			const info = st.lastCatch;
+			if ( info.legend ) game.legends.landed( info );
 			game.charted( species, info.place, _a.set( j.trap.x, 0, j.trap.z ) );
 			info.wanted = entry ? game.wantedFor( entry ) : null;
 			if ( this.app.together ) {
 
-				const isle = this.app.together.caught( species, info.kg, info.cm, 'trap', info.place );
+				const isle = this.app.together.caught( species, info.kg, info.cm, 'trap', info.place, info.legend );
 				info.islandRecord = isle.island;
 				info.islandHeld = isle.held || null;
 				info.placeRecord = isle.place ? info.place : null;
 
 			}
 
-			if ( game.hud && ( info.kept || info.newSpecies || info.record || game.state.roomFor( info ) ) ) {
+			if ( game.hud && ( info.legend || info.kept || info.newSpecies || info.record || game.state.roomFor( info ) ) ) {
 
 				j.card = info;
 				j.cardT = 0;

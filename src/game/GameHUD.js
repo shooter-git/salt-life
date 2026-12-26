@@ -8,6 +8,7 @@ import { BAITS, BAIT_IDS, chunksOf } from './Bait.js';
 import { LOOKS, LOOK_NAMES } from '../together/Avatar.js';
 import { NIGHT_BOX, biteHint, orderTerms, orderPlace } from './Orders.js';
 import { trophyNote, trophyRows, slamRows, slamNote, slamTold, slamToday, slamDay, SLAMS } from './Trophies.js';
+import { LEGENDS } from './Legends.js';
 import { lifeList, lifeCount, whenWhere, KINDS } from './LifeList.js';
 import { classLabel, classKg } from './LineClass.js';
 import { WEEK_MUL, delivered, filled, mineOf, shareOf, weekEnds } from './WeekOrder.js';
@@ -33,7 +34,7 @@ const item = ( name, meta, ...right ) => `<div class="gm-item"><span class="gm-i
 const leftItem = ( name, meta ) => `<div class="gm-item is-left"><span class="gm-item-main"><span class="gm-item-name">${ name }</span><span class="gm-item-meta">${ meta }</span></span></div>`;
 // (Salt Life) price: what it fetches here (a wanted fish: the order's price); wanted: on today's list
 // ((M22) n: a lot of them, a crab pot's: the biggest's size, and what they weigh together)
-const fishItem = ( f, button, price = f.value, wanted = false ) => item( `${ FISH[ f.species ].name }${ f.n > 1 ? ` x ${ f.n }` : '' }${ f.record ? '<small>record</small>' : '' }${ wanted ? '<small class="is-wanted">wanted</small>' : '' }`,
+const fishItem = ( f, button, price = f.value, wanted = false ) => item( `${ f.legend ? `${ LEGENDS[ f.species ].name }<small>${ FISH[ f.species ].name }</small>` : FISH[ f.species ].name }${ f.n > 1 ? ` x ${ f.n }` : '' }${ f.record ? '<small>record</small>' : '' }${ wanted ? '<small class="is-wanted">wanted</small>' : '' }`,
 	`${ f.n > 1 ? 'to ' : '' }${ sizeOf( f.species, f.cm ?? fishLengthCm( f.species, f.kg ) ) } · ${ lb( f.kg ) }${ { spear: ' · speared', net: ' · netted', hand: ' · by hand', pot: ' · potted' }[ f.method ] || '' }${ f.w > FRESH_H ? ' · <span class="is-going">going soft</span>' : '' }`, `<span class="gm-item-val">${ cash( price ) }</span>`, button );
 // ((M22) in thousands, as your purse has it, now one fish can be worth five figures: '$29,508')
 const cash = ( n ) => `$${ n.toLocaleString( 'en-US' ) }`;
@@ -182,6 +183,12 @@ const CSS = /* css */`
 @media (min-width: 900px) and (min-height: 501px) { .gm-panel:has(.gm-say) { left: max(calc(210 * var(--tw-u) + var(--gm-l, var(--tw-edge))), calc(50% - 270 * var(--tw-u))); } } /* (to one side of whoever's talking) */
 .gm-say-act { margin: 0 0 var(--tw-3); }
 .gm-asks { display: grid; gap: var(--tw-1); }
+/* (M22) the legends: a page of each in the log, and the talk at a stall */
+.gm-legends .gm-item { align-items: flex-start; }
+.gm-legends .gm-item-meta b { color: var(--tw-ink-2); font-weight: 700; }
+.gm-legends .gm-item-meta em { font-style: italic; }
+.gm-legend-talk .gm-say { margin: 0 0 var(--tw-2); }
+.gm-legend-talk .gm-say-act { margin-bottom: var(--tw-2); }
 .gm-asks .gm-btn { text-align: left; border-radius: var(--tw-r-md); }
 .gm-asks .gm-btn.is-asked { color: var(--tw-aqua); }
 .gm-asks .gm-btn:focus { outline: 2px solid var(--tw-aqua); outline-offset: 1px; }
@@ -826,7 +833,9 @@ export class GameHUD {
 		const isle = info.islandHeld;
 		// ((M17) a slam's last fish: the slam's the badge, and its line over the rest (Trophies.slamNote; docs/m17/life-list.md))
 		const slams = info.slams && info.slams.length && ! info.trophyView ? slamTold( info.slams ) : null;
-		const badge = slams ? `<span class="gm-badge is-record">${ STAR } ${ SLAMS[ slams[ 0 ] ].name }</span>` : info.trophyView ? `<span class="gm-badge is-record">${ STAR } Trophy</span>` : info.islandRecord ? `<span class="gm-badge is-record">${ STAR } Island record</span>`
+		// ((M22) one with a name: its name over its kind's, and its own line)
+		const own = info.legend ? LEGENDS[ info.species ] : null;
+		const badge = own ? `<span class="gm-badge is-record">${ STAR } ${ info.legendView ? 'Legend' : 'A legend' }</span>` : slams ? `<span class="gm-badge is-record">${ STAR } ${ SLAMS[ slams[ 0 ] ].name }</span>` : info.trophyView ? `<span class="gm-badge is-record">${ STAR } Trophy</span>` : info.islandRecord ? `<span class="gm-badge is-record">${ STAR } Island record</span>`
 			: info.record ? `<span class="gm-badge is-record">${ STAR } New record</span>`
 			: info.clsRecord ? `<span class="gm-badge is-record">${ STAR } Line-class record</span>` // ((M19))
 			: info.newSpecies ? '<span class="gm-badge is-new">New species</span>' : `<span class="gm-badge is-plain">${ { spear: 'Speared', hand: 'By hand', pot: 'Potted' }[ info.method ] || 'Catch' }</span>`;
@@ -841,6 +850,7 @@ export class GameHUD {
 		if ( info.why === 'closed' ) note = `<div class="gm-catch-note is-warn">Crawfish are closed, April to July: ${ shutSaid( this.game.yearDay ).replace( 'crawfish closed, ', '' ).replace( ': they all go back', '' ) || 'open again now' } · back it goes${ board }.</div>`; // ((M22) Season.CLOSED)
 		else if ( info.why === 'short' ) note = `<div class="gm-catch-note is-warn">Short: under ${ ( f.minCm * CARAPACE / IN ).toFixed( 2 ) } in on the gauge · back it goes, to grow${ board }.</div>`; // ((M19) the Bahamas' 3.25
 		else if ( info.why === 'berried' ) note = `<div class="gm-catch-note is-warn">Berried: she's carrying eggs under her tail · back she goes${ board }.</div>`;
+		else if ( own && info.legendView ) note = '';
 		else if ( info.trophyView || info.bonus || info.hurt ) note = `<div class="gm-catch-note">${ trophyNote( info ) }${ board }.</div>`;
 		else if ( info.tagged ) note = `<div class="gm-catch-note">Tagged and let go alive for Marta's tag-and-release log: <b>$${ info.tagged }</b>${ board }.</div>`;
 		else if ( info.released ) note = `<div class="gm-catch-note">${ f.cr ? 'Catch and release: everyone lets one go. Measured and' : 'Protected: measured and' } let go alive${ board }.</div>`;
@@ -856,6 +866,8 @@ export class GameHUD {
 		else if ( info.firstAt ) note = `<div class="gm-catch-note">Your first fish from ${ placeName( info.firstAt ) }: it's in your log.</div>`;
 		else note = `<div class="gm-catch-note">Your best: ${ lb( info.prevBestKg ) } · ${ sizeOf( info.species, info.prevBestCm ) }</div>`;
 		if ( slams ) note = `<div class="gm-catch-note is-slam">${ slamNote( slams, ( t ) => `<b>${ t }</b>` ) }.</div>` + note;
+		// ((M22) what a legend's worth hearing of, over the rest: of which a warning, and what it broke, stay)
+		if ( own ) note = `<div class="gm-catch-note is-slam">${ this.game.legends.cardNote( info ) }</div>` + ( room || ! info.kept && ! info.released || info.islandRecord || info.bonus ? note : '' );
 		// ((M19) a line-class record (LineClass.js): your heaviest of its kind on the class it was fought on, IGFA's way; and the
 		// island's best fish for its line class, on the board)
 		const C = info.clsRecord && ! info.trophyView ? info.clsRecord : null;
@@ -874,8 +886,8 @@ export class GameHUD {
 		c.innerHTML = `
 			<div class="gm-catch-top">
 				<div class="gm-catch-eyebrow">${ badge }</div>
-				<h2>${ f.name }</h2>
-				<div class="gm-catch-sci">${ f.sci || '' }</div>
+				<h2>${ own ? own.name : f.name }</h2>
+				<div class="gm-catch-sci">${ own ? `${ f.name } · ` : '' }${ f.sci || '' }</div>
 			</div>
 			<div class="gm-catch-stage"><canvas></canvas><div class="gm-splash">${ drops }</div></div>
 			<div class="gm-catch-bottom">
@@ -918,7 +930,7 @@ export class GameHUD {
 
 			this.portrait = this.game.portrait || null;
 			live = !! this.portrait && this.portrait.attach( c.querySelector( '.gm-catch-stage canvas' ) );
-			if ( live ) this.portrait.show( info.species, info.kg );
+			if ( live ) this.portrait.show( info.species, info.kg, !! info.legend );
 
 		} catch ( e ) {
 
@@ -1184,6 +1196,8 @@ export class GameHUD {
 			const today = slamToday( s, slamDay( set.day, set.timeOfDay ) );
 			body += `<div class="gm-wanted"><span class="gm-wanted-h">Slams</span>${ [ ...slamRows( s ).map( ( t ) => item( t.name, t.meta ) ),
 				...Object.keys( SLAMS ).filter( ( id ) => ! s.trophies[ 'slam:' + id ] ).map( ( id ) => leftItem( SLAMS[ id ].name, `${ upper( SLAMS[ id ].what ) }${ today[ id ].got.length ? ` · today ${ today[ id ].got.length } of ${ SLAMS[ id ].kinds.length }` : '' }` ) ) ].join( '' ) }</div>`;
+			// ((M22) the legends: heard of, with what's known of each, and had, with its picture)
+			body += this.game.legends.logHtml( item );
 			// ((M16) and the billfish you've let go: the log's their trophy, and the button their picture)
 			const won = trophyRows( s ).filter( ( t ) => t.species );
 			// (its weight in its line, so on a narrow phone the line isn't squeezed beside the weight and the button)
@@ -1223,6 +1237,13 @@ export class GameHUD {
 					return item( `${ m.trap ? 'Trap' : 'Mark' } ${ m.id }`, `${ far } · ${ String( magnetic( leg.bearing ) ).padStart( 3, '0' ) }°${ trap ? ` · ${ trap }` : Number.isFinite( m.day ) ? ` · day ${ m.day + 1 }` : '' }`, trap ? '' : '<span class="gm-btns">' + `<button class="gm-mini" data-unmark="${ m.id }">Remove</button></span>` );
 
 				} ).join( '' );
+			// ((M22) and the rings of the legends you've heard of: how far each is)
+			body += this.game.legends.chartRows( item, ( x, z ) => {
+
+				const leg = legTo( at.x, at.z, x, z );
+				return `${ leg.m < 1852 * 0.2 ? feet( leg.m ) : `${ ( leg.m / 1852 ).toFixed( 1 ) } NM` } · ${ String( magnetic( leg.bearing ) ).padStart( 3, '0' ) }°`;
+
+			} );
 			if ( ! c.marks.length ) body += empty( 'Your chart\'s drawn in where you go: the coast as you see it, the far grounds\' depths as you run over them, each place\'s name as you come to it. Mark a good spot to find it again.' );
 			if ( named.length ) body += `<div class="gm-wanted"><span class="gm-wanted-h">Named on your chart</span><p class="gm-sub">${ named.join( ' · ' ) }</p></div>`;
 			// ((M17) the day's tides, as the chart's table gives them: each turn's time and height over its datum)
@@ -1271,6 +1292,7 @@ export class GameHUD {
 		if ( tab === 'chart' ) ( this._chartMap ||= new ChartMap( this.game ) ).mount( this.inv.querySelector( '.gm-chartmap-slot' ) );
 		for ( const b of this.inv.querySelectorAll( '[data-release]' ) ) b.onclick = () => s.release( Number( b.dataset.release ) );
 		for ( const b of this.inv.querySelectorAll( '[data-trophy]' ) ) b.onclick = () => this.game.showTrophy( b.dataset.trophy );
+		for ( const b of this.inv.querySelectorAll( '[data-legend]' ) ) b.onclick = () => this.game.showLegend( b.dataset.legend );
 		// ((M17) the life list's kinds still to catch, down the list)
 		for ( const b of this.inv.querySelectorAll( '[data-left]' ) ) b.onclick = () => {
 
@@ -1367,6 +1389,7 @@ export class GameHUD {
 		this.standOpen = false;
 		this.stand.classList.remove( 'is-open' );
 		this.game.paidNote = 0;
+		this.game.legends.hush();
 		this._campPaid = 0; // ((M19) Pearl's word on paying for the challenges said the once)
 
 	}
@@ -1639,6 +1662,7 @@ export class GameHUD {
 		const was = this._standDrawn === v ? [ ...scrollers() ].map( ( e ) => e.scrollTop ) : [];
 		this._standDrawn = v;
 		this.stand.innerHTML = html;
+		this.game.legends.decorate( v, this.stand ); // ((M22) what they've heard of: Joe's, Marta's and Pearl's, over what they sell)
 		scrollers().forEach( ( e, i ) => e.scrollTop = was[ i ] || 0 );
 
 	}
