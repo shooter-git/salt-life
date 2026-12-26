@@ -58,7 +58,12 @@ export class CatchMoment {
 
 			this.figure.setLook( gltf, { shadows: app.tier === 'high' } );
 			app.lightPerson( this.figure.group );
-			this.dressed = look;
+			// (their programs ready before they're drawn: the same as any other player's)
+			const g = this.figure.group;
+			g.visible = true;
+			const made = app.renderer.compileAsync( g, app.camera, app.scene );
+			g.visible = false;
+			made.then( () => this.dressed = look, () => this.dressed = look );
 
 		} );
 

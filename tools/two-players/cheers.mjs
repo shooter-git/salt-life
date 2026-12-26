@@ -23,7 +23,8 @@ const stand = ( w, dx, dz, yaw ) => w.game.evaluate( ( [ x, z, yaw ] ) => {
 await stand( robin, 0, 0, 0 );
 await stand( sam, 3.4, - 1.2, Math.PI * 0.42 );
 await robin.game.evaluate( () => window.__app.game.rod.equip( true ) );
-await until( sam.game, `${ other }.cur.rod === 1` );
+await until( sam.game, `${ other }.cur.rod === 1 && ${ other }.rod && ! window.__app.game.rod.holdBack` ); // (rods are drawn once their program's made)
+await robin.page.waitForTimeout( 3000 );
 await sam.game.evaluate( ( other ) => {
 
 	const o = window.__app.together.others.values().next().value, W = window.__watch = { did: [], most: 0, turn: 0, gap: 0 };
@@ -66,7 +67,7 @@ const land = async ( what, s, kg, want ) => {
 		rod.hook();
 		const t0 = performance.now();
 		g.rigs.landedAtBoat = () => true;
-		g.fight = { species: s || 'grunt', kg: kg || 1, tension: 0.8, surge: 0.2, distance: 9, hookM: 0, rig: 'float', place: 'bay', at: { x: at.x, z: at.z }, lineKg: 5, update: () => performance.now() - t0 < 4500 ? 'fighting' : s ? 'caught' : 'lost' };
+		g.fight = { species: s || 'grunt', kg: kg || 1, tension: 0.8, surge: 0.2, distance: 9, hookM: 0, rig: 'float', place: 'bay', at: { x: at.x, z: at.z }, lineKg: 5, band: [ 0.3, 0.7 ], stamina: 0.5, sounds: 0, update: () => performance.now() - t0 < 4500 ? 'fighting' : s ? 'caught' : 'lost' };
 
 	}, [ s, kg ] );
 	await robin.page.waitForTimeout( 3000 );
