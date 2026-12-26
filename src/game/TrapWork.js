@@ -542,7 +542,7 @@ export class TrapWork {
 		if ( Math.hypot( p.deckPos.x - A.stand.x, p.deckPos.z - A.stand.z ) > STAND_M ) return;
 		if ( c.tj ) {
 
-			p.prompt = { key: ELLIPSIS, text: c.tb === T.me.id ? 'The hauler\'s bringing it up' : c.tb ? 'The hauler\'s busy' : `${ name } has the hauler` };
+			p.prompt = { key: ELLIPSIS, text: c.tb === T.me.id ? 'The hauler\'s bringing it up' : c.tb ? 'The hauler\'s busy' : `${ name }${ c.mate === 'rail' ? '\'s deckhand' : '' } has the hauler` };
 			return;
 
 		}

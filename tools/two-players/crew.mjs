@@ -713,6 +713,8 @@ if ( PART === 'orders' ) {
 	await toasts( guest );
 	await owner.game.evaluate( () => { const a = window.__app; a.player.leaveHelm(); a.game._wasDriven = false; } );
 	await frames( owner.game, 10 );
+	// (him drawn on Sam's game, once its traders' looks are in: minutes after the start, on a CPU)
+	await until( guest.game, `${ other }.boat && ${ other }.boat.userData.mate && ${ other }.boat.userData.mate.where === 'cockpit' && ${ other }.boat.userData.mate.character`, 300000 ).catch( () => {} );
 	// (a trap of hers down, its buoy 9 m off her hauler, to starboard)
 	await owner.game.evaluate( async () => {
 
@@ -725,8 +727,6 @@ if ( PART === 'orders' ) {
 	await frames( owner.game, 6 );
 	const buoy = await owner.game.evaluate( () => { const N = window.__app.game.hands.now(); return N.buoy && { m: + N.buoy.m.toFixed( 1 ), port: N.buoy.port }; } );
 	note( 'her buoy, as he sees it:', JSON.stringify( buoy ) );
-	// (him drawn on Sam's game, once its traders' looks are in: minutes after the start, on a CPU)
-	await until( guest.game, `${ other }.boat && ${ other }.boat.userData.mate && ${ other }.boat.userData.mate.where === 'cockpit' && ${ other }.boat.userData.mate.character`, 300000 ).catch( () => {} );
 	// (Sam looks on from the other side of her deck, aft)
 	await guest.game.evaluate( () => { const p = window.__app.player; p.deckPos.set( 0.35, window.__app.player.boat.model.lines.deckY, - 2.5 ); p.deckVel.set( 0, 0, 0 ); p.deckYaw = - 0.75; p.pitch = - 0.1; } );
 	await press( guest, 'KeyO', 2 );
@@ -742,7 +742,7 @@ if ( PART === 'orders' ) {
 	const drawn = await guest.game.evaluate( hooked );
 	say( drawn.where === 'rail' && drawn.phase === 'draw' && drawn.hooks === 1, `the hook thrown and the buoy drawn in, by him at her rail, on Sam's game (${ JSON.stringify( drawn ) })` );
 	await shot( guest, 'crew-orders-draw' );
-	await until( owner.game, 'window.__app.game.traps.job && window.__app.game.traps.job.phase === "rail"', 90000 ).catch( () => {} );
+	await until( owner.game, 'window.__app.game.traps.job && window.__app.game.traps.job.phase === "rail" && window.__app.game.hands.order.over', 90000 ).catch( () => {} );
 	const up = await owner.game.evaluate( () => { const g = window.__app.game, j = g.traps.job, o = g.hands.order; return { phase: j && j.phase, order: o && o.state, set: g.traps.traps.set.length, said: o && o.said }; } );
 	say( up.phase === 'rail' && up.order === 'done' && up.set === 0, `up on her rail by the hauler, his part done (${ JSON.stringify( up ) })` );
 	await owner.game.evaluate( () => { const j = window.__app.game.traps.job; if ( j ) j.queue = []; } );

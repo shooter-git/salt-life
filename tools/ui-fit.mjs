@@ -183,7 +183,8 @@ for ( const [ name, w, h, touch ] of SCREENS ) {
 		const om = await page.evaluate( MEASURE, '.op-panel.is-open' );
 		console.log( `  orders   ${ JSON.stringify( om.facts || om ) } ${ om.bad && om.bad.length ? '\n      ' + om.bad.join( '\n      ' ) : '' }` );
 		await page.screenshot( { path: `${ out }/${ name }-orders.png`, timeout: 90000 } ).catch( () => console.log( 'shot failed', name, 'orders' ) );
-		await page.evaluate( () => window.__app.game.hands.panel.close() );
+		// (his line: a tip has its place on a phone while one's up)
+		await page.evaluate( () => { const g = window.__app.game; g.hands.panel.close(); g.guide._queue.length = 0; g.guide._wait = 60; document.querySelector( '.gm-coach' ).classList.remove( 'is-on' ); } );
 		await page.waitForTimeout( 1500 );
 		const ol = await page.evaluate( HUD );
 		console.log( `  his line ${ JSON.stringify( ol.facts ) } ${ ol.bad.length ? '\n      ' + ol.bad.join( '\n      ' ) : '' }` );

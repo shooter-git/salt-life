@@ -34,13 +34,21 @@ html.is-touch .op-line { left: var(--gm-l); top: var(--gm-top); max-width: calc(
 html.is-touch .op-line.is-on button { display: block; margin-top: var(--tw-1); pointer-events: auto; }
 html.is-touch .tw-root:has(.gm-coach.is-on, .gm-fight.is-on) .op-line { visibility: hidden; }
 @media (orientation: landscape) {
-	html.is-touch .op-line { top: calc(64px + var(--portal-safe-top, 0px)); max-width: min(calc(300 * var(--tw-u)), 40vw); }
+	html.is-touch .op-line { top: max(calc(64px + var(--portal-safe-top, 0px)), var(--gm-top)); max-width: min(calc(300 * var(--tw-u)), 40vw); }
 	/* (her sounder's and finder's screens, up there too, go below it) */
-	html.is-touch .tw-root:has(.op-line.is-on) :is(.bm-screen, .do-screen) { top: calc(64px + var(--portal-safe-top, 0px) + 96 * var(--tw-u)); }
+	html.is-touch .tw-root:has(.op-line.is-on) :is(.bm-screen, .do-screen) { top: calc(max(calc(64px + var(--portal-safe-top, 0px)), var(--gm-top)) + 96 * var(--tw-u)); }
 }
-@media (max-width: 380px) { .op-pick span { font-size: var(--tw-fs-sm); } html.is-touch .op-pick button { width: calc(36 * var(--tw-u)); } }
+@media (max-width: 380px) { .op-pick { gap: var(--tw-1); } .op-pick span { font-size: var(--tw-fs-sm); letter-spacing: -0.03em; } html.is-touch .op-pick button { width: calc(36 * var(--tw-u)); } }
 .tw-root:has(.gm-catch.is-on) .op-line, .tw-root:has(.gm-panel.is-open) .op-line { visibility: hidden; }
-@media (max-height: 500px) { .op-row { padding: var(--tw-1) var(--tw-2); } .op-row small { font-size: var(--tw-fs-xs); } }
+/* (a phone on its side: what's picked beside its button, not under it, so the four fit) */
+@media (max-height: 500px) { .op-row { padding: 2px var(--tw-2); } .op-row small { font-size: var(--tw-fs-xs); } }
+@media (max-height: 500px) and (min-width: 740px) {
+	.op-row { grid-template-columns: minmax(0, 1fr) auto auto; padding: 2px var(--tw-2); }
+	.op-row > .gm-btn { grid-column: 3; grid-row: 1; }
+	.op-pick { grid-column: 2; grid-row: 1; gap: var(--tw-1); }
+	.op-pick span { min-width: calc(74 * var(--tw-u)); font-size: var(--tw-fs-sm); }
+	html.is-touch .op-pick button { width: calc(34 * var(--tw-u)); }
+}
 `;
 
 const el = ( tag, cls ) => {
