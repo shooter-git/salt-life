@@ -1330,6 +1330,13 @@
 			"title": "Boat pictures, rendered by tools/boat-pictures.mjs"
 		},
 		{
+			"path": "public/models/characters/gestures.glb",
+			"license": "MIT",
+			"source": "https://github.com/microsoft/Microsoft-Rocketbox",
+			"title": "Rocketbox avatar (gestures.glb)",
+			"author": "Microsoft Corporation"
+		},
+		{
 			"path": "public/models/characters/joe-512.glb",
 			"license": "MIT",
 			"source": "https://github.com/microsoft/Microsoft-Rocketbox",

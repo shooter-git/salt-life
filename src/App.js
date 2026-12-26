@@ -1471,6 +1471,7 @@ export class App {
 	async loadPersonModel( url ) {
 
 		if ( /\/villager-[^/]*$/.test( url ) ) return this.loadVillagerModel( url );
+		if ( /\/gestures\.glb$/.test( url ) ) return gltfLoader().loadAsync( url ); // ((M22) no one's: what the islanders do at a catch)
 		const small = url.replace( /\.glb$/, '-512.glb' );
 		if ( this.tier === 'low' ) return gltfLoader().loadAsync( small );
 		if ( ! /\/player-[^/]*$/.test( url ) ) return gltfLoader().loadAsync( url );
