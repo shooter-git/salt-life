@@ -175,6 +175,13 @@ const CSS = /* css */`
 .gm-note-text { margin: var(--tw-2) 0 var(--tw-3); font-style: italic; line-height: 1.5; color: var(--tw-ink); }
 .gm-foot { display: flex; justify-content: space-between; align-items: center; margin-top: var(--tw-3); gap: var(--tw-3); }
 .gm-foot .gm-btn { flex: none; white-space: nowrap; }
+/* ((M22) a villager's panel: what they say, and what you can ask) */
+.gm-say { margin: 0 0 var(--tw-3); font-size: var(--tw-fs-lg); line-height: 1.4; min-height: 4.2em; }
+.gm-say-act { margin: 0 0 var(--tw-3); }
+.gm-asks { display: grid; gap: var(--tw-1); }
+.gm-asks .gm-btn { text-align: left; border-radius: var(--tw-r-md); }
+.gm-asks .gm-btn.is-asked { color: var(--tw-aqua); }
+.gm-asks .gm-btn:focus { outline: 2px solid var(--tw-aqua); outline-offset: 1px; }
 .gm-btn { font: 600 var(--tw-fs-md) var(--tw-font); color: #0b1418; background: var(--tw-aqua); border: 0; border-radius: 999px; padding: var(--tw-2) var(--tw-4); cursor: pointer; }
 .gm-btn[disabled] { opacity: 0.4; cursor: default; }
 .gm-btn.is-ghost { background: var(--tw-fill-2); color: var(--tw-ink); }
@@ -1501,6 +1508,7 @@ export class GameHUD {
 		const k = this.vendor && this.vendor.kind;
 		if ( k === 'shop' ) this.renderShop();
 		else if ( k === 'camp' ) this.renderCamp();
+		else if ( k === 'villager' ) this.game.folk.render( this, this.vendor ); // ((M22) Folk.js)
 		else this.renderStand();
 
 	}

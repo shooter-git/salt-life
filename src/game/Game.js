@@ -61,6 +61,7 @@ import { FINDS, lying, messageOf, wreckageAt, wreckStamp } from './Beachcomb.js'
 import { SHELLS, SHELL_KINDS, shellsHave, WALL_PAY } from './Shells.js';
 import { ordersOf, tagFor } from './Orders.js';
 import { ownedTraps } from './Traps.js';
+import { Folk } from './Folk.js';
 import { firstDaySaid, lobsterBack, seasonNews, shutSaid, yearDay } from './Season.js';
 import { ELLIPSIS, LEFT, RIGHT, UP } from '../core/Glyphs.js';
 import { letGo, trophyCardOf, slamNote } from './Trophies.js';
@@ -205,6 +206,7 @@ export class Game {
 		// ((M15) and Pearl at the fish camp on the north beach: game/FishCamp.js, built when you come near it)
 		this.camp = new FishCamp( { scene: app.scene, terrain: app.terrainData, colliders: app.colliders, village: app.village, app } );
 		this.vendors = [ this.stand.vendor, this.chandlery.vendor, this.camp.vendor ].filter( Boolean );
+		this.folk = new Folk( this ); // ((M22) the villagers: who they are, Villagers.js)
 		// (Salt Life) the day's wanted lists (Orders.js), chalked on a slate on Joe's counter. On a device
 		// that draws on its CPU it goes up after the start, with the records board (App.prepareLate)
 		this.orders = [];
@@ -786,6 +788,7 @@ export class Game {
 
 		// the traders
 		for ( const v of this.vendors ) v.update( dt, p.mode === 'walk' ? p.position : null );
+		this.folk.update( dt );
 		this.updateVendors( inp, p );
 		// ((M15) what the sea's left on the beaches, to pick up)
 		this.updateBeachcomb( inp, p );
@@ -1584,6 +1587,16 @@ export class Game {
 		let near = null;
 		if ( p.mode === 'walk' ) for ( const v of this.vendors ) if ( v.inRange( p.position ) ) near = v;
 		for ( const v of this.vendors ) v.talking = !! ( hud && hud.standOpen && hud.vendor === v );
+		// ((M22) or a villager: the one whose panel's open while you're by them, else the nearest, a trader first. They need the panel to talk in)
+		const folk = this.folk, talk = hud && hud.standOpen && hud.vendor.kind === 'villager' ? hud.vendor : null;
+		if ( folk ) {
+
+			if ( hud && ! near && p.mode === 'walk' ) near = talk && folk.stillBy( talk, p.position ) ? talk : folk.near( p.position );
+			folk.talkingTo( talk && near === talk ? talk : null );
+			if ( talk && near === talk ) folk.keys( inp, talk );
+
+		}
+
 		if ( hud && hud.standOpen && ( ! near || near !== hud.vendor ) ) hud.closeStand();
 		if ( ! near || this.fight || this._cardDismissed || ( hud && hud.catchOpen ) ) return;
 		if ( ! p.prompt ) p.prompt = { key: 'E', text: hud && hud.standOpen ? 'Leave' : this.vendorPrompt( near ) };
@@ -1852,6 +1865,13 @@ export class Game {
 		const p = this.rigs.hookAt || this.rod.bobber;
 		// ((M16) as the hook finds it, however deep it is: rigs/Presentation.js)
 		return atHook( this.habitatOf( p.x, p.z, this.rod.depth ), this.rigs.handRig() );
+
+	}
+
+	// ((M22) how far out in the soft edge a spot is: Folk's advice)
+	edgeOf( x, z ) {
+
+		return edgeAt( x, z );
 
 	}
 
