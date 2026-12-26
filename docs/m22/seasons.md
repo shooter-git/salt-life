@@ -131,8 +131,22 @@ They load after Joe and Marta, one at a time, the first time you're within 70 m.
 
 ## Checked
 
-CHECKED
+- **`test/season.mjs`**: the year, the crawfish's days, a save across the change, each kind's run, the year's shares at nine spots, the lists, the flats, the slate. **`test/villagers.mjs`**: their day a frame at a time, their ways, and what they tell you, as above.
+- **A day at 1x**, dawn (4:54 to 7:00), noon (11:12 to 13:36) and dusk (17:00 to 21:00), mid, on the graphics card, every frame's place set against the game's own ground and colliders. All four walk with the walking clip whenever they're moving, on the ground (0.35 m off it at most, for a moment, going up steps). Two places were wrong and are put right: Ezra got up through the pier's bench, and Inez's and Toby's step was half off its edge.
+- **Each asked every question on two days in two seasons**, by the keys. Toby on day 12 (May): tarpon, off the pier, from 8 PM, when the lamps bring them in, on a live mullet. Fished there and then with the rod, the game's own water gave one tarpon every 10 s; at 1 PM on plain shrimp, one every 284 s.
+- **A closed-season haul**, by the keys: a trap set on day 7 and hauled on day 11. The prompt says it's closed and how long for at the gaff and at the gauge, the lobster goes over the side, and the trap's stacked to set again.
+- **Two games** (`tools/two-players/villagers.mjs`): both saw everyone in the same place while one walked, and both talked to Inez at once.
+- **Low, in the plaza at 12:36 with two of them in front of you**, before and after: 54 to 58 draw calls, 346k to 361k triangles, 100 to 101.4 MB of textures, 189 to 192 MB of script memory (the dev build's, unpacked). No new program. The village by itself is past 300k as counted here, all passes in, and was before.
+- **An iPhone's edges** (59 px of notch, 34 of home indicator, upright and on its side, and a tablet): the villagers' panel and the clock's menu keep clear of them, and every button's 44 px.
+
+## Found on the way
+
+**A bait cast on the flats wasn't seen by the fish there, on `main` since M19.** `Game.onBobberLanded` passed `null` for the fly's landing when it wasn't a fly, and `FlatsFishing.landed` threw on it: on every cast but a fly's, anywhere. The bite itself was already set by then, so nothing showed but an error in the console; on the flats, though, the fish you'd cast to never looked at the bait. It's one word in `Game.js`.
 
 ## Not done, or not verified
 
-NOT
+- **Hurricanes stay as they were** (above), so one can still come in winter.
+- **All the Spaces' own checks haven't been run** with the villagers in. They count a compressed texture at four bytes a pixel, so on low they'll read each villager as about 3 MB where it's 0.8.
+- **A real phone, and a gamepad.** The pad's arrows and A go through the same keys as were pressed here, but no pad was.
+- **Where they're from a graphics card with no compressed textures**, they aren't there: there's no second copy.
+- They have no footsteps, and don't mind rain short of a gale.

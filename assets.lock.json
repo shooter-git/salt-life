@@ -1428,6 +1428,34 @@
 			"author": "Microsoft Corporation"
 		},
 		{
+			"path": "public/models/characters/villager-cleve.glb",
+			"license": "MIT",
+			"source": "https://github.com/microsoft/Microsoft-Rocketbox",
+			"title": "Rocketbox avatar (villager-cleve.glb)",
+			"author": "Microsoft Corporation"
+		},
+		{
+			"path": "public/models/characters/villager-ezra.glb",
+			"license": "MIT",
+			"source": "https://github.com/microsoft/Microsoft-Rocketbox",
+			"title": "Rocketbox avatar (villager-ezra.glb)",
+			"author": "Microsoft Corporation"
+		},
+		{
+			"path": "public/models/characters/villager-inez.glb",
+			"license": "MIT",
+			"source": "https://github.com/microsoft/Microsoft-Rocketbox",
+			"title": "Rocketbox avatar (villager-inez.glb)",
+			"author": "Microsoft Corporation"
+		},
+		{
+			"path": "public/models/characters/villager-toby.glb",
+			"license": "MIT",
+			"source": "https://github.com/microsoft/Microsoft-Rocketbox",
+			"title": "Rocketbox avatar (villager-toby.glb)",
+			"author": "Microsoft Corporation"
+		},
+		{
 			"path": "public/models/debris/dead_quiver_branch_01.glb",
 			"license": "CC0-1.0",
 			"source": "https://polyhaven.com/a/dead_quiver_branch_01",
