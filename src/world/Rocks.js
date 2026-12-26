@@ -86,6 +86,7 @@ export class Rocks {
 		// start (refineOverhangs); the scattered rocks where they stand taken away, the rest as they were)
 		// ((M22) made: their shapes, made in a worker already)
 		this.overhangs = overhangSites( { lazyCaves, coarseCaves } ).map( ( { site, opts }, k ) => buildOverhang( site, this.terrainData, { ...opts, made: made && made[ k ] } ) );
+		for ( const o of this.overhangs ) o.field = null; // ((M22) a worker's to hand over: here its `at` reads it, and lets it go with it)
 		this.lazyCaves = lazyCaves;
 		this.make = made && ! lazyCaves ? make : null; // ((M22) what makes their near shapes too, off the page: refineOverhangs)
 		this.instances = this.instances.filter( ( r ) => ! this.overhangs.some( ( o ) => this._crowds( o, r ) ) );
@@ -209,6 +210,7 @@ export class Rocks {
 			}
 
 			const fine = o.fine = r.value;
+			fine.field = null;
 			// ((M15) its field as the finer shape has it, the coarser's let go)
 			o.at = fine.at;
 			// ((M15) a sea cave's light, if it was left till now: coarseCaves)

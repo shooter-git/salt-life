@@ -21,7 +21,7 @@ Each is a commit of its own.
 - **The island** is inflated by the browser's own code (`core/Inflate.js`), not fflate's.
 - **The order**: the sea and the boat before the rocks, the reef and its fish alongside the plants, so that what's in a worker is waited for with something to do.
 
-A device that draws on its CPU (All the Spaces' checks) keeps the order it had, on one thread, but for one program less.
+A device that draws on its CPU (All the Spaces' checks) keeps the order it had, on one thread, but for one program less: ready at 4.0 to 7.0 s for main's 4.1 to 7.6 in four runs each by turns, and its script memory's high point over the 100 s after 122 to 132 MB for main's 123 to 127.
 
 A bake of the plants was considered: 65,000 plants of eleven numbers and a 4 MB map come to several MB before the start, of the 10 allowed, and it'd be one more thing to bake at every change to the ground. The worker has no file, and costs only what's waited for at its end.
 
@@ -100,4 +100,5 @@ For a first visit's figures, open it once in a new incognito window; for a secon
 
 - The ground's maps (1.9 s there), what's cut into the ground (1.5 s) and the village's building (1.4 s) are still on the page's thread. While the plants are being placed they cost nothing; past that they're next.
 - The canvas's four samples a pixel can't be given up on mid once it's made: a quarter of the pixels' cost.
-- Nothing's been measured on Direct3D.
+- Nothing's been measured on Direct3D, nor on a phone.
+- The code is 106 KB more to download (zipped), the workers' copies of what they run.
