@@ -47,7 +47,7 @@ import { sightOf, MAX_MARKS, NAME, namedAs } from './Chart.js';
 import { Guide } from './Guide.js';
 import { Speargun, groundHit, spearTerms } from './Speargun.js';
 import { shotAt, glances, missText } from './SpearSights.js';
-import { DiveLight } from './DiveLight.js';
+import { DiveLight, lightToSurface } from './DiveLight.js';
 import { classOf } from './LineClass.js';
 import { CastNet, sweetWindow } from './CastNet.js';
 import { BAITS, BAIT_IDS } from './Bait.js';
@@ -2783,7 +2783,11 @@ export class Game {
 
 		}
 
-		const did = this.diveLight.update( dt, { under, night: G.night.value, ahead } );
+		// (and the sea's own surface, from under it or afloat on it: the light's held 0.2 m under your eye, so at the surface it was in the
+		// waterline itself, and lit it white from there)
+		let awash = Infinity;
+		if ( p.mode === 'swim' && L.flashlight.on ) awash = lightToSurface( app.camera, ( this.rod ? this.rod.waterY : G.seaLevel.value ) );
+		const did = this.diveLight.update( dt, { under, night: G.night.value, ahead, awash } );
 		if ( did === 'on' ) this.toast( app.input && app.input.touchActive ? 'Dive light on' : `Dive light on · ${ this.keyName( 'L' ) } turns it off`, 2600 );
 		if ( ! this._sticksTold && under && G.night.value > 0.5 && app.steel && app.steel.nearest( p.position.x, p.position.y, p.position.z, 14, {} ) ) {
 
