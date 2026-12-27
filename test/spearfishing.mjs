@@ -14,7 +14,7 @@ import { Group } from 'three';
 import { Game } from '../src/game/Game.js';
 import { FISH, spearRule } from '../src/game/FishTable.js';
 import { shotAt, glances, sightState, sightText, missText } from '../src/game/SpearSights.js';
-import { DiveLight } from '../src/game/DiveLight.js';
+import { DiveLight, lightToSurface } from '../src/game/DiveLight.js';
 import { TerrainData } from '../src/world/TerrainData.js';
 import { decodeIsland } from '../src/world/terrain/IslandDecode.js';
 import { WORLD } from '../src/world/WorldLayout.js';
@@ -415,6 +415,27 @@ const run = ( gun, s, env = {} ) => {
 
 	check( got >= 3, `a legal fish taken through her holes (${ got } of ${ through.length } the shaft's own way there was clear)` );
 	check( clang === shut.length, `and a shaft at her plating rings on it, there (${ clang } of ${ shut.length })` );
+
+}
+
+// ---- (M22) the light and the sea's surface: afloat at night it was in the waterline, and lit half the view white
+{
+
+	const cam = ( y, pitch ) => ( { position: { y }, matrixWorld: { elements: [ 1, 0, 0, 0, 0, 1, 0, 0, 0, - Math.sin( pitch ), Math.cos( pitch ), 0, 0, y, 0, 1 ] } } );
+	const at = ( y, pitch, under ) => {
+
+		const L = { on: true, primed: true, intensity: 55, color: { r: 1, g: 0.71, b: 0.49 }, cosInner: 0.98, cosOuter: 0.82 }, d = new DiveLight( L ), awash = lightToSurface( cam( y, pitch ), 0 );
+		for ( let n = 0; n < 120; n ++ ) d.update( 1 / 60, { under, night: 1, awash } );
+		return { m: awash, i: L.intensity };
+
+	};
+	const deep = at( - 4, - 0.1, true ), near = at( - 1, 0, true ), afloat = at( 0.15, 0, false ), down = at( - 1, - 1.2, true );
+	check( deep.i > 60, `4 m down it's the whole of it (${ deep.i.toFixed( 0 ) })` );
+	check( near.i < deep.i * 0.5 && near.i > 2, `a metre under the surface, looking along, it's turned down (${ near.i.toFixed( 1 ) })` );
+	check( afloat.i < 1, `afloat, looking along, it's all but out (${ afloat.i.toFixed( 2 ) }: the water's ${ afloat.m.toFixed( 2 ) } m off)` );
+	check( down.i > 60 && down.m === Infinity, 'looking down from a metre under, the surface is out of its beam, and it\'s the whole of it' );
+	const worst = Math.max( ...[ - 3, - 2, - 1, - 0.5, - 0.2, 0, 0.1, 0.3, 0.6 ].flatMap( ( y ) => [ - 0.6, - 0.2, 0, 0.3, 0.8 ].map( ( a ) => { const q = at( y, a, y < 0 ); return q.m === Infinity ? 0 : q.i / Math.max( q.m, 0.25 ) ** 2; } ) ) );
+	check( worst < 62 / 16 * 1.6, `nowhere near the surface is it lit much more than what's 4 m off under water (${ ( worst / ( 62 / 16 ) ).toFixed( 2 ) } times)` );
 
 }
 
