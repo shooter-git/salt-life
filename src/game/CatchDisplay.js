@@ -39,6 +39,7 @@ export class CatchDisplay {
 		this.hanging = {}; // species -> its meshes, one per curl
 		this.shown = null;
 		this.t = 0;
+		this.offstage = null; // ((M22) App.offstage: a mesh not drawn till its programs are made)
 		this.stallMesh = null; // the fish on ice
 		this.stallIce = null; // and the ice
 		if ( stall.length ) {
@@ -46,7 +47,7 @@ export class CatchDisplay {
 			const fp = new FishProps();
 			for ( const s of stall ) fp.add( 'whole', FISH[ s.species ].model, s.frame, s.pose || 'side', s.L, { wet: 0.7, seed: ( s.frame.elements[ 12 ] * 7.31 ) % 1 } );
 			for ( const s of stall.filter( ( x ) => x.ice ) ) fp.add( 'ice', null, s.ice, 'flat', 0.5, { seed: 0.3 } );
-			this.stallMesh = this.bake( fp, 1 );
+			this.stallMesh = this.bake( fp, 1, true );
 			this.stallMesh.name = 'StallFish';
 			scene.add( this.stallMesh );
 			const ice = this.stallIce = fp.mesh;
@@ -63,9 +64,9 @@ export class CatchDisplay {
 	}
 
 	// the whole fish of `fp`, with the skin, at level of detail `lod`
-	bake( fp, lod ) {
+	bake( fp, lod, still = false ) {
 
-		fp.build( { lod, skinned: true, lite: this.lite } );
+		fp.build( { lod, skinned: true, lite: this.lite, still } );
 		const mesh = fp.fishMesh;
 		mesh.castShadow = false;
 		return mesh;
@@ -88,6 +89,7 @@ export class CatchDisplay {
 			mesh.visible = false;
 			mesh.frustumCulled = false;
 			this.scene.add( mesh );
+			if ( this.offstage ) this.offstage( mesh );
 			return mesh;
 
 		} );
@@ -105,6 +107,7 @@ export class CatchDisplay {
 		const mesh = this.bake( fp, 1 );
 		mesh.name = 'TheirCatch';
 		mesh.frustumCulled = false;
+		if ( this.offstage ) this.offstage( mesh );
 		return mesh;
 
 	}

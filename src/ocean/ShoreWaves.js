@@ -960,7 +960,9 @@ ShoreTrain shoreTrain4_() { return ShoreTrain( shoreTrain4.x, shoreTrain4.y, sho
 #define SHORE_TWO ( shoreTrain2.w > 0.0 )
 #define SHORE_THREE ( shoreTrain3.w > 0.0 )
 #define SHORE_FOUR ( shoreTrain4.w > 0.0 )
-#define SHORE_TRAINS 4
+// (M22) how many to go round for: as far as the last that's running. (Told there are never more than four, Direct3D's compiler wrote
+// a swell's whole evaluation out four times)
+#define SHORE_ROUNDS ( SHORE_FOUR ? 4 : SHORE_THREE ? 3 : SHORE_TWO ? 2 : 1 )
 // (M14) where the third's field reaches (its exposure): nothing's evaluated for it elsewhere, the bay
 #define SHORE_REACHES( f ) ( dot( f.yz, f.yz ) > 1e-4 )
 
@@ -1244,7 +1246,7 @@ vec4 shoreSwashEdge( vec2 p, float t ) {
 		float g = terrainHeightAt( p );
 		if ( g > shoreSeaLevel - 0.8 ) {
 			// (a swell a time round a loop, as in shoreEvaluate)
-			for ( int k = 0; k < SHORE_TRAINS; k ++ ) {
+			for ( int k = 0, rounds = SHORE_ROUNDS; k < rounds; k ++ ) {
 				vec4 field;
 				ShoreTrain tr;
 				if ( ! shoreTrainAt( k, p, field, tr ) ) continue;
@@ -1373,7 +1375,7 @@ ShoreSample shoreCross( ShoreSample a, ShoreSample b ) {
 // sea's program a third quicker for it, while the game loads)
 ShoreSample shoreEvaluate( vec2 xz, float depth, float groundH ) {
 	ShoreSample a;
-	for ( int k = 0; k < SHORE_TRAINS; k ++ ) {
+	for ( int k = 0, rounds = SHORE_ROUNDS; k < rounds; k ++ ) {
 		vec4 field;
 		ShoreTrain tr;
 		if ( ! shoreTrainAt( k, xz, field, tr ) ) continue;

@@ -1,7 +1,7 @@
 import {
 	Scene, PerspectiveCamera, OrthographicCamera, Matrix4, Quaternion, Vector2, Vector3, Mesh, BufferGeometry, Float32BufferAttribute,
 	ShaderMaterial, DirectionalLight, HemisphereLight, FramebufferTexture, LinearFilter, PMREMGenerator,
-	WebGLRenderTarget, HalfFloatType, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, Color,
+	WebGLRenderTarget, HalfFloatType, NoToneMapping, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, Color,
 } from '../engine/index.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { FishProps } from '../world/village/FishProps.js';
@@ -114,6 +114,7 @@ export class FishPortrait {
 		this.fill = new HemisphereLight( 0xe4ecf0, 0x403a34, 0.9 );
 		this.scene.add( key, rim, this.fill );
 		this.studio = null; // the room's PMREM
+		this.offstage = null; // ((M22) App.offstage: a mesh not drawn till its programs are made)
 		this.meshes = {}; // species -> one mesh per curl
 
 		const quad = new BufferGeometry();
@@ -155,6 +156,33 @@ export class FishPortrait {
 
 	}
 
+	_drawStudio( renderer, room ) {
+
+		const pmrem = new PMREMGenerator( renderer );
+		this.studio = pmrem.fromScene( room, 0.04 );
+		room.dispose();
+		pmrem.dispose();
+
+	}
+
+	// (M22) the room's light made as the game loads, its programs asked for first, with a graphics card: drawn at once after the start,
+	// each held the page till it was made. (As PMREMGenerator draws it: into half floats, no tone mapping) -> what draws it
+	askForStudio( renderer, programs ) {
+
+		if ( this.lite ) return () => {};
+		const room = new RoomEnvironment(), into = new WebGLRenderTarget( 1, 1, { type: HalfFloatType } );
+		const was = renderer.getRenderTarget(), tone = renderer.toneMapping;
+		renderer.toneMapping = NoToneMapping;
+		renderer.setRenderTarget( into );
+		renderer.compile( room, this.camera );
+		renderer.setRenderTarget( was );
+		renderer.toneMapping = tone;
+		into.dispose();
+		const asked = programs.of( room );
+		return () => programs.ready( asked ).then( () => this._drawStudio( renderer, room ) );
+
+	}
+
 	// with the load's shaders: the fish materials in this light, and the backdrop (stand-in fish: any
 	// geometry gives the same programs; hidden, never drawn). environment: the world's, for the low tier's studio
 	compile( renderer, environment = null ) {
@@ -164,23 +192,20 @@ export class FishPortrait {
 		g.setAttribute( 'normal', new Float32BufferAttribute( [ 0, 0, 1, 0, 0, 1, 0, 0, 1 ], 3 ) );
 		// ((M17) hidden: three compiles what's hidden too, and a card up while this runs, in the first second or so after the
 		// start, drew them in its scene)
-		const stand = this.materials.map( ( m ) => Object.assign( new Mesh( g, m ), { visible: false } ) );
+		// ((M22) with a graphics card each species has a skin of its own, asked for as one's hooked: readyFor)
+		const stand = this.offstage ? [] : this.materials.map( ( m ) => Object.assign( new Mesh( g, m ), { visible: false } ) );
 		const frame = new FramebufferTexture( 1, 1 );
 		if ( this.lite ) this.scene.environment = environment;
 		else {
 
-			const pmrem = new PMREMGenerator( renderer );
-			const room = new RoomEnvironment();
-			this.studio = pmrem.fromScene( room, 0.04 );
-			room.dispose();
-			pmrem.dispose();
+			if ( ! this.studio ) this._drawStudio( renderer, new RoomEnvironment() );
 			this.scene.environment = this.studio.texture;
 			this.scene.environmentIntensity = STUDIO_ENV;
 			this.fill.intensity = STUDIO_FILL;
 
 		}
 
-		this.scene.add( ...stand );
+		if ( stand.length ) this.scene.add( ...stand );
 		this.backdrop.material.uniforms.frame.value = frame;
 		// (a program's made for what it's drawn into)
 		const into = renderer.getRenderTarget();
@@ -271,6 +296,7 @@ export class FishPortrait {
 			mesh.frustumCulled = false;
 			mesh.visible = false;
 			this.scene.add( mesh );
+			if ( this.offstage ) this.offstage( mesh, this.scene, this.camera, this.target );
 			return mesh;
 
 		} );
@@ -310,6 +336,13 @@ export class FishPortrait {
 			pitch: ( 1 - inT ) * - 0.3 + Math.sin( t * 0.7 ) * 0.03,
 			curl: Math.sin( t * 13 ) * 0.9 * Math.exp( - t * 1.6 ) * ( t < 0.1 ? t * 10 : 1 ),
 		};
+
+	}
+
+	// (M22) a fish is on: its likeness made, and its skin's programs asked for, for the card if it's landed
+	readyFor( species, legend = false ) {
+
+		if ( this.offstage && FISH[ species ] ) this._meshes( species, legend );
 
 	}
 

@@ -462,6 +462,7 @@ export class Sky {
 		this.renderer = renderer;
 		this.tier = FOG_DISTANCE[ tier ] ? tier : 'low';
 
+		this.cloudsLater = ! holdMoon; // ((M22) with a graphics card: _compile)
 		this.atmosphere = new Atmosphere( renderer );
 		this.clouds = new SkyProClouds( renderer, this.atmosphere, this.tier );
 
@@ -610,23 +611,33 @@ export class Sky {
 		const r = this.renderer;
 		this.compiled = Promise.resolve();
 		if ( ! r.compileAsync ) return;
-		const scene = new THREE.Scene();
-		for ( const m of [ ...this.clouds.meshes, this.atmosphere.skyViewPass.mesh, this.atmosphere.multiScatPass.mesh, this.atmosphere.transmittancePass.mesh ] ) scene.add( m.clone() );
+		// ((M22) the clouds' with their own promise too (cloudsMade): two of them are long, and the load doesn't wait for them with a
+		// graphics card: they fade in once they're there)
+		const scene = new THREE.Scene(), clouds = new THREE.Scene();
+		for ( const m of this.clouds.meshes ) clouds.add( m.clone() );
+		for ( const m of [ this.atmosphere.skyViewPass.mesh, this.atmosphere.multiScatPass.mesh, this.atmosphere.transmittancePass.mesh ] ) scene.add( m.clone() );
 		// compiled for a float target (the passes never draw to the screen)
 		const old = r.getRenderTarget();
 		r.setRenderTarget( this.atmosphere.skyViewLUT );
-		const done = r.compileAsync( scene, new THREE.OrthographicCamera() );
+		const camera = new THREE.OrthographicCamera(), over = () => {
+
+			this.clouds._compiling = false;
+
+		};
+		const drifting = r.compileAsync( clouds, camera ), done = r.compileAsync( scene, camera );
 		r.setRenderTarget( old );
 		this.clouds._compiling = true;
-		this.compiled = done.then( () => {
+		this.cloudsMade = drifting.catch( () => {} );
+		this.compiled = this.cloudsLater ? done.catch( () => {} ) : Promise.all( [ drifting, done ] ).then( over, over );
 
-			this.clouds._compiling = false;
+	}
 
-		}, () => {
+	// (M22) the clouds let go, once their programs are made (cloudsMade): with a graphics card, as the load waits for the last of the
+	// others. Each pass is drawn once first (prime)
+	cloudsIn() {
 
-			this.clouds._compiling = false;
-
-		} );
+		this.clouds.prime();
+		this.clouds._compiling = false;
 
 	}
 

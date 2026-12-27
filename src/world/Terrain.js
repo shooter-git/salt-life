@@ -40,35 +40,8 @@ const HIDE = 40;
 // (WaterSurface's SEA_OPAQUE), and the seabed under the open sea was the biggest thing in the frame
 const SEEN_DOWN = SEA_OPAQUE + 1;
 
-export class Terrain {
-
-	constructor( { scene, terrainData, tier = 'low' } ) {
-
-		this.data = terrainData;
-
-		// ((M15) about you: five root nodes each way, 2 km each, as far as its 4 km reaches)
-		this.lod = new CDLOD( {
-			gridSize: LOD_GRID[ tier ] ?? LOD_GRID.low, leafSize: 8, levels: 9,
-			heightBounds: ( x0, z0, x1, z1 ) => terrainData.boundsFor( x0, z0, x1, z1 ),
-			follow: ORIGIN_STEP, reach: 2, below: - HIDE,
-			rangeFactor: 2.0,
-			prefix: 'terrainLod',
-		} );
-
-		const heightRes = HEIGHT_RES[ tier ] ?? HEIGHT_RES.low;
-		this.heightTexture = heightTexture( terrainData, heightRes );
-		// ((M15) and the seabed out there: its map, as TerrainData reads it)
-		const sea = terrainData.offshore;
-		this.offshoreTexture = sea ? floatTexture( sea.heights, sea.res ) : floatTexture( new Float32Array( 4 ).fill( - 90 ), 2 );
-		this.heightUniforms = {
-			terrainHeightMap: { value: this.heightTexture },
-			// origin x, origin z, texels per metre, texels per side
-			terrainHeightInfo: { value: new THREE.Vector4( terrainData.origin, terrainData.origin, heightRes / terrainData.size, heightRes ) },
-			offshoreHeightMap: { value: this.offshoreTexture },
-			// origin (x and z), texels per metre, texels per side, the deep's floor past it (m down)
-			offshoreHeightInfo: { value: sea ? new THREE.Vector4( sea.origin, 1 / sea.texel, sea.res, sea.basin ) : new THREE.Vector4( - 1, 1, 2, 90 ) },
-		};
-		this.heightGlsl = /* glsl */`
+// the ground's height at a point, in a shader, with a Terrain's heightUniforms
+export const HEIGHT_GLSL = /* glsl */`
 uniform highp sampler2D terrainHeightMap;
 uniform vec4 terrainHeightInfo;
 uniform highp sampler2D offshoreHeightMap;
@@ -98,6 +71,36 @@ float terrainHeightAt( vec2 xz ) {
 	return mix( mix( h00, h10, t.x ), mix( h01, h11, t.x ), t.y );
 }
 `;
+
+export class Terrain {
+
+	constructor( { scene, terrainData, tier = 'low' } ) {
+
+		this.data = terrainData;
+
+		// ((M15) about you: five root nodes each way, 2 km each, as far as its 4 km reaches)
+		this.lod = new CDLOD( {
+			gridSize: LOD_GRID[ tier ] ?? LOD_GRID.low, leafSize: 8, levels: 9,
+			heightBounds: ( x0, z0, x1, z1 ) => terrainData.boundsFor( x0, z0, x1, z1 ),
+			follow: ORIGIN_STEP, reach: 2, below: - HIDE,
+			rangeFactor: 2.0,
+			prefix: 'terrainLod',
+		} );
+
+		const heightRes = HEIGHT_RES[ tier ] ?? HEIGHT_RES.low;
+		this.heightTexture = heightTexture( terrainData, heightRes );
+		// ((M15) and the seabed out there: its map, as TerrainData reads it)
+		const sea = terrainData.offshore;
+		this.offshoreTexture = sea ? floatTexture( sea.heights, sea.res ) : floatTexture( new Float32Array( 4 ).fill( - 90 ), 2 );
+		this.heightUniforms = {
+			terrainHeightMap: { value: this.heightTexture },
+			// origin x, origin z, texels per metre, texels per side
+			terrainHeightInfo: { value: new THREE.Vector4( terrainData.origin, terrainData.origin, heightRes / terrainData.size, heightRes ) },
+			offshoreHeightMap: { value: this.offshoreTexture },
+			// origin (x and z), texels per metre, texels per side, the deep's floor past it (m down)
+			offshoreHeightInfo: { value: sea ? new THREE.Vector4( sea.origin, 1 / sea.texel, sea.res, sea.basin ) : new THREE.Vector4( - 1, 1, 2, 90 ) },
+		};
+		this.heightGlsl = HEIGHT_GLSL;
 
 		// the baked maps (Tidewater's TerrainBake): normal xz, rock, AO / sand, path, gully or
 		// seagrass, rubble or scarp

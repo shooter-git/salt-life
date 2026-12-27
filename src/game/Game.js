@@ -208,6 +208,7 @@ export class Game {
 		this.moment = new CatchMoment( this ); // ((M22) you, with your fish, as the card closes)
 		// (Salt Life: the catch card's fish portrait is drawn by the app, in its canvas)
 		this.portrait = new FishPortrait( this.display.material, { lite: app.tier === 'low', smooth: !! app.post && ! app.cpuGL } );
+		if ( ! app.cpuGL ) this.display.offstage = this.portrait.offstage = ( ...a ) => app.offstage( ...a );
 		this.landing = null; // { species, kg } while the caught fish swings in view
 		this.chandlery = app.chandlery || new Chandlery( { scene: app.scene, terrain: app.terrainData, colliders: app.colliders, material: this.stand.material } );
 		// ((M15) and Pearl at the fish camp on the north beach: game/FishCamp.js, built when you come near it)
@@ -2232,6 +2233,9 @@ export class Game {
 		// ((M16) past a cast, what the rig has out: and the terms of it, by the tackle on the rod; and hungry, your arm's less)
 		const out = this.rigs.fightOut( Math.min( Math.max( 3, this.rod.lineOut ), this.rod.castM * 1.5 + 10 ) ), T = this.rigs.fightTerms( b );
 		this.fight = new CatchMinigame( { species: b.species, kg: b.kg, ...T, own: b.legend ? this.legends?.own( b.species ) : null, reelSpeed: T.reelSpeed * this.daysOut.strength, distance: Number.isFinite( out ) ? out : 3, wind: blowShare( G.windSpeed.value ) } );
+		// ((M22) its skin, for when it's landed: with a graphics card each species' own, made meanwhile)
+		if ( this.display.offstage ) this.display.meshesOf( b.species, !! b.legend );
+		this.portrait.readyFor( b.species, !! b.legend );
 		this.fight.leader = T.leader;
 		this.fight.legend = !! b.legend; // ((M22) Legends.js)
 		this.fight.rig = this.rod.rig; // ((M19) what it was taken on: the catch's log and Pearl's challenges, a fly's among them)

@@ -427,6 +427,13 @@ export class Vegetation {
 
 	}
 
+	// ((M22) the programs they're drawn with, asked for already: core/Programs.js' P)
+	bakePrograms( P ) {
+
+		return P.of( ...[ this.leafAtlas._asked, this.atlas._made ].filter( Boolean ).map( ( a ) => a.scene ) );
+
+	}
+
 	// the leaves' and the far crowns' pictures. ((M22) With a graphics card at the end of the load, once their programs are
 	// made: App.init)
 	async bakes() {

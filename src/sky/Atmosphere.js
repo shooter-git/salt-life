@@ -48,9 +48,10 @@ void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); }
 // `clear: false` the target keeps what it holds where the shader discards (progressive refreshes).
 export class Pass {
 
-	constructor( fragmentShader, uniforms = {}, defines = {} ) {
+	// (name: in its program's text, to tell which is which)
+	constructor( fragmentShader, uniforms = {}, defines = {}, name = '' ) {
 
-		this.material = new THREE.ShaderMaterial( { vertexShader: PASS_VERTEX, fragmentShader, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false } );
+		this.material = new THREE.ShaderMaterial( { name, vertexShader: PASS_VERTEX, fragmentShader, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false } );
 		this.uniforms = this.material.uniforms;
 		this.mesh = new THREE.Mesh( _quadGeometry, this.material );
 		this.mesh.frustumCulled = false;

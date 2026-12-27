@@ -101,6 +101,9 @@ import { BoatLamps } from './world/boat/BoatLamps.js';
 import { createGameUI } from './ui/GameUI.js';
 import { hiddenBox } from './world/SightLine.js';
 import { drawnAt } from './world/SmallThings.js';
+import { Programs } from './core/Programs.js';
+import { earlyStandIns } from './core/EarlyShaders.js';
+import { OWN_SKINS } from './world/fish/OwnSkins.js';
 import { PostChain } from './post/PostChain.js';
 import { Pixels } from './post/Pixels.js';
 import { Smoothing } from './post/Smoothing.js';
@@ -310,6 +313,7 @@ export class App {
 		this.camera = camera;
 		const scene = this.scene = new THREE.Scene();
 		if ( tier === 'high' ) this.compileForTheChain();
+		if ( ! this.cpuGL ) this.programs = new Programs( renderer ); // ((M22) which are made, and when it's safe to use one)
 		// ((M22) with a graphics card, the plants' leaves drawn at the end of the load, their program asked for before anything
 		// else's: it's a long one)
 		const leafAtlas = this.cpuGL ? null : new LeafAtlas();
@@ -371,12 +375,39 @@ export class App {
 		// ---------------------------------------------------------------- island
 		await progress( 0.5, 'Laying out the ground' );
 		this.colliders = new Colliders();
+		// (M11) what covers the island from above (world/Cover.js): the pier, the boardwalks, the roofs, the
+		// stalls; drawn once after the start (buildCover), nothing covers anything until then. The rain
+		// stops on it, and what's wet in the rain stays dry under it (every wet material from now on)
+		this.cover = new CoverMap();
+		// ((M14) and the rocks about you, drawn as you go while it rains or anything's wet: world/RockCover.js)
+		this.rockCover = new RockCover();
+		wetSurfaces.under( this.cover, this.rockCover );
+		if ( ! this.cpuGL ) this.askEarly();
+		// ((M22) the clouds drawn once as soon as they can be, which may have the driver busy for seconds (SkyProClouds.prime): the rest of
+		// the load goes on meanwhile, asking it nothing it would have to wait for)
+		let asking = true;
+		const clouds = this.cpuGL ? null : this.sky.cloudsMade.then( () => {
+
+			this.programs.paused = asking;
+			this.programs.use( this.programs.of( ...this.sky.clouds.meshes ) );
+			this.sky.cloudsIn();
+
+		} );
+		OWN_SKINS.on = ! this.cpuGL; // ((M22) a mesh's fish have only their own markings in their skin's program: FishProps)
 		// the village flattens building pads into the heightmap: build it before the ground (whose
 		// textures are made from the heights) and everything placed on it
 		// (WebGL drawn on the CPU: its textures baked after the start, lateReady; ((M22) and at the end of the load with a graphics
 		// card, their programs asked for now)
 		this.village = new Village( { scene, terrain: this.terrainData, colliders: this.colliders, tier, smallBakes: this.cpuGL, bakeLater: true } );
-		if ( ! this.cpuGL ) this.village.textures.ask( renderer );
+		// ((M22) drawn as soon as they're made, in among the rest of the load: with a graphics card)
+		const drawn = [], toDraw = []; // (toDraw: what's drawn once too, but at the end)
+		if ( ! this.cpuGL ) {
+
+			this.village.textures.ask( renderer );
+			drawn.push( this.village.textures.bake( renderer ) );
+
+		}
+
 		// ((M15) the lighthouse on the north-west headland: it levels its pad as the village does, before the
 		// ground's drawn; the rocks and the plants keep off it as they do the village's buildings)
 		this.lighthouse = new Lighthouse( { scene, terrain: this.terrainData, colliders: this.colliders } );
@@ -392,16 +423,12 @@ export class App {
 		this.turtles.minding.restore( this._turnedBack, this.turtles.ground );
 		// ((M15) the island seen from far off, where its own ground isn't drawn: world/FarIsland.js)
 		this.farIsland = new FarIsland( { scene, terrain: this.terrainData } );
+		// ((M22) with a graphics card the far things' programs wait: holdForLater)
+		this._far = this.cpuGL ? [] : scene.children.filter( ( c ) => /^(Wreck|Turtles)/.test( c.name ) );
+		for ( const c of this._far ) c.removeFromParent();
 		part( 'village placed' );
 		await this.village.init( renderer );
 		part( 'village built' );
-		// (M11) what covers the island from above (world/Cover.js): the pier, the boardwalks, the roofs, the
-		// stalls; drawn once after the start (buildCover), nothing covers anything until then. The rain
-		// stops on it, and what's wet in the rain stays dry under it (every wet material from now on)
-		this.cover = new CoverMap();
-		// ((M14) and the rocks about you, drawn as you go while it rains or anything's wet: world/RockCover.js)
-		this.rockCover = new RockCover();
-		wetSurfaces.under( this.cover, this.rockCover );
 		// Joe's fish stand and Marta's chandlery (Tidewater's Game builds them; the fishing game isn't
 		// ported yet): their scanned props load while the rest of the island is made
 		this.stand = new FishStand( { scene, terrain: this.terrainData, colliders: this.colliders, tier } );
@@ -422,6 +449,15 @@ export class App {
 		this.stand.ready.then( () => this.flyingSheets.add( this.stand.sheetFlyers() ) );
 		this.chandlery.ready.then( () => this.flyingSheets.add( this.chandlery.sheetFlyers() ) );
 		part( 'stalls' );
+		// (the racks' fish now, whose skins take a slow compiler long, and the rest of the village once there's the ground too: asked
+		// for all at once, they'd slow what's being made already)
+		if ( ! this.cpuGL ) for ( const fish of this.village.fish || [] ) {
+
+			this.lightUp( fish );
+			renderer.compile( fish, camera, scene );
+
+		}
+
 		// ((M22) with a graphics card the plants placed in a worker from here on, while the page makes the rocks, the sea, the
 		// boat and the rest of what's before them)
 		const shoreRes = SHORE_RES[ tier ] ?? SHORE_RES.low, swell = [ WORLD.swellDir.x, WORLD.swellDir.y ];
@@ -430,13 +466,13 @@ export class App {
 		// (and the rocks' overhangs' shapes in a third)
 		const overhangs = this.cpuGL ? null : overhangsMade( this.terrainData, Rocks.overhangSites( { lazyCaves: tier === 'low' } ) );
 		const placed = this.cpuGL ? null : Vegetation.place( { terrain: this.terrainData, village: this.village, tier } );
-		this.askForShaders();
 		this.terrain = new Terrain( { scene, terrainData: this.terrainData, tier } );
 		part( 'ground\'s maps' );
 		// ((M22) with the rest at the first frame on mid and high with a graphics card: some drivers have an upload wait for every
 		// program they're making. Low's memory can't wait)
 		if ( this.cpuGL || tier === 'low' ) uploadTextures( renderer, [ this.terrain.heightTexture, this.terrain.normalTexture, this.terrain.splatTexture ] );
 		part( 'ground\'s maps up' );
+		this.askForShaders();
 		// ((M22) with a graphics card the rocks come after the sea and the boat, below: their overhangs are being made meanwhile)
 		const rocksAndPlants = async () => {
 
@@ -653,6 +689,9 @@ export class App {
 			// debris, which wait for theirs)
 			const reef = this.reefGrows();
 			await this.plantsGrow();
+			// (the leaves' and the far crowns' pictures, once their programs are made)
+			const pictures = this.vegetation.bakePrograms( this.programs );
+			toDraw.push( () => this.programs.ready( pictures ).then( () => this.vegetation.bakes() ) );
 			this.askForShaders();
 			this.askForShadows();
 			await this.lifeAndDebris();
@@ -776,22 +815,20 @@ export class App {
 		part( 'shaders asked for' );
 		// ((M22) with a graphics card what's held back's asked for too, behind the rest, and not waited for: it's made, or nearly, by
 		// the time the first frame's drawn)
-		const needed = [ ...renderer.info.programs ];
-		if ( ! this.cpuGL ) for ( const root of this.held() ) {
-
-			this.lightUp( root );
-			renderer.compile( root, camera, scene );
-
-		}
-
+		// ((M22) every one that's in the world waited for, long or not: on a slow compiler's first visit one still being made after the
+		// start may hold the frames up till it is (docs/load-time.md). What's held back's made after, one at a time: prepareLate)
+		const needed = this.cpuGL ? null : new Set( renderer.info.programs );
+		if ( ! this.cpuGL ) asking = this.programs.paused = false;
 		await this.sky.compiled;
 		if ( ! this.cpuGL ) {
 
-			await this.programsReady( needed );
+			await clouds;
+			drawn.push( ...toDraw.map( ( draw ) => draw() ) );
+			await this.programs.ready( needed );
+			for ( const { mesh } of this._early ) mesh.material.dispose();
+			this._early = null;
 			part( 'shaders made' );
-			// (what's drawn once, with programs asked for at the start: the village's textures, the plants' leaves and far crowns)
-			await this.village.textures.bake( renderer );
-			await this.vegetation.bakes();
+			await Promise.all( drawn );
 			part( 'bakes' );
 
 		}
@@ -799,7 +836,7 @@ export class App {
 		// a shader's first use asks the GPU for its uniforms and attributes, which waits for all the
 		// drawing queued before it: seconds on a device that draws on its CPU. Every one is used here,
 		// before the game starts (the sky's passes would otherwise first run mid-game)
-		for ( const p of this.cpuGL ? renderer.info.programs : needed ) {
+		for ( const p of needed || renderer.info.programs ) {
 
 			p.getUniforms();
 			p.getAttributes();
@@ -845,6 +882,7 @@ export class App {
 
 		} );
 		this._started = true;
+		if ( this.programs ) this.programs.started = true;
 		this.hud.showHint( this.input.lastDevice );
 		// (on a device that draws on its CPU, one after another, so their garbage doesn't pile up: the
 		// island's held-back parts appear, the plants grow, then the catch card's shaders, (M14) the cover map
@@ -1443,6 +1481,24 @@ export class App {
 
 	}
 
+	// (M22) and before there's anything to draw, the three that take a slow compiler longest: core/EarlyShaders.js
+	askEarly() {
+
+		this._early = earlyStandIns( { tier: this.tier, coverage: true, cover: this.cover, rocks: this.rockCover, ground: this.terrainData } );
+		for ( const { mesh, sea, cheap } of this._early ) {
+
+			const m = mesh.material;
+			if ( sea ) {
+
+				if ( this.cloudShadows ) useCloudShadows( m );
+
+			} else this.lightOne( m, cheap || this.tier === 'low' );
+			this.renderer.compile( mesh, this.camera, this.scene );
+
+		}
+
+	}
+
 	// (M22) and the shadows', which three otherwise makes, and waits for, as the first are drawn: what's drawn into the map
 	// in a material of its own (the plants), and three's own for the rest, by materials like it (three finds the program made
 	// already by what it's made of)
@@ -1473,16 +1529,19 @@ export class App {
 
 	}
 
-	// (M22) resolves once every program asked for is made (asked without waiting for one: compileAsync looks only at the last
-	// made of each material's, and one drawn both plain and instanced has two)
-	programsReady( programs = this.renderer.info.programs ) {
+	// (M22) a mesh made in play, in the scene from the first, not drawn till its programs are made (by its layer, so whoever has it can
+	// show it and hide it meanwhile). scene, camera, target: those it's drawn with, if not the world's
+	offstage( mesh, scene = this.scene, camera = this.camera, target = null ) {
 
-		return new Promise( ( resolve ) => {
-
-			const look = () => programs.every( ( p ) => p.isReady() ) ? resolve() : setTimeout( look, 10 );
-			look();
-
-		} );
+		const r = this.renderer, was = r.getRenderTarget();
+		if ( scene === this.scene ) this.lightUp( mesh );
+		if ( target ) r.setRenderTarget( target );
+		r.compile( mesh, camera, scene );
+		r.setRenderTarget( was );
+		const programs = this.programs.of( mesh );
+		if ( ! this._started || this.programs.made( programs ) ) return;
+		mesh.layers.disableAll();
+		this.programs.ready( programs ).then( () => mesh.layers.enable( 0 ) );
 
 	}
 
@@ -1511,28 +1570,32 @@ export class App {
 	}
 
 	// (M22) with a graphics card, what isn't in your hands or falling as the game starts waits out of the scene, its programs
-	// made just after the start (prepareLate), as on a device that draws on its CPU: the rod, the speargun, the lobster
+	// made just after the start (prepareLate), as on a device that draws on its CPU: the speargun, the lobster
 	// diver's gear, the cast net, and the weather's when it's dry and still
 	holdForLater() {
 
-		for ( const [ held, meshes ] of this.heldTools() ) {
+		// (but the rod: it's the first thing you'd take out)
+		for ( const [ held, meshes ] of this.heldTools().slice( 1 ) ) {
 
 			held.holdBack = true;
 			for ( const m of meshes ) m.removeFromParent();
 
 		}
 
+		// (and the wreck and the turtles' beach, the other side of the mountain from the village, if you're not starting by them)
+		const from = this.player.position, box = new THREE.Box3(), at = new THREE.Vector3(), scene = this.scene;
+		this._heldLandmarks = [];
+		for ( const c of this._far ) {
+
+			if ( box.setFromObject( c ).getCenter( at ).distanceTo( from ) > 400 ) this._heldLandmarks.push( [ c, scene ] );
+			else scene.add( c );
+
+		}
+
 		this._heldNet = this.game.net.meshes.map( ( m ) => [ m, m.parent ] );
 		const s = this.settings, w = weatherAt( islandTime( s.day, s.timeOfDay ), this.weatherPick(), s.weatherSince );
-		if ( ! ( w.rain > 0 || w.thunder > 0 || w.wind > 8 ) ) this._heldWeather = [ this.rain.mesh, this.rain.splash, this.drips.mesh, this.lightning.mesh, this.flying.mesh, this.litter.mesh ].map( ( m ) => [ m, m.parent ] );
+		this._heldWeather = [ ...( w.rain > 0 || w.thunder > 0 ? [] : [ this.rain.mesh, this.rain.splash, this.drips.mesh, this.lightning.mesh ] ), ...( w.wind > 8.5 ? [] : [ this.flying.mesh, this.litter.mesh ] ) ].map( ( m ) => [ m, m.parent ] );
 		for ( const [ m ] of [ ...this._heldNet, ...( this._heldWeather || [] ) ] ) m.removeFromParent();
-
-	}
-
-	// all of that
-	held() {
-
-		return [ ...this.heldTools().flatMap( ( [ , meshes ] ) => meshes ), ...[ ...( this._heldNet || [] ), ...( this._heldWeather || [] ) ].map( ( [ m ] ) => m ) ];
 
 	}
 
@@ -1540,36 +1603,35 @@ export class App {
 
 		if ( ! this.game ) return;
 		const r = this.renderer, game = this.game;
+		if ( ! this.cpuGL ) await game.portrait.askForStudio( r, this.programs )();
 		await game.portrait.compile( r, this.scene.environment );
 		await this.together.compile( r, this.camera, this.scene );
 		// (the wanted slate on Joe's counter and the stalls' "Closed" boards: the records board's program,
 		// compiled just now)
 		for ( const m of [ game.wanted.mesh, ...game.signs.map( ( s ) => s.mesh ) ] ) if ( ! m.parent ) this.scene.add( m );
-		const roots = [], show = [];
+		const late = []; // [ what's compiled, what's done once it is ]
+		if ( this._heldReef ) late.push( [ [ this._heldReef ], () => this.scene.add( this._heldReef ) ] );
 		if ( ! this.boatLamps.group.parent ) {
 
-			roots.push( this.boatLamps.group );
-			show.push( () => this.boat.group.add( this.boatLamps.group ) );
+			late.push( [ [ this.boatLamps.group ], () => this.boat.group.add( this.boatLamps.group ) ] );
 
 		}
 
 		for ( const [ held, meshes ] of this.heldTools() ) if ( held.holdBack ) {
 
-			roots.push( ...meshes );
-			show.push( () => {
+			late.push( [ meshes, () => {
 
 				for ( const m of meshes ) if ( ! m.parent ) this.scene.add( m );
 				held.holdBack = false;
 
-			} );
+			} ] );
 
 		}
 
 		// ((M17) the moon's disc: the sky's whole program, held while loading on a device that draws on its CPU (Sky's holdMoon))
 		if ( this.sky.moonDome ) {
 
-			roots.push( this.sky.moonDome );
-			show.push( () => this.sky.showMoon() );
+			late.push( [ [ this.sky.moonDome ], () => this.sky.showMoon() ] );
 
 		}
 
@@ -1578,8 +1640,7 @@ export class App {
 		this._heldBoat = null;
 		for ( const [ m, parent ] of [ ...boat, ...( this._heldFish || [] ), ...( this._heldNet || [] ), ...( this._heldWeather || [] ), ...( this._heldLandmarks || [] ) ] ) {
 
-			roots.push( m );
-			show.push( () => parent.add( m ) );
+			late.push( [ [ m ], () => parent.add( m ) ] );
 
 		}
 
@@ -1589,25 +1650,24 @@ export class App {
 		this._heldLandmarks = null;
 		// ((M22) the puff a shaft throws up where it strikes: fx/Puffs.js)
 		const puffs = new Puffs();
-		roots.push( puffs.mesh );
-		show.push( () => {
+		late.push( [ [ puffs.mesh ], () => {
 
 			this.scene.add( puffs.mesh );
 			this.puffs = puffs;
 
-		} );
-		// ((M22) with a graphics card all asked for at once: the driver makes several at a time)
-		if ( this.cpuGL ) for ( const root of roots ) await r.compileAsync( root, this.camera, this.scene );
-		else {
+		} ] );
+		// ((M22) with a graphics card each in as soon as it's made, one after another: core/Programs.js)
+		for ( const [ roots, show ] of late ) {
 
-			for ( const root of roots ) this.lightUp( root );
-			await Promise.all( roots.map( ( root ) => r.compileAsync( root, this.camera, this.scene ) ) );
-			await this.programsReady();
+			if ( ! this.cpuGL ) for ( const root of roots ) this.lightUp( root );
+			for ( const root of roots ) await r.compileAsync( root, this.camera, this.scene );
+			if ( ! this.cpuGL ) show();
 
 		}
 
+		if ( ! this.cpuGL ) return;
 		await this.useNewPrograms();
-		for ( const f of show ) f();
+		for ( const [ , show ] of late ) show();
 
 	}
 
@@ -1786,9 +1846,7 @@ export class App {
 				if ( ! m || lit.has( m ) || ! ( m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial ) ) continue;
 				if ( m.name === 'Water' || m.name === 'fishingLine' ) continue;
 				lit.add( m );
-				useLocalLights( m, { cheap: cheap || shared.includes( m ) } );
-				if ( this.cloudShadows ) useCloudShadows( m );
-				useWet( m, { rocks: ! village.has( m ) } ); // (M9: darker and glossier in the rain)
+				this.lightOne( m, cheap || shared.includes( m ), ! village.has( m ) );
 
 			}
 
@@ -1796,6 +1854,14 @@ export class App {
 
 		};
 		visit( root, this.tier === 'low' );
+
+	}
+
+	lightOne( m, cheap, rocks = true ) {
+
+		useLocalLights( m, { cheap } );
+		if ( this.cloudShadows ) useCloudShadows( m );
+		useWet( m, { rocks } ); // (M9: darker and glossier in the rain)
 
 	}
 
@@ -1874,7 +1940,14 @@ export class App {
 		const meshes = [];
 		reef.group.traverse( ( o ) => o.isMesh && meshes.push( o ) );
 		for ( const m of meshes ) m.visible = true;
-		await this.readyToDraw( reef.group, () => {
+		// ((M22) with a graphics card its programs after the start: from where you begin the water hides it, or it's out of sight)
+		if ( ! this.cpuGL && ! this._started ) {
+
+			for ( const m of meshes ) m.visible = false;
+			reef.group.removeFromParent();
+			this._heldReef = reef.group;
+
+		} else await this.readyToDraw( reef.group, () => {
 
 			for ( const m of meshes ) m.visible = false;
 
@@ -2108,7 +2181,8 @@ export class App {
 
 		// ((M22) but not one that's still being made, with a graphics card, for someone else who's waiting for it: asked about, it
 		// held up the page till it was, one to three seconds just after the start)
-		for ( const p of this.renderer.info.programs ) if ( this.cpuGL || p.isReady() ) {
+		if ( this.programs ) return this.programs.use( [ ...this.renderer.info.programs ].filter( ( p ) => this.programs.made( [ p ] ) ) );
+		for ( const p of this.renderer.info.programs ) {
 
 			p.getUniforms();
 			p.getAttributes();

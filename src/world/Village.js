@@ -838,7 +838,7 @@ export class Village {
 		if ( B.fishProps && this.tier !== 'low' ) {
 
 			// (the whole fish apart, with the swimming fish's skin: FishProps skinned)
-			const rest = B.fishProps.build( { lod: 1, skinned: true } );
+			const rest = B.fishProps.build( { lod: 1, skinned: true, still: true } );
 			for ( const fish of [ rest, B.fishProps.fishMesh ] ) {
 
 				if ( ! fish ) continue;

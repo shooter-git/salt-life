@@ -74,9 +74,11 @@ THREE.ShaderChunk.lights_fragment_end = /* glsl */`
 #if defined( LOCAL_LIGHTS ) || defined( LOCAL_LIGHTS_CHEAP )
 	{
 		float llPY = dot( llWorldY.xyz, geometryPosition ) + llWorldY.w;
-		for ( int i = 0; i < ${ MAX }; i ++ ) {
+		// ((M22) as many as there are, never more than ${ MAX }: told the most there can be, a compiler may write a material's whole
+		// lighting out that many times, and Direct3D's takes seconds over it)
+		int llCount = int( llInfo.x );
+		for ( int i = 0; i < llCount; i ++ ) {
 
-			if ( float( i ) >= llInfo.x ) break;
 			vec3 L;
 			vec3 lc = llIncident( i, geometryPosition, llPY, L );
 			if ( lc.r + lc.g + lc.b <= 0.0 ) continue;

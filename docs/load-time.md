@@ -57,6 +57,76 @@ Cold: the driver's shader cache off (`__GL_SHADER_DISK_CACHE=0`), as a first vis
 
 There, 10 to 16 s of the wait were the programs, made in turn; Direct3D's compiler takes far longer over one than OpenGL's, and Chrome gives it several threads. Now they have from about 7 s to the end of the rest to be made in. The plants' 5 s, the overhangs' 2, the shore's field's and most of the island's inflating are off the page's thread or gone. What's left on it comes to about 14 s of the 28 it was. If the longest program (the sea) is made by then: **ready at 15 to 20 s**, for 38 to 45. If it isn't, `part: shaders made` will say so, by coming well after `part: shaders asked for`.
 
+## The first visit
+
+Timed on the laptop, v2.18.0 (1920 x 1080, mid): a reload from the cache took 24.7 s, as expected. A first visit took 50 to 58, 27 to 29 of it waiting for Direct3D's compiler, and two or three seconds after the game opened nothing was drawn for 16.
+
+### A compiler as slow as that one, here
+
+`tools/slow-compiler.mjs`, loaded ahead of a tool as `on-gpu.mjs` is, makes a browser here wait as that one did. Each program takes a time by its length, fitted to 21 of the laptop's readings: they share six processors, none is held in a queue, and seven are far longer than their length (the sea 29 s on its own, each of the clouds' marches 17, each fish's 18 to 20). With the page's own thread seven times slower (`SLOW_CPU=7`), v2.18.0 gives the laptop's marks:
+
+| s | the laptop | here, pretending |
+|---|---|---|
+| everything asked for | 23.6 | 19 to 20 |
+| all made | 52.4 | 55 |
+| ready | 57.1 (50.6 to 58.5) | 58 to 60 |
+| the cover map in | 79.2 | 85 to 101 |
+
+**What froze it is inferred, not proved.** The page's thread was idle through it, and a question that only asks (is this one made?) wasn't answered for 17.5 s, so the graphics process's one thread was held. By what:
+
+- **The clouds' first draw** fits best, and the pretence does this as it comes. They were first drawn about twenty frames after the start, which is when it froze. One of their two marches takes 17 s to make, and it draws into two textures at once, for which Direct3D has a program made over again by the draw. The load itself, with a dozen long programs on their way for twenty seconds, wasn't held at all, though it asked the driver things all through.
+- **Any long program being made** once frames are being drawn: the harsher, `SLOW_HOLD=1`. Everything here is built for this one too: nothing that takes more than 3 s is asked for after ready.
+
+The fish's second variant and the avatar, made then as well, were waited for properly, but for one mistake: three's `compileAsync` looks at the program a material's drawn with *now*, and a fish's material in the world's light too was taken for made.
+
+### What's changed
+
+- **Shorter programs, the same picture.** A compiler told a loop's length may write its body out that many times. Told only that it depends on something, it can't:
+
+  | | what was written out | operations, before | after | is it the same? |
+  |---|---|---|---|---|
+  | the clouds | the density, 13 times inside the march; and the march twice, for the view and the panorama | 5,500, twice | 2,000, once | to 1 in 10 million, four weathers, mid and high |
+  | the sea | four swells, twelve boils, twelve whitecaps | 25,900 | 8,500 | to 1 in 255, as two frames of the old are |
+  | the plants' leaves | a palm's bark, three times over for its bumps | 8,600 | 5,700 | the stills |
+  | their picture, drawn once | thirty-two rosettes | 5,300 | 200 | but 0.2% of its bytes, along the leaves' edges |
+  | the racks' and the stall's fish | every species' markings, forty-six | 8,800 | 4,100 | every species drawn both ways: at most two pixels |
+  | everything lit | the lamps, eight times | | a tenth to a half less | the stills by night |
+
+  (Operations: once everything's inlined and written out, counted from the source. This card's compiler, uncached, agrees where it can: the clouds 580 to 370 ms, the leaves 1,050 to 790, their picture 1,010 to 50, the fish 1,180 to 560. It doesn't write loops out, so it says nothing of the sea or the lamps.) The sea and the clouds draw no slower.
+- **The longest asked for first**, before there's any ground, by stand-ins with the same text (`core/EarlyShaders.js`): the sea, the swimming fish, the leaves. The clouds with the sky, and drawn once, a few pixels, as soon as they're made, while the load has other things to do.
+- **A landed fish has a skin of its own**, with its species' markings alone, asked for as it's hooked (`FishMaterial`'s `only`). The four programs with every species in them are gone; two are left, the racks' and the swimming fish's.
+- **After ready, one at a time**, none long, and each used only a while after it says it's made (`core/Programs.js`, `test/programs.mjs`): the reef, the speargun, the diver's gear, the net, the rain, the wreck and the turtles (if you start far from them), the people. The rod comes with the load.
+
+What opens is what there was: no plain sea or empty sky first. They were tried, and the long programs then went on being made after the start, which is what may freeze it.
+
+### How long
+
+A first visit, pretending, with the page at the laptop's pace, `tools/first-visit.mjs`: the first view's wait, and the longest hold in the 90 s after. It fails if anything holds the page over 0.1 s, or anything over 3 s is asked for after ready.
+
+| ready, s; longest gap between frames after, s | the clouds' first draw holds it | anything long being made holds it |
+|---|---|---|
+| v2.18.0, mid by day | 60.3; **35.2** | 59.9; **35.1**, and one of 20.2 |
+| now, low by day, by night | 26.8; under 0.25 | 26.4, 26.3; under 0.25 |
+| mid by day, by night | 30.8; 0.30 | 30.6, 28.8; 0.33, 0.32 |
+| high by day, by night | 29.0; 0.34 | 29.1, 29.1; 0.39, 0.33 |
+
+(35 s and not the laptop's 16: the pretence has both the clouds' marches made over again, one after the other.)
+
+A warm load is as it was or a little quicker (three runs in turn, middle): low 3.4 s to 3.3, mid 4.5 to 4.4, high 5.0 to 4.8. So is a device that draws on its CPU: 3.7 s to 3.4 (the shorter sea), its script memory's high point 119 to 127 MB for 120 to 134 (three runs each, over 100 s).
+
+**On the laptop: ready at about 30 s for a first visit, and no freeze.** Its own thread has 23.6 s of the load to do before anything's drawn, so it can't be much under 25. The 30 s is as good a guess as the operations are a measure of Direct3D's time. If they're none at all, and only a program's length counts (`SLOW_LENGTH=1`), it's 56.8 s, much as it was, but still without a freeze.
+
+### To measure there
+
+One untouched first visit, in a new incognito window: ready, and the longest gap between frames in the minute after. Open the game and paste this into its console at once, while it loads; a minute after ready it prints both, and the marks:
+
+```js
+(()=>{let l=0,g=[];const f=()=>{const n=performance.now();if(l)g.push([l,n-l]);l=n;requestAnimationFrame(f)};f();const t=setInterval(()=>{const r=performance.getEntriesByName('load: ready')[0];if(!r||performance.now()<r.startTime+6e4)return;clearInterval(t);const w=g.filter(x=>x[0]>r.startTime-50).sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>`${(x[1]/1e3).toFixed(2)} s at +${((x[0]-r.startTime)/1e3).toFixed(1)}`);console.log(performance.getEntriesByType('mark').filter(m=>/^(load|part|world)/.test(m.name)).map(m=>Math.round(m.startTime)+' '+m.name).join('\n')+'\nready '+(r.startTime/1e3).toFixed(1)+' s; longest gaps: '+w.join(', '))},500)})()
+```
+
+- `part: shaders made` well after `part: shaders asked for`: a program's still too long. `__app.renderer.info.programs.filter(p=>!p.isReady()).map(p=>p.name)`, typed while it waits, says which.
+- A gap of seconds two or three after ready: the clouds' first draw still costs what making them does.
+
 ## The frame rate
 
 Drawing the world there at 2560 x 1319 on this card: 4 ms, and 1.2 ms more a megapixel (the canvas's four samples a pixel are a quarter of that; the sea 1.7 ms of the 8.4, everything else less). The processor's part is 6 to 12 ms here. An integrated card is 8 to 10 times slower: 50 to 60 ms, two thirds of it by the pixel. So pixels are what to give up, and the governor should have.
@@ -100,5 +170,5 @@ For a first visit's figures, open it once in a new incognito window; for a secon
 
 - The ground's maps (1.9 s there), what's cut into the ground (1.5 s) and the village's building (1.4 s) are still on the page's thread. While the plants are being placed they cost nothing; past that they're next.
 - The canvas's four samples a pixel can't be given up on mid once it's made: a quarter of the pixels' cost.
-- Nothing's been measured on Direct3D, nor on a phone.
+- Nothing's been timed on a phone.
 - The code is 106 KB more to download (zipped), the workers' copies of what they run.
