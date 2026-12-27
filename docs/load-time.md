@@ -114,6 +114,8 @@ A first visit, pretending, with the page at the laptop's pace, `tools/first-visi
 
 A warm load is as it was or a little quicker (three runs in turn, middle): low 3.4 s to 3.3, mid 4.5 to 4.4, high 5.0 to 4.8. So is a device that draws on its CPU: 3.7 s to 3.4 (the shorter sea), its script memory's high point 119 to 127 MB for 120 to 134 (three runs each, over 100 s).
 
+(Released as v2.18.1 on 2026-12-27. Not timed on the laptop yet: it was running some twenty times slower than usual that day, as it does now and then, and a first visit is only a first visit once.)
+
 **On the laptop: ready at about 30 s for a first visit, and no freeze.** Its own thread has 23.6 s of the load to do before anything's drawn, so it can't be much under 25. The 30 s is as good a guess as the operations are a measure of Direct3D's time. If they're none at all, and only a program's length counts (`SLOW_LENGTH=1`), it's 56.8 s, much as it was, but still without a freeze.
 
 ### To measure there
