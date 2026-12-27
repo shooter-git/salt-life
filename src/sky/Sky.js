@@ -465,6 +465,7 @@ export class Sky {
 		this.cloudsLater = ! holdMoon; // ((M22) with a graphics card: _compile)
 		this.atmosphere = new Atmosphere( renderer );
 		this.clouds = new SkyProClouds( renderer, this.atmosphere, this.tier );
+		if ( holdMoon ) this.clouds.hurry = this.clouds.warmFrames / 8; // ((v2.18.2) on a CPU: a jump's new sky over eight frames)
 
 		this.uniforms = {
 			...this.atmosphere.uniforms,
@@ -841,12 +842,14 @@ export class Sky {
 		this._keyColor.copy( NIGHT_LIGHT ).multiply( this._keyTint ).multiplyScalar( sunUp ? 0 : 0.12 * night * this.night.key / KEY_FULL );
 		this._nightSky.copy( NIGHT_LIGHT ).multiplyScalar( 0.012 * this.night.skySeen );
 		this._skyIrr.copy( this._nightSky ).multiplyScalar( night ).add( lit.skyIrradiance );
-		if ( camera ) this.clouds.update( dt, camera, this._keyColor, this._nightSky, night, this._skyIrr );
-		// the environment is re-made once the clouds have faded in, and with every new panorama
+		if ( camera ) this.clouds.update( dt, camera, this._keyColor, this._nightSky, night, this._skyIrr, jump );
+		// the environment is re-made once the clouds have faded in, and with every new panorama. ((v2.18.2) After a time of day jump,
+		// all of it in one frame, with the clouds' new panorama: the eye's adapted to the new hour at once (above), so till it was
+		// remade the sea gave back the hour before's sky at the new one's exposure: noon's at dawn white, night's at noon near black)
 		const version = this.clouds.fade.value === 1 ? this.clouds.panoVersion : - 1;
 		const soon = version !== this._envVersion;
 		this._envVersion = version;
-		this.environment.update( dt, dir, soon );
+		this.environment.update( dt, dir, soon, jump || this.clouds.renewed );
 		this.stats.passes = this.atmosphere.passes + this.clouds.passes + this.environment.passes;
 
 	}

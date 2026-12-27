@@ -53,7 +53,7 @@ import { HURRICANE, hash } from '../game/Weather.js';
 //     shower's congestus, a thunderstorm's cumulonimbus and its anvil, CB), clouds.towers (how many)
 //   clouds.drift   { value } Vector3 (M13: the way the clouds go, x z, and how fast (m/s); 0: the trades,
 //     at 12 m/s: a hurricane's wind racing them round it); clouds.upper (the cirrus's way: Clouds.js)
-//   clouds.update( dt, camera, keyColor, nightSky, night, skyIrradiance ) (Tidewater's frame values;
+//   clouds.update( dt, camera, keyColor, nightSky, night, skyIrradiance, jumped ) (Tidewater's frame values;
 //     keyColor: the moon's light at night)
 //   clouds.resolutionScale, clouds.resetHistory(), clouds.invalidate()
 //   clouds.shadowMap (high: a render target, else null), clouds.shadowArea { value } ( centre x, z, size m,
@@ -1629,6 +1629,10 @@ export class SkyProClouds {
 		// one slot of the panorama's lattice (the largest marched in a frame: the warm-up's)
 		this.warmLattice = q.warmLattice || WARM_LATTICE;
 		this.warmFrames = this.warmLattice ** 2;
+		// ((v2.18.2) after the clock's jumped: the slots made in a frame (Sky sets fewer on a CPU's WebGL), whether they're being made,
+		// and whether the last of them was made by the last update: the reflections' turn)
+		this.hurry = this.warmFrames;
+		this.hurried = this.renewed = false;
 		const slot = Math.min( this.warmLattice, q.panoLattice );
 		// ((M22) with a view trace it's drawn by the view's program, which has a second picture to draw: TRACE_PASS)
 		this.panoSlot = floatTarget( Math.ceil( PW / slot ), Math.ceil( PH / slot ), { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, count: q.view ? 2 : 1 } );
@@ -1836,6 +1840,61 @@ export class SkyProClouds {
 
 	}
 
+	// the panorama's next slot: of a whole new one being made (panoWarm), or of the one there is. whole: the clock's
+	// jumped, and a new one's being made at once (update's `hurried`)
+	_panoramaSlot( whole ) {
+
+		const q = this.quality, U = this.uniforms, r = this.renderer, PL = q.panoLattice;
+		U.scfMarch.value = [ q.stepMeters, q.panoSteps, q.panoLightTaps, q.fullLightingAlpha ];
+		// ((M14) in a hurricane with no view trace, each panorama made whole as a new one is, at the moment it's
+		// begun at (all the march reads: _hold), and the next begun as it's done)
+		const S = this.sampleUniforms, steady = ! q.view && U.scsEye.value.w > 0;
+		if ( steady && this.panoWarm === 0 ) this.panoWarm = this.warmFrames;
+		const warming = this.panoWarm > 0;
+		if ( warming ) {
+
+			const k = this.warmFrames - this.panoWarm --, WL = this.warmLattice;
+			U.scfPano.value = [ k % WL, Math.floor( k / WL ), WL, 0 ];
+			if ( k === 0 ) this._steady = steady ? this._hold() : null;
+
+		} else {
+
+			// a scrambled order over the lattice (no visible sweep)
+			const k = ( this.frameIndex * 7 ) % ( PL * PL );
+			U.scfPano.value = [ k % PL, Math.floor( k / PL ), PL, 0 ];
+
+		}
+
+		const [ PW, PH ] = q.pano, sl = this.panoSlot, lat = U.scfPano.value[ 2 ];
+		sl.viewport.set( 0, 0, Math.ceil( PW / lat ), Math.ceil( PH / lat ) );
+		sl.scissor.copy( sl.viewport );
+		sl.scissorTest = true;
+		const held = warming ? this._steady : null, live = held ? held.map( ( [ u, v ] ) => swapIn( u, v ) ) : null;
+		if ( q.view ) this.panoPass.uniforms.scPanorama.value = 1;
+		this.panoPass.render( r, sl );
+		if ( live ) held.forEach( ( [ u ], i ) => { u.value = live[ i ]; } );
+		this.panoScatterPass.render( r, warming ? this.panoramas[ 1 ] : this.panorama, false );
+		this.passes += 2;
+		// ((M14) gone over to the newest as the next is made)
+		S.cloudsSwap.value = Math.min( 1, S.cloudsSwap.value + 1 / this.warmFrames );
+		if ( warming && this.panoWarm === 0 ) {
+
+			// the new panorama is complete: it becomes the one the sky samples ((M14) in a hurricane with no
+			// view trace, gone over to from the one before, which is kept while it is; (v2.18.2) not from the hour before's)
+			this.panoVersion ++;
+			const P = this.panoramas, crossing = this._steady && P.length > 2 && ! whole;
+			if ( crossing ) this.panoramas = [ P[ 1 ], P[ 2 ], P[ 0 ] ];
+			else [ P[ 0 ], P[ 1 ] ] = [ P[ 1 ], P[ 0 ] ];
+			this.panorama = this.panoramas[ 0 ];
+			if ( S.cloudsView.value === S.cloudsPanorama.value ) S.cloudsView.value = this.panorama.texture;
+			S.cloudsPanorama.value = this.panorama.texture;
+			S.cloudsPanoramaPrev.value = crossing ? this.panoramas[ 2 ].texture : this.panorama.texture;
+			S.cloudsSwap.value = crossing ? 0 : 1;
+
+		}
+
+	}
+
 	// (M14) a hurricane's panorama, begun: what its march reads now, [ uniform, value ] each, to make all of
 	// it with (but the slot), and the storm map as it is now in a copy of its own
 	_hold() {
@@ -1863,7 +1922,8 @@ export class SkyProClouds {
 
 	}
 
-	update( dt, camera, keyColor, nightSky, night, skyIrradiance ) {
+	// jumped: (v2.18.2) the clock has (Sky's jump): a whole new panorama at once (`hurry`)
+	update( dt, camera, keyColor, nightSky, night, skyIrradiance, jumped = false ) {
 
 		const q = this.quality, P = PRESET, U = this.uniforms;
 		dt = Math.min( 0.1, Math.max( 0, dt ) );
@@ -2046,53 +2106,24 @@ export class SkyProClouds {
 		}
 
 
-		// ---- panorama: the first one over 16 frames (4x4 lattice), then one slot of the lattice per frame
-		const PL = q.panoLattice;
-		U.scfMarch.value = [ q.stepMeters, q.panoSteps, q.panoLightTaps, q.fullLightingAlpha ];
-		// ((M14) in a hurricane with no view trace, each panorama made whole as a new one is, at the moment it's
-		// begun at (all the march reads: _hold), and the next begun as it's done)
-		const S = this.sampleUniforms, steady = ! q.view && U.scsEye.value.w > 0;
-		if ( steady && this.panoWarm === 0 ) this.panoWarm = this.warmFrames;
-		const warming = this.panoWarm > 0;
-		if ( warming ) {
+		// ---- panorama: the first one over 16 frames (4x4 lattice), then one slot of the lattice per frame. ((v2.18.2) The clock jumped:
+		// a whole new one now, a slot after another. Over its 16 frames, 64 on low, the clouds of the hour before were in the sea (and
+		// on low in the sky) at the new hour's exposure: noon's at dawn, white. With a graphics card in this frame; on a CPU's WebGL, where
+		// that's seconds, over eight (`hurry`)
+		if ( jumped ) {
 
-			const k = this.warmFrames - this.panoWarm --, WL = this.warmLattice;
-			U.scfPano.value = [ k % WL, Math.floor( k / WL ), WL, 0 ];
-			if ( k === 0 ) this._steady = steady ? this._hold() : null;
-
-		} else {
-
-			// a scrambled order over the lattice (no visible sweep)
-			const k = ( this.frameIndex * 7 ) % ( PL * PL );
-			U.scfPano.value = [ k % PL, Math.floor( k / PL ), PL, 0 ];
+			this.panoWarm = this.warmFrames;
+			this.hurried = true;
 
 		}
+		this.renewed = false;
+		for ( let i = this.hurried ? this.hurry : 1; i > 0; i -- ) {
 
-		const [ PW, PH ] = q.pano, sl = this.panoSlot, lat = U.scfPano.value[ 2 ];
-		sl.viewport.set( 0, 0, Math.ceil( PW / lat ), Math.ceil( PH / lat ) );
-		sl.scissor.copy( sl.viewport );
-		sl.scissorTest = true;
-		const held = warming ? this._steady : null, live = held ? held.map( ( [ u, v ] ) => swapIn( u, v ) ) : null;
-		if ( q.view ) this.panoPass.uniforms.scPanorama.value = 1;
-		this.panoPass.render( r, sl );
-		if ( live ) held.forEach( ( [ u ], i ) => { u.value = live[ i ]; } );
-		this.panoScatterPass.render( r, warming ? this.panoramas[ 1 ] : this.panorama, false );
-		this.passes += 2;
-		// ((M14) gone over to the newest as the next is made)
-		S.cloudsSwap.value = Math.min( 1, S.cloudsSwap.value + 1 / this.warmFrames );
-		if ( warming && this.panoWarm === 0 ) {
-
-			// the new panorama is complete: it becomes the one the sky samples ((M14) in a hurricane with no
-			// view trace, gone over to from the one before, which is kept while it is)
-			this.panoVersion ++;
-			const P = this.panoramas, crossing = this._steady && P.length > 2;
-			if ( crossing ) this.panoramas = [ P[ 1 ], P[ 2 ], P[ 0 ] ];
-			else [ P[ 0 ], P[ 1 ] ] = [ P[ 1 ], P[ 0 ] ];
-			this.panorama = this.panoramas[ 0 ];
-			if ( S.cloudsView.value === S.cloudsPanorama.value ) S.cloudsView.value = this.panorama.texture;
-			S.cloudsPanorama.value = this.panorama.texture;
-			S.cloudsPanoramaPrev.value = crossing ? this.panoramas[ 2 ].texture : this.panorama.texture;
-			S.cloudsSwap.value = crossing ? 0 : 1;
+			this._panoramaSlot( this.hurried );
+			if ( ! this.hurried || this.panoWarm > 0 ) continue;
+			this.hurried = false;
+			this.renewed = true;
+			break;
 
 		}
 
